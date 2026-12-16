@@ -1,0 +1,1642 @@
+(()=>{
+'use strict';
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const day=n=>{const d=new Date();d.setHours(23,59,0,0);d.setDate(d.getDate()+n);return d};
+const fmt=d=>d.toLocaleDateString('en',{month:'short',day:'numeric'});
+const left=d=>{const n=Math.max(1,Math.ceil((d-new Date())/864e5));return n+(n===1?' day':' days')};
+const fol=n=>n>=1000?(n/1000).toFixed(n>=10000?0:1).replace(/\.0$/,'')+'K':String(n);
+
+const IC={
+chev:'<path d="m9 6 6 6-6 6"/>',
+copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/>',
+book:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M9 8h6M9 12h6"/>',
+music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+shapes:'<rect x="3" y="3" width="8" height="8" rx="1.500"/><circle cx="17" cy="7" r="4"/><path d="m12 21-4-7h8z"/>',
+play:'<path d="M7 4.500v15l12-7.500z"/>',
+volume:'<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.500 8.500a5 5 0 0 1 0 7M18.500 6a8.500 8.500 0 0 1 0 12"/>',
+mute:'<path d="M11 5 6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/>',
+home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+compass:'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+briefcase:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
+bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15z"/><path d="M10 21h4"/>',
+mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.600-6 8-6s8 2 8 6"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',
+search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/>',
+filter:'<path d="M4 5h16l-6 8v6l-4-2v-4z"/>',
+heart:'<path d="M12 20.500C5 16 3.500 12 3.500 9.200A4.200 4.200 0 0 1 12 7.200a4.200 4.200 0 0 1 8.500 2C20.500 12 19 16 12 20.500z"/>',
+bookmark:'<path d="M6 3h12v18l-6-4-6 4z"/>',
+comment:'<path d="M21 12a8 8 0 0 1-11.500 7.200L4 20.500l1.400-4.600A8 8 0 1 1 21 12z"/>',
+trophy:'<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 14v4M8 21h8M10 18h4"/>',
+check:'<path d="m5 12.500 4.500 4.500L19 7.500"/>',
+x:'<path d="M6 6l12 12M18 6 6 18"/>',
+upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+users:'<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-3.500 3-5.500 6.500-5.500s6.500 2 6.500 5.500M16 4.500a3.500 3.500 0 0 1 0 7M18 15c2.200.700 3.500 2.500 3.500 5"/>',
+back:'<path d="M19 12H5M11 6l-6 6 6 6"/>',
+star:'<path d="m12 3 2.700 5.600 6.100.9-4.400 4.300 1 6.100L12 17l-5.400 2.900 1-6.100L3.200 9.500l6.100-.9z"/>',
+share:'<circle cx="18" cy="5" r="2.500"/><circle cx="6" cy="12" r="2.500"/><circle cx="18" cy="19" r="2.500"/><path d="m8.200 10.800 7.600-4.400M8.200 13.200l7.600 4.400"/>',
+image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.800"/><path d="m21 15-5-5L5 21"/>',
+send:'<path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/>',
+trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+pencil:'<path d="M4 20l1-4L16.500 4.500a2 2 0 0 1 3 3L8 19z"/>',
+settings:'<path d="M12.200 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.700l-.4.250a2 2 0 0 1-2 0l-.150-.080a2 2 0 0 0-2.700.730l-.2.380a2 2 0 0 0 .730 2.700l.150.100a2 2 0 0 1 1 1.700v.5a2 2 0 0 1-1 1.750l-.150.090a2 2 0 0 0-.730 2.700l.2.380a2 2 0 0 0 2.700.730l.150-.080a2 2 0 0 1 2 0l.4.250a2 2 0 0 1 1 1.700V20a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.700l.4-.250a2 2 0 0 1 2 0l.150.080a2 2 0 0 0 2.700-.730l.2-.390a2 2 0 0 0-.730-2.700l-.150-.080a2 2 0 0 1-1-1.750v-.5a2 2 0 0 1 1-1.750l.150-.090a2 2 0 0 0 .730-2.700l-.2-.380a2 2 0 0 0-2.700-.730l-.150.080a2 2 0 0 1-2 0l-.4-.250a2 2 0 0 1-1-1.700V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+chat:'<path d="M21 12a8 8 0 0 1-8 8H4l1.500-3.500A8 8 0 1 1 21 12z"/>'
+};
+const ic=(n,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+const badge=`<span class="verified" title="Verified creator">${ic('check',13)}</span>`;
+
+/* generated artwork so the prototype needs no image files */
+let uid=0;
+function art(a,alt){
+  const [c1,c2,c3]=a.c;uid++;
+  const r=n=>{const x=Math.sin(n*12.9898+(a.s||1)*78.233)*43758.5453;return x-Math.floor(x)};
+  let g='';
+  if(a.k==='vase'){
+    g=`<rect width="400" height="400" fill="${c1}"/><path d="M0 0h400v120L0 230z" fill="#fff" opacity=".2"/><rect y="312" width="400" height="88" fill="${c2}"/><path d="M118 330V232a20 20 0 0 1 20-20h12v-86a18 18 0 0 1 18-18h64a18 18 0 0 1 18 18v86h12a20 20 0 0 1 20 20v98h-44v-56a22 22 0 0 0-44 0v56z" fill="${c3}"/><ellipse cx="200" cy="108" rx="30" ry="7" fill="#000" opacity=".25"/>`;
+  }else if(a.k==='sun'){
+    g=`<defs><linearGradient id="g${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="400" height="400" fill="url(#g${uid})"/><circle cx="270" cy="150" r="62" fill="${c3}"/><path d="M0 290Q110 220 210 275T400 255V400H0z" fill="#2A2142" opacity=".85"/><path d="M0 345Q140 295 260 335T400 322V400H0z" fill="#2A2142"/>`;
+  }else if(a.k==='waves'){
+    g=`<rect width="400" height="400" fill="${c1}"/>`;
+    for(let i=0;i<5;i++){const y=110+i*60;g+=`<path d="M0 ${y}Q100 ${y-44} 200 ${y}T400 ${y}V400H0z" fill="${i%2?c2:c3}" opacity="${.55+i*.1}"/>`}
+  }else if(a.k==='grid'){
+    g=`<rect width="400" height="400" fill="${c1}"/>`;
+    for(let i=0;i<5;i++)for(let j=0;j<5;j++){const t=r(i*7+j+1),x=60+i*56+28,y=60+j*56+28;
+      g+=t<.34?`<circle cx="${x}" cy="${y}" r="22" fill="${c2}"/>`:t<.67?`<rect x="${x-22}" y="${y-22}" width="44" height="44" rx="9" fill="${c3}"/>`:`<circle cx="${x}" cy="${y}" r="11" fill="${c3}"/>`}
+  }else if(a.k==='arch'){
+    g=`<rect width="400" height="400" fill="${c1}"/><path d="M50 340V220a60 60 0 0 1 120 0v120z" fill="${c2}"/><path d="M160 340V150a70 70 0 0 1 140 0v190z" fill="${c3}"/><path d="M290 340V250a45 45 0 0 1 90 0v90z" fill="${c2}" opacity=".8"/><rect y="340" width="400" height="60" fill="#000" opacity=".14"/>`;
+  }else if(a.k==='portrait'){
+    g=`<rect width="400" height="400" fill="${c1}"/><circle cx="200" cy="170" r="118" fill="${c2}" opacity=".4"/><circle cx="200" cy="150" r="58" fill="${c3}"/><path d="M80 400c0-90 50-130 120-130s120 40 120 130z" fill="${c2}"/>`;
+  }else{
+    g=`<rect width="400" height="400" fill="${c1}"/><circle cx="300" cy="100" r="84" fill="${c2}"/><text x="200" y="310" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="290" fill="${c3}">${esc(a.t||'V')}</text>`;
+  }
+  return `<svg class="art" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" ${alt?`role="img" aria-label="${esc(alt)}"`:'aria-hidden="true"'}>${g}</svg>`;
+}
+
+/* data */
+const ME={h:'chumbafabian',n:'chumbafabian',sp:['Creator'],bio:'Making room for good work.',f:0,link:'',me:true};
+const PPL=[
+{h:'mayaokafor',n:'Maya Okafor',v:1,sp:['Ceramics','Objects'],cat:'Objects & craft',bio:'Objects, color, and small rituals for living more intentionally.',f:18000,loc:'Lagos',link:'mayaokafor.studio',av:{k:'vase',c:['#EADFCB','#D6C3A4','#2336B8']}},
+{h:'kofimensah',n:'Kofi Mensah',sp:['Street photography'],cat:'Photography',bio:'Accra mornings, shot on a borrowed camera.',f:2400,loc:'Accra',link:'kofi.photo',av:{k:'sun',c:['#F5CB5C','#E1503A','#2A2142']}},
+{h:'amaradiallo',n:'Amara Diallo',sp:['Poetry','Essays'],cat:'Creative writing',bio:'Short poems from Dakar, mostly written on buses.',f:960,loc:'Dakar',link:'',av:{k:'type',c:['#3F2B63','#E1503A','#F6E4B6'],t:'A'}},
+{h:'zurikamau',n:'Zuri Kamau',v:1,sp:['Digital painting'],cat:'Digital art',bio:'Painting the Nairobi I remember and the one I imagine.',f:5100,loc:'Nairobi',link:'zuri.art',av:{k:'waves',c:['#CFE6D8','#2336B8','#3F2B63']}},
+{h:'tendaimoyo',n:'Tendai Moyo',sp:['Brand design','Lettering'],cat:'Graphic design',bio:'Type, pattern and identity work for small businesses.',f:730,loc:'Harare',link:'tendai.design',av:{k:'grid',c:['#F6E4B6','#E1503A','#2A2142'],s:3}},
+{h:'lindiwed',n:'Lindiwe Dlamini',sp:['Oil painting'],cat:'Painting & drawing',bio:'Slow oil paintings of rooms people have left.',f:3300,loc:'Johannesburg',link:'',av:{k:'arch',c:['#F4C9BA','#7A4B8C','#2A2142']}},
+{h:'sadebello',n:'Sade Bello',sp:['Portraits'],cat:'Photography',bio:'New here. Portraits of people at work in Lagos markets.',f:212,loc:'Lagos',isNew:1,link:'',av:{k:'portrait',c:['#D9D0EA','#E1503A','#2A2142']}},
+{h:'nanaamoah',n:'Nana Amoah',sp:['Flash fiction'],cat:'Creative writing',bio:'Very short stories about very ordinary days.',f:88,loc:'Kumasi',isNew:1,link:'',av:{k:'type',c:['#F5CB5C','#3F2B63','#2A2142'],t:'N'}}
+];
+const person=h=>(S.activeId&&h===ME.h)?ME:PPL.find(p=>p.h===h);
+const CATS=['Photography','Digital art','Painting & drawing','Creative writing','Graphic design','Objects & craft'];
+const PAL=[['#F6E4B6','#E1503A','#3F2B63'],['#D9D0EA','#2336B8','#2A2142'],['#CFE6D8','#F5CB5C','#3F2B63'],['#F4C9BA','#7A4B8C','#2A2142']];
+const CATART={'Photography':'sun','Digital art':'waves','Painting & drawing':'arch','Creative writing':'type','Graphic design':'grid','Other':'portrait'};
+
+const S={
+  route:{name:'home'},stack:[],
+  filter:'All work',filterOpen:false,liked:new Set(),saved:new Set(),openC:new Set(),
+  following:new Set(['mayaokafor','kofimensah']),q:'',cat:'All',callsTab:'open',pay:'All',chTab:'entries',
+  admin:false,myVotes:new Set(),badges:[],collabs:[],responded:new Set(),file:null,fileUrl:null,pfCat:'All',
+  posts:[
+   {id:'p1',by:'mayaokafor',cat:'Objects & craft',title:'Tri-branch vase',cap:'Cobalt glaze, fired twice because the first one cracked.',tags:['ceramics','cobalt'],likes:312,date:'Sep 8',art:{k:'vase',c:['#EADFCB','#D6C3A4','#2336B8']},cm:[{h:'kofimensah',t:'That blue. Wow.'}],feat:1},
+   {id:'p2',by:'kofimensah',cat:'Photography',title:'Makola, 6:40pm',cap:'Gold hour behind the market. Everyone was heading home.',tags:['streetphotography','accra'],likes:128,date:'Dec 5',art:{k:'sun',c:['#F5CB5C','#E1503A','#FFF3C7']},cm:[],feat:1},
+   {id:'p3',by:'amaradiallo',cat:'Creative writing',title:'Untitled, 4am',cap:'Untitled, 4am.',text:'I carried my grandmother’s name across three borders, and it only got lighter.',bg:'#3F2B63',tags:['poetry'],likes:74,date:'Dec 4',cm:[{h:'nanaamoah',t:'Third line gave me chills.'}],feat:1},
+   {id:'p4',by:'zurikamau',cat:'Digital art',title:'Lagoon at dusk (study)',cap:'A study for a bigger piece. Still finding the water.',tags:['digitalpainting'],likes:201,date:'Dec 3',art:{k:'waves',c:['#CFE6D8','#2336B8','#3F2B63']},cm:[],feat:1},
+   {id:'p5',by:'tendaimoyo',cat:'Graphic design',title:'Bakery pattern set',cap:'Pattern set for a bakery in Bulawayo. Flour, wheat, and one smiling loaf.',tags:['pattern','branding'],likes:56,date:'Dec 2',art:{k:'grid',c:['#F6E4B6','#E1503A','#2A2142'],s:3},cm:[],feat:1},
+   {id:'p6',by:'sadebello',cat:'Photography',title:'Ama, fishmonger',cap:'Ama, fishmonger, Mile 12. She told me to take my time.',tags:['portrait','lagos'],likes:19,date:'Dec 1',art:{k:'portrait',c:['#D9D0EA','#E1503A','#2A2142']},cm:[],feat:1},
+   {id:'p7',by:'lindiwed',cat:'Painting & drawing',title:'Room (after leaving)',cap:'Oil on board. The light stayed longer than the people did.',tags:['oil','interiors'],likes:143,date:'Nov 29',art:{k:'arch',c:['#F4C9BA','#7A4B8C','#2A2142']},cm:[],feat:1},
+   {id:'p8',by:'nanaamoah',cat:'Creative writing',title:'The receipt',cap:'Flash fiction, 40 words.',text:'He kept the receipt for the ring for eleven years. Not to return it. To remember what hope costs, and that he paid in full.',bg:'#F5CB5C',fg:'#2A2142',tags:['flashfiction'],likes:12,date:'Nov 27',cm:[],feat:1}
+  ],
+  chs:[
+   {id:'c1',title:'Golden hour, anywhere',cat:'Photography',desc:'Show us the last light of the day wherever you are: a market, a rooftop, a bus window.',start:day(-7),submitBy:day(12),voteBy:day(19),feat:1,art:{k:'sun',c:['#F5CB5C','#E1503A','#FFF3C7']},rules:['Photos must be your own, taken in the last 12 months.','One entry per creator.','Light edits only. Mention what you adjusted in the description.']},
+   {id:'c2',title:'Six-word stories',cat:'Creative writing',desc:'A whole story in exactly six words. Make us feel something.',start:day(-18),submitBy:day(-3),voteBy:day(6),art:{k:'type',c:['#3F2B63','#E1503A','#F6E4B6'],t:'6'},words:6,rules:['Exactly six words. Titles do not count.','One entry per creator.','Everything must be original work.']},
+   {id:'c3',title:'Pattern from home',cat:'Graphic design',desc:'Design a repeating pattern inspired by something in your own home.',start:day(7),submitBy:day(21),voteBy:day(28),art:{k:'grid',c:['#CFE6D8','#F5CB5C','#3F2B63'],s:5},rules:['Vector or raster, at least 2000 px wide.','Show the pattern repeated at least twice.','One entry per creator.']},
+   {id:'c4',title:'Ink and indigo',cat:'Painting & drawing',desc:'Paintings and drawings using only blue and black.',start:day(-70),submitBy:day(-50),voteBy:day(-40),art:{k:'arch',c:['#D9D0EA','#2336B8','#2A2142']},announced:1,winners:['e9','e10','e11'],rules:['Blue and black only.','Traditional or digital are both fine.']},
+   {id:'c5',title:'The market of 2050',cat:'Digital art',desc:'Imagine an African market thirty years from now.',start:day(-4),submitBy:day(9),voteBy:day(16),art:{k:'waves',c:['#CFE6D8','#2336B8','#3F2B63']},rules:['Digital work only.','Say what tools you used.','One entry per creator.']}
+  ],
+  ents:[
+   {id:'e1',ch:'c1',by:'kofimensah',title:'Makola, 6:40pm',desc:'Shot handheld, no edits.',art:{k:'sun',c:['#F5CB5C','#E1503A','#FFF3C7']},v:0},
+   {id:'e2',ch:'c1',by:'sadebello',title:'Ama at golden hour',desc:'Natural light only.',art:{k:'portrait',c:['#D9D0EA','#E1503A','#2A2142']},v:0},
+   {id:'e3',ch:'c2',by:'amaradiallo',title:'Arrivals',text:'Her suitcase still smelled like home.',v:41},
+   {id:'e4',ch:'c2',by:'nanaamoah',title:'Receipt',text:'He kept the receipt for forgiveness.',v:27},
+   {id:'e5',ch:'c2',by:'tendaimoyo',title:'Weather',text:'Rain arrived. So did the uncle.',v:19},
+   {id:'e6',ch:'c2',by:'mayaokafor',title:'Kiln',text:'Fired twice. Cracked once. Still beautiful.',v:33},
+   {id:'e7',ch:'c5',by:'zurikamau',title:'Solar stalls',desc:'Painted in Procreate.',art:{k:'waves',c:['#F6E4B6','#2336B8','#3F2B63']},v:0},
+   {id:'e8',ch:'c5',by:'tendaimoyo',title:'Stall signs, 2050',desc:'Vector, Figma.',art:{k:'grid',c:['#CFE6D8','#F5CB5C','#3F2B63'],s:9},v:0},
+   {id:'e9',ch:'c4',by:'lindiwed',title:'Indigo room',desc:'Oil on board.',art:{k:'arch',c:['#D9D0EA','#2336B8','#2A2142']},v:212},
+   {id:'e10',ch:'c4',by:'zurikamau',title:'Night swimmer',desc:'Digital ink.',art:{k:'waves',c:['#D9D0EA','#2336B8','#2A2142']},v:164},
+   {id:'e11',ch:'c4',by:'sadebello',title:'Blue hour portrait',desc:'Charcoal and ink wash.',art:{k:'portrait',c:['#D9D0EA','#2336B8','#2A2142']},v:97}
+  ],
+  opps:[
+   {id:'o1',title:'Photographer for a Lagos ceramics book',by:'mayaokafor',kind:'Photography assignment',pay:'Paid',where:'Lagos',desc:'Twelve studio days, a small team, and a printed book at the end.'},
+   {id:'o2',title:'Poet for a short film',by:'kofimensah',kind:'Collaboration',pay:'Unpaid',where:'Remote',desc:'I am cutting a six-minute film about Accra mornings and need a voice for the narration.'},
+   {id:'o3',title:'Illustrators for a community zine',by:'tendaimoyo',kind:'Design project',pay:'Volunteer',where:'Harare / Remote',desc:'A printed zine for neighbourhood artists. Six pages open, any style.'},
+   {id:'o4',title:'Group exhibition: Rooms and Light',by:'lindiwed',kind:'Exhibition',pay:'Unpaid',where:'Johannesburg',desc:'Submit up to three works. We cover framing and printing.'},
+   {id:'o5',title:'Copywriter for a craft marketplace',by:'zurikamau',kind:'Writing',pay:'Paid',where:'Remote',desc:'Short product stories for ceramics and textiles. Ten pieces, two weeks.'}
+  ],
+  notes:[
+   {id:'n1',t:'challenge',text:'Voting is open for “Six-word stories”.',go:{name:'challenge',id:'c2'},unread:1,ago:'2h'},
+   {id:'n2',t:'challenge',text:'New challenge: “Golden hour, anywhere”.',go:{name:'challenge',id:'c1'},unread:1,ago:'1d'},
+   {id:'n3',t:'collab',from:'kofimensah',text:'Kofi Mensah invited you to a photo and poem pairing.',pending:1,unread:1,ago:'1d'}
+  ],
+  threads:[{h:'mayaokafor',msgs:[{me:0,t:'Your light studies are lovely. Open to a joint set on color and objects?'}]}]
+};
+const others=h=>PPL.filter(x=>x.h!==h&&!x.acct);
+const acctFollowers=h=>S.accounts.filter(a=>a.id!==S.activeId&&a.h!==h&&a.data.following.has(h)).map(a=>person(a.h)).filter(Boolean);
+const isAcct=h=>h===ME.h||S.accounts.some(a=>a.h===h);
+const followersOf=h=>{let l=isAcct(h)?[]:others(h).filter((x,i)=>(x.h.length+h.length+i)%3!==0);l=[...l,...acctFollowers(h).filter(x=>!l.includes(x))];if(S.following.has(h)&&h!==ME.h)l=[ME,...l];return l};
+const followingOf=h=>{if(h===ME.h)return PPL.filter(x=>S.following.has(x.h));const a=S.accounts.find(x=>x.h===h&&x.id!==S.activeId);if(a)return [...a.data.following].map(person).filter(Boolean);return others(h).filter((x,i)=>(x.h.length*2+h.length+i)%2===0)};
+
+/* accounts: several people can use the app on one device */
+const SESSION_KEYS=['following','myVotes','badges','collabs','liked','saved','openC','responded','threads','notes','admin','invites'];
+const snapshot=()=>{const d={};SESSION_KEYS.forEach(k=>d[k]=S[k]);return d};
+const freshData=()=>({following:new Set(),myVotes:new Set(),badges:[],collabs:[],liked:new Set(),saved:new Set(),openC:new Set(),responded:new Set(),threads:[],notes:[{id:'n'+Date.now(),t:'info',text:'Welcome to Vantoqe. Post your first piece to start your portfolio.',unread:1,ago:'now'}],admin:false,invites:[]});
+S.invites=[];
+S.accounts=[{id:'a1',h:ME.h,pass:'vantoqe123',loggedIn:true,profile:{n:ME.n,bio:ME.bio,sp:ME.sp,link:ME.link,img:null},data:snapshot()}];
+S.activeId='a1';S.auth=null;
+S.posts.forEach(p=>p.cm.forEach((m,i)=>{if(!m.id)m.id=p.id+'c'+i}));S.threads.forEach(t=>t.msgs.forEach((m,i)=>{if(!m.id)m.id='m'+i}));
+const acctOf=h=>S.accounts.find(a=>a.h===h&&a.id!==S.activeId);
+const computeF=h=>S.accounts.filter(a=>a.id!==S.activeId&&a.h!==h&&a.data.following.has(h)).length;
+function saveSession(){const a=S.accounts.find(x=>x.id===S.activeId);if(!a)return;a.data=snapshot();a.profile={n:ME.n,bio:ME.bio,sp:ME.sp,link:ME.link,img:ME.img||null}}
+function loadSession(a){
+  SESSION_KEYS.forEach(k=>S[k]=a.data[k]);S.activeId=a.id;
+  Object.assign(ME,{h:a.h,n:a.profile.n,bio:a.profile.bio,sp:a.profile.sp,link:a.profile.link,img:a.profile.img,f:computeF(a.h)});
+  Object.assign(S,{route:{name:'home'},stack:[],q:'',cat:'All',filter:'All work',filterOpen:false,pay:'All',callsTab:'open',chTab:'entries',pfCat:'All'});
+}
+function rebuildShadows(){
+  for(let i=PPL.length-1;i>=0;i--)if(PPL[i].acct)PPL.splice(i,1);
+  S.accounts.forEach(a=>{if(a.id===S.activeId)return;const q=a.profile;PPL.push({h:a.h,n:q.n,sp:q.sp,cat:'',bio:q.bio,f:computeF(a.h),loc:'',isNew:1,link:q.link,img:q.img,acct:1})});
+}
+function activate(a){saveSession();a.loggedIn=true;loadSession(a);rebuildShadows();S.auth=null;render();window.scrollTo(0,0)}
+function notifyAcct(h,text,go){const a=acctOf(h);if(a)a.data.notes.unshift({id:'n'+Date.now()+Math.random(),t:'info',text,from:ME.h,go,unread:1,ago:'now'})}
+function deliver(h,t,id){const a=acctOf(h);if(!a)return;let th=a.data.threads.find(x=>x.h===ME.h);if(!th){th={h:ME.h,msgs:[]};a.data.threads.unshift(th)}th.msgs.push({id,me:0,t});notifyAcct(h,`${ME.n} sent you a message.`)}
+const GATE={startShared:'start a shared post',shMode:'edit this post',suggestEdit:'suggest an edit',startProject:'start a collab project',takeRole:'join a collab project',svLike:'like shorts',svSave:'save shorts',svFollow:'follow creators',addShortComment:'comment on shorts',newShort:'post a short',postShort:'post a short',svShare:'share shorts',like:'like posts',save:'save posts',saveW:'save posts',addComment:'comment on posts',follow:'follow creators',pfollow:'follow creators',startThread:'send messages',invite:'collaborate with creators',compose:'post your work',respond:'respond to calls',newCall:'publish a call',join:'join challenges',vote:'vote in challenges',sharePost:'share posts',share:'share portfolios',editProfile:'edit your profile',findMsg:'send messages',sendMsg:'send messages',toggleAdmin:'use admin tools',startRelay:'start a piece',addTurn:'add to a piece',shareRelay:'share pieces'};
+function enterGuest(){
+  Object.assign(ME,{h:'',n:'',bio:'',sp:['Creator'],link:'',img:null,f:0});
+  const g=freshData();SESSION_KEYS.forEach(k=>S[k]=g[k]);S.notes=[];
+  Object.assign(S,{route:{name:'home'},stack:[],q:'',cat:'All',filter:'All work',filterOpen:false,pay:'All',callsTab:'open',chTab:'entries',pfCat:'All'});
+}
+function promptJoin(what){
+  openModal(`<h2>Join vantoqe.</h2><p class="sub" style="margin-bottom:18px">Create a free account to ${what}.</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="goAuth" data-id="up">Create account</button><button class="btn ghost block" data-act="goAuth" data-id="in">Sign in</button><button class="btn ghost block" data-act="closeModal" style="border:0">Keep browsing</button></div>`);
+}
+S.accounts[0].loggedIn=true;loadSession(S.accounts[0]);rebuildShadows();
+/* Pass the Piece: creators build one piece together, a turn at a time */
+S.shorts=[
+ {id:'v1',by:'mayaokafor',clip:'c1',dur:4,cap:'Throwing the cobalt vase, start to finish.',tags:['ceramics','wheel'],likes:428,cm:[{id:'vc1',h:'kofimensah',t:'The wobble near the end is so satisfying.'}]},
+ {id:'v2',by:'kofimensah',clip:'c2',dur:4,cap:'Chasing the last light at Makola.',tags:['goldenhour','accra'],likes:213,cm:[]},
+ {id:'v3',by:'amaradiallo',clip:'c3',dur:4,cap:'Four a.m. thoughts, one line at a time.',tags:['poetry'],likes:96,cm:[{id:'vc2',h:'nanaamoah',t:'Reading it again.'}]},
+ {id:'v4',by:'tendaimoyo',clip:'c4',dur:4,cap:'A pattern that breathes. Bakery branding in motion.',tags:['pattern','motion'],likes:71,cm:[]},
+ {id:'v5',by:'zurikamau',clip:'c5',dur:4,cap:'The lagoon, as I keep painting it.',tags:['digitalpainting'],likes:154,cm:[]}
+];
+S.relays=[
+ {id:'r4',title:'Rooms we left',kind:'words',max:4,passTo:'chumbafabian',done:false,turns:[{id:'t401',by:'lindiwed',text:'The light stayed longer than the people did.',at:'Dec 8'}]},
+ {id:'r1',title:'Letters to the harbour',kind:'words',max:5,passTo:null,done:false,turns:[
+  {id:'t101',by:'amaradiallo',text:'The harbour kept every letter I never sent.',at:'Dec 4'},
+  {id:'t102',by:'nanaamoah',text:'Some were addressed to men who had already sailed.',at:'Dec 5'},
+  {id:'t103',by:'kofimensah',text:'At dawn the gulls read them aloud to the fishermen.',at:'Dec 7'},
+  {id:'t104',by:'chumbafabian',text:'The only reply came folded inside a boat.',at:'Dec 9',sugg:[{id:'sg1',by:'amaradiallo',text:'The only reply arrived folded inside a small paper boat.',note:'A little more rhythm?',at:'Dec 10'}]}]},
+ {id:'r2',title:'Blue things, Lagos',kind:'image',max:4,passTo:null,done:false,turns:[
+  {id:'t201',by:'mayaokafor',art:{k:'vase',c:['#EADFCB','#D6C3A4','#2336B8']},note:'A cobalt vase to begin.',at:'Dec 3'},
+  {id:'t202',by:'sadebello',art:{k:'portrait',c:['#D9D0EA','#2336B8','#2A2142']},note:'Blue scarf, Mile 12.',at:'Dec 5'},
+  {id:'t203',by:'lindiwed',art:{k:'arch',c:['#F4C9BA','#2336B8','#2A2142']},note:'A doorway the colour of evening.',at:'Dec 7'}]},
+ {id:'r3',title:'Market song',kind:'words',max:4,passTo:null,done:true,turns:[
+  {id:'t301',by:'zurikamau',text:'Mangoes stacked like small suns on the table.',at:'Nov 20'},
+  {id:'t302',by:'tendaimoyo',text:'The scale sings when the bargaining begins.',at:'Nov 21'},
+  {id:'t303',by:'lindiwed',text:'A grandmother laughs, and the price falls anyway.',at:'Nov 23'},
+  {id:'t304',by:'amaradiallo',text:'By dusk the whole street smells of oranges and rain.',at:'Nov 24'}]}
+];
+S.projects=[
+ {id:'pj1',title:'Lagos rooftop, 6am',brief:'One morning on a rooftop, told with a photograph, a few lines, a drawing and a soundtrack.',by:'kofimensah',roles:[
+  {id:'ro11',role:'Photographer',by:'kofimensah',c:{art:{k:'sun',c:['#F5CB5C','#E1503A','#FFF3C7']},note:'First light over the antennas.'},at:'Dec 8'},
+  {id:'ro12',role:'Writer',by:'amaradiallo',c:{text:'The city hums before it speaks. Somewhere below, a kettle begins its small argument with the morning.'},at:'Dec 9'},
+  {id:'ro13',role:'Illustrator',by:null,c:null},
+  {id:'ro14',role:'Musician',by:null,c:null}]},
+ {id:'pj3',title:'Salt, a small story',brief:'A tiny story about salt, with a cover design and a theme tune.',by:'tendaimoyo',roles:[
+  {id:'ro31',role:'Designer',by:'tendaimoyo',c:{art:{k:'grid',c:['#F6E4B6','#E1503A','#2A2142'],s:4},note:'Cover pattern, grains and waves.'},at:'Dec 6'},
+  {id:'ro32',role:'Writer',by:null,c:null},
+  {id:'ro33',role:'Musician',by:null,c:null}]},
+ {id:'pj2',title:'Harmattan',brief:'The dry wind season, in four voices.',by:'sadebello',roles:[
+  {id:'ro21',role:'Photographer',by:'sadebello',c:{art:{k:'portrait',c:['#F4C9BA','#E1503A','#2A2142']},note:'Dust in the afternoon light.'},at:'Nov 18'},
+  {id:'ro22',role:'Illustrator',by:'lindiwed',c:{art:{k:'arch',c:['#F6E4B6','#7A4B8C','#2A2142']},note:'A doorway left open to the wind.'},at:'Nov 20'},
+  {id:'ro23',role:'Writer',by:'nanaamoah',c:{text:'Every year the sky turns the colour of old paper, and the whole street writes its name on the windows.'},at:'Nov 22'},
+  {id:'ro24',role:'Musician',by:'zurikamau',c:{src:window.AUDIO.a1,title:'Harmattan theme'},at:'Nov 25'}]}
+];
+S.shared=[
+ {id:'sh1',title:'Rooftop, golden hour',note:'Add anything: words, a drawing, a sticker, a colour mood.',by:'kofimensah',media:{type:'image',art:{k:'sun',c:['#F5CB5C','#E1503A','#FFF3C7']}},done:false,layers:[
+  {id:'ly1',type:'filter',name:'Warm',by:'tendaimoyo',at:'Dec 9'},
+  {id:'ly2',type:'text',text:'Four a.m. thoughts',x:50,y:22,size:7,color:'#FFFFFF',by:'amaradiallo',at:'Dec 9'},
+  {id:'ly3',type:'draw',by:'zurikamau',at:'Dec 10',strokes:[{color:'#F5CB5C',w:1.6,pts:'8,108 22,100 36,110 50,100 64,110 78,100 92,108'}]},
+  {id:'ly4',type:'sticker',emoji:'🌅',x:80,y:30,size:14,by:'mayaokafor',at:'Dec 10'}]},
+ {id:'sh2',title:'Last light at the market',note:'',by:'mayaokafor',media:{type:'video',clip:'c2'},done:false,layers:[
+  {id:'ly5',type:'text',text:'Makola, 6:40pm',x:50,y:112,size:8,color:'#FFFFFF',by:'kofimensah',at:'Dec 11'}]}
+];
+S.shared.push({id:'sh3',title:'My studio window',note:'Add anything you like.',by:'chumbafabian',media:{type:'image',art:{k:'arch',c:['#F6E4B6','#7A4B8C','#2A2142']}},done:false,layers:[
+  {id:'ly6',type:'text',text:'Soft light today',x:50,y:20,size:7,color:'#FFFFFF',by:'tendaimoyo',at:'Dec 10'},
+  {id:'ly7',type:'sticker',emoji:'🌿',x:20,y:100,size:14,by:'amaradiallo',at:'Dec 11'},
+  {id:'ly8',type:'draw',by:'zurikamau',at:'Dec 11',strokes:[{color:'#F5CB5C',w:1.6,pts:'10,110 30,104 50,112 70,104 90,110'}]}]});
+const RL=id=>S.relays.find(r=>r.id===id);
+const lastTurn=r=>r.turns[r.turns.length-1];
+const PIECE=(k,id)=>k==='shared'?S.shared.find(x=>x.id===id):k==='relay'?S.relays.find(x=>x.id===id):S.projects.find(x=>x.id===id);
+const pOwner=(k,p)=>k==='relay'?(p.by||(p.turns[0]&&p.turns[0].by)):p.by;
+const isOwner=(k,p)=>!!S.activeId&&!!p&&pOwner(k,p)===ME.h;
+const isBlocked=p=>!!S.activeId&&!!p&&(p.blocked||[]).includes(ME.h);
+const pKind={shared:'shared',relay:'relay',project:'project'};
+const canAdd=r=>!!S.activeId&&!r.done&&!isBlocked(r)&&lastTurn(r).by!==ME.h&&(!r.passTo||r.passTo===ME.h);
+const authors=r=>[...new Set(r.turns.map(t=>t.by))];
+const CH=id=>S.chs.find(c=>c.id===id);
+const ENT=id=>S.ents.find(e=>e.id===id);
+const entries=id=>S.ents.filter(e=>e.ch===id);
+const votes=e=>e.v+(S.myVotes.has(e.id)?1:0);
+function stage(c){const n=new Date();if(c.announced)return'completed';if(n<c.start)return'upcoming';if(n<c.submitBy)return'active';if(n<c.voteBy)return'voting';return'closed'}
+const STL={upcoming:['Coming up','lav'],active:['Open for entries','mint'],voting:['Voting now','gold'],completed:['Results in','peach'],closed:['Results soon','peach']};
+const stPill=c=>{const s=STL[stage(c)];return `<span class="pill ${s[1]}">${s[0]}</span>`};
+function when(c){const s=stage(c);return s==='upcoming'?`Opens ${fmt(c.start)}`:s==='active'?`${left(c.submitBy)} left to submit`:s==='voting'?`Voting ends ${fmt(c.voteBy)}`:s==='completed'?'Winners announced':'Results pending'}
+const usedVotes=id=>[...S.myVotes].filter(v=>{const e=ENT(v);return e&&e.ch===id}).length;
+const unread=()=>S.notes.filter(n=>n.unread).length;
+const note=(text,go,extra)=>S.notes.unshift(Object.assign({id:'n'+Date.now()+Math.random(),t:'info',text,go,unread:1,ago:'now'},extra||{}));
+
+function media(p){
+  if(p.img)return `<img src="${p.img}" alt="${esc(p.title||'Uploaded work')}">`;
+  if(p.text)return `<div class="textcard" style="background:${p.bg||'var(--plum)'};color:${p.fg||'#F6F1EA'}">${esc(p.text)}</div>`;
+  return art(p.art,p.title||p.cap);
+}
+function avatar(p,s=46){
+  if(p.img)return `<span class="av" style="width:${s}px;height:${s}px"><img src="${p.img}" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></span>`;
+  if(p.me||!p.av)return `<span class="av" style="width:${s}px;height:${s}px;background:linear-gradient(150deg,#B04BFF,#5B5BFF)">${ic('user',Math.round(s*.55))}</span>`;
+  return `<span class="av" style="width:${s}px;height:${s}px">${art(p.av)}</span>`;
+}
+const nm=p=>esc(p.n)+(p.v?badge:'');
+
+const ICON=document.querySelector('link[rel="icon"]').href;
+/* chrome */
+function chrome(){
+  const r=S.route.name,u=unread();
+  const callsBtn=`<button class="ibtn" data-act="tab" data-id="calls" aria-label="Calls" ${['calls','challenge','relay','project','shared'].includes(r)?'aria-current="true"':''}>${ic('briefcase',24)}</button>`;
+  const navItem=(t,cur,u)=>t[0]==='fab'?`<button class="fab" data-act="compose" aria-label="Post your work">${ic('plus',28)}</button>`:t[0]==='shorts'?`<button class="tab" data-act="openShorts">${ic('play',22)}<span>Shorts</span></button>`:`<button class="tab" data-act="tab" data-id="${t[0]}" ${cur===t[0]?'aria-current="page"':''}>${ic(t[2],22)}<span>${t[1]}</span>${t[0]==='activity'&&u?'<span class="dot"></span>':''}</button>`;
+  if(!S.activeId){
+    $('#top').innerHTML=`<button class="brand" data-act="tab" data-id="home" aria-label="Vantoqe home"><img class="logo-img" src="${ICON}" alt="" width="40" height="40"><span class="wm1">vantoqe</span></button>${callsBtn}<button class="btn ghost sm" data-act="goAuth" data-id="in">Sign in</button><button class="btn sm" data-act="goAuth" data-id="up">Join</button>`;
+    const gc=({creator:'explore',challenge:'calls',relay:'calls',project:'calls',shared:'calls'})[r]||r;
+    $('#nav').style.gridTemplateColumns='repeat(4,1fr)';
+    $('#nav').innerHTML=[['home','Home','home'],['explore','Explore','compass'],['shorts'],['fab']].map(t=>navItem(t,gc,0)).join('');
+    return;
+  }
+  $('#nav').style.gridTemplateColumns='';
+  $('#top').innerHTML=`<button class="brand" data-act="tab" data-id="home" aria-label="Vantoqe home"><img class="logo-img" src="${ICON}" alt="" width="40" height="40"><span class="wm1">vantoqe</span></button>
+   ${callsBtn}<button data-act="tab" data-id="profile" aria-label="Your profile">${avatar(ME,40)}</button>`;
+  const cur=({creator:'explore',challenge:'calls',relay:'calls',project:'calls',shared:'calls',thread:'messages',settings:'profile',saved:'profile'})[r]||r;
+  const T=[['home','Home','home'],['explore','Explore','compass'],['shorts'],['fab'],['activity','Activity','bell'],['messages','Messages','mail'],['profile','Profile','user']];
+  $('#nav').innerHTML=T.map(t=>navItem(t,cur,u)).join('');
+}
+function render(){renderInner();scheduleSave()}
+function renderInner(){
+  if(S.auth){$('#top').style.display='none';$('#nav').style.display='none';$('#view').innerHTML=vAuth();return}
+  $('#top').style.display='';$('#nav').style.display='';
+  const r=S.route;let h='';
+  if(r.name==='home')h=vHome();
+  else if(r.name==='explore')h=vExplore();
+  else if(r.name==='calls')h=vCalls();
+  else if(r.name==='challenge')h=vChallenge(r.id);
+  else if(r.name==='activity')h=vActivity();
+  else if(r.name==='messages')h=vMessages();
+  else if(r.name==='thread')h=vThread(r.id);
+  else if(r.name==='creator')h=vProfile(person(r.id));
+  else if(r.name==='profile')h=vProfile(ME);
+  else if(r.name==='settings')h=vSettings();
+  else if(r.name==='saved')h=vSaved();
+  else if(r.name==='relay')h=vRelay(r.id);
+  else if(r.name==='project')h=vProject(r.id);
+  else if(r.name==='shared')h=vShared(r.id);
+  if(r.name!=='shared')S.sh=null;
+  $('#view').innerHTML=h;chrome();if(r.name==='shared')shPending();
+}
+function go(route,push){
+  if(!S.activeId&&['activity','messages','thread','profile','settings','saved'].includes(route.name)){promptJoin('see your activity, messages and profile');return}
+  if(S.route.name==='activity')S.notes.forEach(n=>n.unread=0);
+  if(push)S.stack.push(S.route);else S.stack=[];
+  S.route=route;S.pfCat='All';S.chTab='entries';
+  render();window.scrollTo(0,0);
+}
+
+/* log in / create account */
+function vAuth(){
+  const a=S.auth,up=a.mode==='up';
+  return `<div style="padding-top:34px"><img class="logo-img" src="${ICON}" alt="" style="width:72px;height:72px;border-radius:22px;margin:0 auto"><p class="wm1" style="text-align:center;margin-top:10px">vantoqe</p></div>
+  <h1 class="h1" style="text-align:center;margin-top:20px">${up?'Make room for your work.':'Welcome back.'}</h1>
+  
+  <div class="seg" role="group" aria-label="Log in or create account"><button data-act="authMode" data-id="in" aria-pressed="${!up}">Log in</button><button data-act="authMode" data-id="up" aria-pressed="${up}">Create account</button></div>
+  <div class="gap mt2">
+   ${up?`<div class="field"><label for="a-name">Name</label><input id="a-name" maxlength="40" autocomplete="name"></div>`:''}
+   <div class="field"><label for="a-user">Username</label><input id="a-user" maxlength="30" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc(a.prefill||'')}"></div>
+   <div class="field"><label for="a-pass">Password</label><input id="a-pass" type="password" autocomplete="${up?'new-password':'current-password'}" data-enter="${up?'signUp':'signIn'}">${up?'<span class="hint">At least 8 characters.</span>':''}</div>
+   <p class="err" id="err" role="alert"></p>
+   <button class="btn block lift" data-act="${up?'signUp':'signIn'}">${up?'Create account':'Log in'}</button>
+  </div>
+  ${!up&&S.accounts.length?`<h2 class="sec mt2" style="font-size:22px">On this device</h2><div class="mt">${S.accounts.map(x=>`<button class="card th" data-act="pickAcct" data-id="${x.id}">${avatar(x.id===S.activeId?ME:person(x.h),48)}<span class="wt"><b>${esc(x.profile.n)}</b><span class="hd"><span class="hl">@${x.h}</span></span></span><span class="pill ${x.loggedIn?'mint':''}" style="margin-left:auto">${x.loggedIn?'Continue':'Log in'}</span></button>`).join('')}</div>`:''}
+  <p class="mt2" style="text-align:center"><button class="btn ghost" data-act="authCancel">${S.activeId?'Cancel':'Keep browsing'}</button></p>
+  <p class="mt2" style="text-align:center"><button class="ulink" data-act="askReset">Reset prototype data</button></p>
+  <p class="sub mt2" style="text-align:center">Demo account: <b>chumbafabian</b> · password <b>vantoqe123</b></p>`;
+}
+function vSaved(){
+  const l=S.posts.filter(x=>S.saved.has(x.id));
+  return `<button class="back" data-act="back">${ic('back',20)}Settings</button>
+  <h1 class="h1" style="margin-top:12px">Saved.</h1>
+  ${l.length?l.map(postCard).join(''):`<div class="empty"><div class="ico">${ic('bookmark',30)}</div><h3>Nothing saved yet.</h3><p>Tap the bookmark on any post to keep it here.</p><button class="btn" data-act="tab" data-id="home">Browse the feed</button></div>`}`;
+}
+function vSettings(){
+  return `<button class="back" data-act="back">${ic('back',20)}Profile</button>
+  <h1 class="h1" style="margin-top:12px">Settings.</h1>
+  <div class="card pcard row" style="gap:14px;margin-top:0">${avatar(ME,56)}<span class="wt" style="flex:1"><b style="font-size:18px">${esc(ME.n)}</b><span class="hd"><span class="hl">@${ME.h}</span></span></span><button class="btn sm ghost" data-act="editProfile">Edit profile</button></div>
+  <button class="card th mt" data-act="savedPage">${ic('bookmark',22)}<span class="wt"><b>Saved posts</b><span class="hd">${S.posts.filter(x=>S.saved.has(x.id)).length} saved</span></span></button>
+  <h2 class="sec mt2" style="font-size:22px">Accounts</h2>
+  <div class="gap mt" style="gap:10px">${S.accounts.map(a=>{const act=a.id===S.activeId;return `<div class="card pcard row" style="gap:12px;margin:0;padding:14px 16px"><span class="who" style="flex:1">${avatar(act?ME:person(a.h),44)}<span class="wt"><b>${esc(act?ME.n:a.profile.n)}</b><span class="hd"><span class="hl">@${a.h}</span></span></span></span>${act?'<span class="pill mint">Active</span>':`<button class="btn sm ${a.loggedIn?'':'ghost'}" data-act="${a.loggedIn?'switchAcc':'pickAcct'}" data-id="${a.id}">${a.loggedIn?'Switch':'Log in'}</button>`}</div>`}).join('')}</div>
+  <button class="btn ghost block mt" data-act="addAccount">${ic('plus',18)}Add another account</button>
+  <h2 class="sec mt2" style="font-size:22px">Creator tools</h2>
+  <button class="card switch mt" role="switch" aria-checked="${S.admin}" data-act="toggleAdmin"><span><b>Admin view</b><br><span class="sub">Prototype switch to try the Challenge admin tools.</span></span><span class="tg"></span></button>
+  <button class="btn ghost block mt2" data-act="logout" style="color:var(--err)">Log out of @${ME.h}</button>
+  <button class="btn ghost block mt" data-act="askReset">Reset prototype data</button>`;
+}
+function accountsModal(){
+  openModal(`<h2>Accounts</h2><p class="sub" style="margin-bottom:14px">Switch between accounts on this device.</p>
+  <div class="gap" style="gap:8px">${S.accounts.map(a=>{const act=a.id===S.activeId;return `<div class="row" style="gap:10px"><span class="who" style="flex:1">${avatar(act?ME:person(a.h),46)}<span class="wt"><b>${esc(act?ME.n:a.profile.n)}</b><span class="hd"><span class="hl">@${a.h}</span></span></span></span>${act?'<span class="pill mint">Active</span>':`<button class="btn sm ${a.loggedIn?'':'ghost'}" data-act="${a.loggedIn?'switchAcc':'pickAcct'}" data-id="${a.id}">${a.loggedIn?'Switch':'Log in'}</button>`}</div>`}).join('')}</div>
+  <div class="gap mt2" style="gap:10px"><button class="btn ghost block" data-act="addAccount">${ic('plus',18)}Add another account</button><button class="btn ghost block" data-act="logout">Log out of @${ME.h}</button></div>`);
+}
+
+/* home */
+function postCard(p){
+  const c=person(p.by),liked=S.liked.has(p.id),saved=S.saved.has(p.id),open=S.openC.has(p.id);
+  const tag=S.activeId&&!c.me&&!S.following.has(c.h)?`<span class="pill">${c.isNew?'New here':'Worth meeting'}</span>`:'';
+  return `<article class="card post" data-lp="post" data-id="${p.id}" data-copy="${esc((p.title?p.title+'. ':'')+(p.text||p.cap||''))}"${c.me?' data-lp-own="1"':''}>
+  <div class="ph"><button class="who" data-act="creator" data-id="${c.h}">${avatar(c,46)}<span class="wt"><b>${nm(c)}</b><span class="hd"><span class="hl">@${c.h}</span> · ${esc(p.date)}</span></span></button>${tag}</div>
+  <div class="media">${media(p)}</div>
+  <div class="acts">
+   <button class="act" data-act="like" data-id="${p.id}" aria-pressed="${liked}" aria-label="Like">${ic('heart')}${p.likes+(liked?1:0)}</button>
+   <button class="act" data-act="toggleC" data-id="${p.id}" aria-pressed="${open}" aria-label="Comments">${ic('comment')}${p.cm.length}</button>
+   <button class="act" data-act="sharePost" data-id="${p.id}" aria-label="Share post">${ic('share',22)}</button>
+   <button class="act end" data-act="save" data-id="${p.id}" aria-pressed="${saved}" aria-label="Save">${ic('bookmark')}</button>
+  </div>
+  <p class="cap"><b>${esc(p.title||'')}</b>${p.title&&p.cap?' · ':''}${esc(p.cap||'')}</p>
+  <p class="tags">${p.tags.map(t=>'#'+esc(t)).join('  ')}</p>
+  <p class="visit"><button data-act="creator" data-id="${c.h}">View portfolio</button></p>
+  ${open?`<div class="comments">${p.cm.map(m=>`<div class="cmt" data-lp="comment" data-id="${m.id}" data-pid="${p.id}" data-copy="${esc(m.t)}"${S.activeId&&m.h===ME.h?' data-lp-own="1"':''}><p><button class="ulink" data-act="creator" data-id="${esc(m.h)}">@${esc(m.h)}</button> ${esc(m.t)}${m.edited?' <span class="sub">(edited)</span>':''}</p></div>`).join('')||'<p class="sub">No comments yet. Say something specific about the work.</p>'}
+   ${!S.activeId?'<button class="btn ghost block" data-act="addComment">Sign in to comment</button>':`<div class="inline"><input id="cm-${p.id}" data-enter="addComment" data-id="${p.id}" placeholder="Add a comment" aria-label="Add a comment" maxlength="240"><button class="btn sm" data-act="addComment" data-id="${p.id}">Post</button></div>`}</div>`:''}
+  </article>`;
+}
+function vHome(){
+  const list=S.posts.filter(p=>S.filter==='All work'||p.cat===S.filter).sort((a,b)=>{const k=p=>p.by===ME.h?0:S.following.has(p.by)?1:2;return k(a)-k(b)});
+  return `<h1 class="hero">A little more <em>signal.</em><br>A lot less scroll.</h1>
+  
+  ${relayTeaser()}
+  ${shortsRail()}
+  <hr class="rule" style="margin-top:20px">
+  <div class="row between" style="align-items:flex-start"><div><h2 class="sec">Your orbit</h2></div>
+   <button class="chip" data-act="filterToggle" aria-expanded="${S.filterOpen}">${ic('filter',18)}${esc(S.filter)}</button></div>
+  ${S.filterOpen?`<div class="chips mt">${['All work',...CATS].map(c=>`<button class="chip" data-act="setFilter" data-id="${esc(c)}" aria-pressed="${S.filter===c}">${esc(c)}</button>`).join('')}</div>`:''}
+  ${list.length?list.map(postCard).join(''):`<div class="empty mt"><div class="ico">${ic('image',30)}</div><h3>Nothing here yet.</h3><p>No posts in ${esc(S.filter)} so far. Be the first to share something.</p><button class="btn" data-act="compose">Post your work</button></div>`}`;
+}
+
+/* explore */
+function score(p,q){
+  const toks=q.toLowerCase().split(/\s+/).filter(Boolean);if(!toks.length)return 1;
+  const works=S.posts.filter(x=>x.by===p.h).map(x=>[x.title,x.cap,x.tags.join(' ')].join(' ')).join(' ');
+  let s=0;
+  for(const t of toks){
+    let h=0;
+    if((p.n+' '+p.h).toLowerCase().includes(t))h+=3;
+    if((p.sp.join(' ')+' '+p.cat).toLowerCase().includes(t))h+=2;
+    if((p.bio+' '+p.loc+' '+works).toLowerCase().includes(t))h+=1;
+    if(!h)return 0;s+=h;
+  }
+  return s+(p.isNew?1.5:0);
+}
+function pCard(p){
+  const f=S.following.has(p.h);
+  return `<div class="card pcard"><button class="who" data-act="creator" data-id="${p.h}" style="display:block;width:100%">${avatar(p,64)}<div style="margin-top:14px"><b style="font-size:19px">${nm(p)}</b><div class="hd"><span class="hl">@${p.h}</span> · ${esc(p.sp.join(', '))}</div></div></button>
+  <p class="bio">${esc(p.bio)}</p>
+  <div class="row between"><span class="mono sub">${fol(p.f+(f?1:0))} followers</span><button class="btn sm ${f?'following':''}" data-act="follow" data-id="${p.h}">${f?'Following':'Follow'}</button></div></div>`;
+}
+function exploreResults(){
+  const q=S.q.trim();
+  let list=PPL.filter(p=>S.cat==='All'||p.cat===S.cat).map(p=>[p,score(p,q)]).filter(x=>x[1]>0);
+  if(q)list.sort((a,b)=>b[1]-a[1]||a[0].f-b[0].f);
+  if(!list.length)return `<div class="empty"><div class="ico">${ic('search',30)}</div><h3>No creators match yet.</h3><p>Nothing for “${esc(q||S.cat)}”. Try a craft like photography, a city like Lagos, or clear the filter.</p><button class="btn ghost" data-act="clearSearch">Clear search</button></div>`;
+  const fresh=!q&&S.cat==='All'?PPL.filter(p=>p.isNew||p.f<1000):[];
+  return (fresh.length?`<h2 class="sec mt2">New to Vantoqe</h2><p class="sub">Fresh voices, no follower count needed.</p><div class="hrow mt">${fresh.map(p=>`<button class="card mini" data-act="creator" data-id="${p.h}">${avatar(p,52)}<b>${esc(p.n)}</b><span class="sub">${esc(p.sp[0])}${p.loc?' · '+esc(p.loc):''}</span></button>`).join('')}</div>`:'')
+   +`<h2 class="sec mt2">${q?'Results':'Everyone'}</h2>`+list.map(x=>pCard(x[0])).join('');
+}
+function vExplore(){
+  return `<h1 class="h1">Find your people.</h1>
+  <div class="banner">${ic('users',20)}a growing circle</div>
+  <label class="search mt">${ic('search',22)}<input id="q" type="search" value="${esc(S.q)}" placeholder="Search by name, handle, or craft" aria-label="Search creators"></label>
+  <div class="chips mt">${['photography','poetry','ceramics','Lagos','pattern'].map(s=>`<button class="chip" data-act="suggest" data-id="${s}">${s}</button>`).join('')}</div>
+  <div class="chips">${['All',...CATS].map(c=>`<button class="chip" data-act="setCat" data-id="${esc(c)}" aria-pressed="${S.cat===c}">${esc(c)}</button>`).join('')}</div>
+  <div id="results">${exploreResults()}</div>`;
+}
+
+/* calls + challenges */
+function profileRelays(q){const l=S.relays.filter(r=>r.turns.some(t=>t.by===q.h));return l.length?`<h2 class="sec mt2">Pass the Piece</h2><div class="mt">${l.map(relayCard).join('')}</div>`:''}
+function relayPill(r){
+  if(r.done)return '<span class="pill peach">Finished</span>';
+  if(S.activeId&&r.passTo===ME.h)return '<span class="pill coral">Your turn</span>';
+  if(r.passTo)return `<span class="pill lav">Passed to @${esc(r.passTo)}</span>`;
+  return '<span class="pill mint">Open to anyone</span>';
+}
+function relayCard(r){
+  const lt=lastTurn(r),prev=r.kind==='words'?`<div class="textcard" style="background:var(--plum);color:#F6F1EA;font-size:14px;padding:12px;line-height:1.15">${esc(lt.text)}</div>`:(lt.img?`<img src="${lt.img}" alt="">`:art(lt.art));
+  return `<button class="card ch" data-act="openRelay" data-id="${r.id}"><span class="cv">${prev}</span><span><span class="row wrap" style="gap:6px">${relayPill(r)}</span><h3>${esc(r.title)}</h3><span class="sub">${r.turns.length} of ${r.max} turns · ${authors(r).slice(0,3).map(x=>'@'+x).join(', ')}</span></span></button>`;
+}
+function vRelays(){
+  const mine=S.relays.filter(r=>canAdd(r)&&r.passTo===ME.h),open=S.relays.filter(r=>!r.done&&!mine.includes(r)),fin=S.relays.filter(r=>r.done);
+  return `<button class="btn lift block" data-act="startRelay">${ic('plus',20)}Start a piece</button><button class="btn ghost block mt" data-act="startProject">${ic('users',20)}Start a collab project</button><button class="btn ghost block mt" data-act="startShared">${ic('image',20)}Start a shared post</button>${sharedSections()}${projectSections()}
+  ${mine.length?`<h2 class="sec mt2">Passed to you</h2>${mine.map(relayCard).join('')}`:''}
+  ${open.length?`<h2 class="sec mt2">Waiting for a turn</h2>${open.map(relayCard).join('')}`:''}
+  ${fin.length?`<h2 class="sec mt2">Finished pieces</h2>${fin.map(relayCard).join('')}`:''}`;
+}
+/* shared posts: one post that everyone adds to */
+const SH_COLORS=['#FFFFFF','#2A2142','#E1503A','#F5CB5C','#3E7FD0','#6CC4A1'];
+const SH_EMOJI=['🌅','✨','❤️','🔥','🌿','🥁','🎶','📷','🖌️','👏','🌍','⭐'];
+const SH_FILTERS={Warm:'sepia(.35) saturate(1.3) hue-rotate(-10deg)',Cool:'saturate(1.1) hue-rotate(15deg) brightness(1.03)',Mono:'grayscale(1) contrast(1.1)',Vivid:'saturate(1.6) contrast(1.08)',Fade:'contrast(.85) brightness(1.1) saturate(.8)',Soft:'blur(.6px) brightness(1.05)'};
+const SHD=id=>S.shared.find(x=>x.id===id);
+const shPeople=x=>[...new Set([x.by,...x.layers.map(l=>l.by)])];
+const shFilter=x=>x.layers.filter(l=>l.type==='filter').map(l=>SH_FILTERS[l.name]).filter(Boolean).join(' ');
+const shPt=(st,e)=>{const r=st.getBoundingClientRect();return [Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100)),Math.max(0,Math.min(125,(e.clientY-r.top)/r.height*125))]};
+function shMedia(m){
+  if(m.type==='video')return `<video class="shv" loop muted playsinline preload="metadata">${m.clip?`<source src="${CLIPS[m.clip].mp4}" type="video/mp4"><source src="${CLIPS[m.clip].webm}" type="video/webm">`:`<source src="${m.src}" type="${esc(m.vtype||'video/mp4')}">`}</video>`;
+  return m.img?`<img src="${m.img}" alt="">`:art(m.art);
+}
+function shLayerSVG(l){
+  if(l.type==='text')return `<text x="${l.x}" y="${l.y}" text-anchor="middle" font-size="${l.size}" font-weight="700" font-family="DM Sans,system-ui,sans-serif" fill="${l.color}" stroke="${l.color==='#FFFFFF'?'rgba(0,0,0,.5)':'rgba(255,255,255,.6)'}" stroke-width=".5" paint-order="stroke">${esc(l.text)}</text>`;
+  if(l.type==='sticker')return `<text x="${l.x}" y="${l.y}" text-anchor="middle" dominant-baseline="central" font-size="${l.size}">${l.emoji}</text>`;
+  if(l.type==='draw')return l.strokes.map(s=>`<polyline points="${s.pts}" fill="none" stroke="${s.color}" stroke-width="${s.w}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+  return '';
+}
+function shPending(){
+  const g=$('#shpend'),sh=S.sh,st=$('.sstage');if(!g||!st)return;
+  const x=SHD(st.dataset.id);if(!x)return;let out='';
+  if(sh&&sh.id===x.id){
+    if(sh.mode==='draw')[...sh.strokes,...(sh.cur?[sh.cur]:[])].forEach(s=>{out+=`<polyline points="${s.pts.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}" fill="none" stroke="${s.color}" stroke-width="${s.w}" stroke-linecap="round" stroke-linejoin="round"/>`});
+    else if(sh.mode==='text'){const q=sh.pos||[50,62];if(sh.text)out=shLayerSVG({type:'text',x:q[0],y:q[1],size:sh.size,color:sh.color,text:sh.text})}
+    else if(sh.mode==='sticker'){const q=sh.pos||[50,62];out=shLayerSVG({type:'sticker',x:q[0],y:q[1],size:sh.size*2.2,emoji:sh.emoji})}
+  }
+  g.innerHTML=out;
+  const b=st.querySelector('.shbase');if(b)b.style.filter=(shFilter(x)+' '+(sh&&sh.id===x.id&&sh.mode==='filter'&&sh.filter?SH_FILTERS[sh.filter]:'')).trim();
+}
+function modPanel(k,p){
+  if(!isOwner(k,p))return '';
+  const b=p.blocked||[];
+  return `<h2 class="sec mt2" style="font-size:22px">Restricted people</h2><div class="mt">${b.length?b.map(q=>`<div class="card pcard row between" style="margin:8px 0;padding:12px 14px;gap:8px">${uChip(q)}<button class="btn sm ghost" data-act="unrestrict" data-k="${k}" data-id="${p.id}" data-h="${esc(q)}">Allow again</button></div>`).join(''):'<p class="sub">Nobody is restricted.</p>'}</div><button class="btn ghost block mt" data-act="restrictPick" data-k="${k}" data-id="${p.id}">${ic('x',18)}Restrict someone</button>`;
+}
+function sharedCard(x){
+  const m=x.media,prev=m.type==='video'?(m.clip?`<img src="${CLIPS[m.clip].poster}" alt="">`:`<video src="${m.src}#t=0.1" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover"></video>`):shMedia(m);
+  const me=!!S.activeId&&shPeople(x).includes(ME.h);
+  return `<button class="card ch" data-act="openShared" data-id="${x.id}"><span class="cv">${prev}</span><span><span class="row wrap" style="gap:6px"><span class="pill ${x.done?'peach':'mint'}">${x.done?'Finished':'Open to add'}</span>${me?'<span class="pill gold">You’re in</span>':''}</span><h3>${esc(x.title)}</h3><span class="sub">${x.layers.length} ${x.layers.length===1?'addition':'additions'} · ${shPeople(x).slice(0,3).map(q=>'@'+q).join(', ')}</span></span></button>`;
+}
+function sharedSections(){
+  const a=S.shared.filter(x=>!x.done),f=S.shared.filter(x=>x.done);
+  return `${a.length?`<h2 class="sec mt2">Shared posts</h2>${a.map(sharedCard).join('')}`:''}${f.length?`<h2 class="sec mt2">Finished shared posts</h2>${f.map(sharedCard).join('')}`:''}`;
+}
+function profileShared(q){const l=S.shared.filter(x=>shPeople(x).includes(q.h));return l.length?`<h2 class="sec mt2">Shared posts</h2><div class="mt">${l.map(sharedCard).join('')}</div>`:''}
+function layerLabel(l){return l.type==='text'?`Text: “${l.text}”`:l.type==='sticker'?`Sticker ${l.emoji}`:l.type==='draw'?'Drawing':`Look: ${l.name}`}
+function shPanel(x,sh){
+  if(!sh||!sh.mode)return '';
+  const sw=SH_COLORS.map(c=>`<button class="swatch ${sh.color===c?'on':''}" style="background:${c}" data-act="shColor" data-c="${c}" aria-label="Colour ${c}"></button>`).join('');
+  const seg=(items,cur,act)=>`<div class="seg" role="group">${items.map(i=>`<button data-act="${act}" data-v="${i[1]}" aria-pressed="${cur===i[1]}">${i[0]}</button>`).join('')}</div>`;
+  let body='';
+  if(sh.mode==='draw')body=`<div class="row wrap" style="gap:8px">${sw}</div>${seg([['Thin',.8],['Medium',1.6],['Bold',3]],sh.w,'shWidth')}<div class="row" style="gap:8px"><button class="btn sm ghost" data-act="shUndo">Undo</button><span class="sub">${sh.strokes.length} ${sh.strokes.length===1?'stroke':'strokes'}</span></div>`;
+  else if(sh.mode==='text')body=`<div class="field"><input id="sh-text" maxlength="40" placeholder="Type your words" value="${esc(sh.text)}" aria-label="Your words"></div><div class="row wrap" style="gap:8px">${sw}</div>${seg([['S',5],['M',7],['L',10]],sh.size,'shSize')}<p class="sub">Tap the picture to place it.</p>`;
+  else if(sh.mode==='sticker')body=`<div class="row wrap" style="gap:8px">${SH_EMOJI.map(e=>`<button class="emo ${sh.emoji===e?'on':''}" data-act="shEmoji" data-e="${e}" aria-label="Sticker ${e}">${e}</button>`).join('')}</div>${seg([['S',5],['M',7],['L',10]],sh.size,'shSize')}<p class="sub">Tap the picture to place it.</p>`;
+  else body=`<div class="row wrap" style="gap:8px">${Object.keys(SH_FILTERS).map(n=>`<button class="chip" data-act="shPickFilter" data-n="${n}" aria-pressed="${sh.filter===n}">${n}</button>`).join('')}</div>`;
+  return `<div class="card pcard mt" style="margin-bottom:0"><div class="gap" style="gap:14px">${body}<div class="row" style="gap:8px"><button class="btn" data-act="shCommit" style="flex:1">Add to the post</button><button class="btn ghost" data-act="shCancel">Cancel</button></div></div></div>`;
+}
+function vShared(id){
+  const x=SHD(id);if(!x)return '';
+  const own=!!S.activeId&&x.by===ME.h,sh=S.sh&&S.sh.id===id?S.sh:null,edit=!!sh&&!x.done&&sh.mode&&sh.mode!=='filter';
+  const tools=[['text','Text','comment'],['draw','Draw','pencil'],['sticker','Sticker','star'],['filter','Look','image']];
+  const layers=x.layers.map(l=>{const mine=!!S.activeId&&l.by===ME.h&&!x.done,own2=own&&!mine;return `<div class="card pcard row between wrap" style="margin:8px 0;padding:12px 14px;gap:8px" data-lp="layer" data-id="${l.id}" data-pid="${x.id}" data-copy="${esc(l.text||'')}"${mine?' data-lp-own="1"':''}${own2?' data-lp-mod="1"':''}${(mine||own)&&l.type==='text'?' data-lp-edit="1"':''} data-by="${esc(l.by)}"><span style="min-width:0"><b>${esc(layerLabel(l))}</b><br><span class="sub">${esc(l.at||'')}${l.editedBy?' · edited by owner':''}</span></span>${uChip(l.by)}</div>`}).join('');
+  return `<button class="back" data-act="back">${ic('back',20)}Back</button>
+  <div class="row wrap mt" style="gap:8px"><span class="pill ${x.done?'peach':'mint'}">${x.done?'Finished':'Open to add'}</span><span class="pill lav">Shared post</span></div>
+  <h1 class="h1" style="margin-top:12px" data-lp="shared" data-id="${x.id}" data-copy="${esc(x.title)}"${own?' data-lp-own="1" data-lp-edit="1"':''}${x.done?' data-lp-done="1"':''}>${esc(x.title)}</h1>
+  ${x.note?`<p style="font-size:18px;margin-bottom:12px">${esc(x.note)}</p>`:''}
+  <div class="row wrap" style="gap:8px"><span class="mono sub">Started by</span>${uChip(x.by)}</div>
+  <div class="sstage${edit?' editing':''}" data-id="${x.id}"><div class="shbase" style="${shFilter(x)?`filter:${shFilter(x)}`:''}">${shMedia(x.media)}</div><svg class="sov" viewBox="0 0 100 125" preserveAspectRatio="none" aria-hidden="true">${x.layers.map(shLayerSVG).join('')}<g id="shpend"></g></svg></div>
+  ${x.media.type==='video'?`<button class="btn ghost sm mt" data-act="shPlay">${ic('play',16)}Play or pause</button>`:''}
+  ${x.done?'':isBlocked(x)?`<div class="banner mt">${ic('x',20)}The person who started this post has restricted you from adding.</div>`:`<div class="seg mt" role="group" aria-label="Add to this post">${tools.map(t=>`<button data-act="shMode" data-id="${x.id}" data-m="${t[0]}" aria-pressed="${!!sh&&sh.mode===t[0]}">${t[1]}</button>`).join('')}</div>`}
+  ${shPanel(x,sh)}
+  <h2 class="sec mt2">Additions</h2>
+  <div class="mt">${layers||'<p class="sub">Nothing added yet.</p>'}</div>
+  <h2 class="sec mt2">Credits</h2>
+  <div class="row wrap mt" style="gap:8px">${shPeople(x).map(q=>uChip(q)).join('')}</div>
+  ${modPanel('shared',x)}
+  <button class="btn ghost block mt" data-act="shShare" data-id="${x.id}">${ic('share',18)}Share this post</button>`;
+}
+/* collab projects */
+const ROLES={Photographer:{type:'image',icon:'camera',credit:'Photography',hint:'Add a photograph that fits the idea.'},Illustrator:{type:'image',icon:'pencil',credit:'Illustration',hint:'Add an illustration or drawing.'},Writer:{type:'text',icon:'book',credit:'Words',hint:'Write a short piece to go with it.'},Musician:{type:'audio',icon:'music',credit:'Music',hint:'Add an original soundtrack.'},Designer:{type:'image',icon:'shapes',credit:'Design',hint:'Add a design: a poster, pattern or lettering.'}};
+const PJ=id=>S.projects.find(x=>x.id===id);
+const TYPEICON={image:'image',text:'book',audio:'music',video:'play'};
+const TYPEHINT={image:'Add an image for this role.',text:'Write your part.',audio:'Add an audio file.',video:'Add a short video.'};
+const RD=r=>ROLES[r.role]||{type:r.type||'image',icon:TYPEICON[r.type||'image'],credit:r.role,hint:TYPEHINT[r.type||'image']};
+const pjDone=x=>x.roles.every(r=>r.by);
+const pjFilled=x=>x.roles.filter(r=>r.by).length;
+const pjPeople=x=>[...new Set(x.roles.filter(r=>r.by).map(r=>r.by))];
+const pjMine=x=>!!S.activeId&&x.roles.some(r=>r.by===ME.h);
+function contribBody(r){
+  const c=r.c,t=RD(r).type;
+  if(t==='text')return `<div class="textcard" style="background:var(--plum);color:#F6F1EA;height:auto;min-height:140px;border-radius:20px;font-size:21px">${esc(c.text)}</div>`;
+  if(t==='audio')return `<div class="audiocard"><span class="svc2">${ic('music',24)}</span><div style="flex:1;min-width:0"><b>${esc(c.title||'Soundtrack')}</b><audio controls preload="none" src="${c.src}"></audio></div></div>`;
+  if(t==='video')return `<video controls playsinline preload="metadata" src="${c.src}" style="width:100%;max-height:420px;border-radius:20px;background:#000"></video>${c.title?`<p class="sub" style="margin-top:8px">${esc(c.title)}</p>`:''}`;
+  return `<div class="media" style="aspect-ratio:4/3;border-radius:20px">${c.img?`<img src="${c.img}" alt="${esc(c.note||r.role)}">`:art(c.art,c.note||r.role)}</div>${c.note?`<p class="sub" style="margin-top:8px">${esc(c.note)}</p>`:''}`;
+}
+function pjPill(x){return pjDone(x)?'<span class="pill peach">Finished</span>':`<span class="pill mint">${x.roles.length-pjFilled(x)} open</span>`}
+function projectCard(x){
+  const f=x.roles.find(r=>r.by&&RD(r).type==='image'),prev=f?(f.c.img?`<img src="${f.c.img}" alt="">`:art(f.c.art)):`<div class="textcard" style="background:var(--plum);color:#F6F1EA;font-size:15px;padding:12px">${esc(x.title)}</div>`;
+  const open=x.roles.filter(r=>!r.by).map(r=>r.role);
+  return `<button class="card ch" data-act="openProject" data-id="${x.id}"><span class="cv">${prev}</span><span><span class="row wrap" style="gap:6px">${pjPill(x)}${pjMine(x)?'<span class="pill gold">You’re in</span>':''}</span><h3>${esc(x.title)}</h3><span class="sub">${pjDone(x)?pjPeople(x).slice(0,3).map(q=>'@'+q).join(', '):'Needs '+open.join(', ')}</span></span></button>`;
+}
+function projectSections(){
+  const act=S.projects.filter(x=>!pjDone(x)),fin=S.projects.filter(pjDone);
+  return `${act.length?`<h2 class="sec mt2">Collab projects</h2>${act.map(projectCard).join('')}`:''}${fin.length?`<h2 class="sec mt2">Finished projects</h2>${fin.map(projectCard).join('')}`:''}`;
+}
+function profileProjects(q){const l=S.projects.filter(x=>x.roles.some(r=>r.by===q.h));return l.length?`<h2 class="sec mt2">Collab projects</h2><div class="mt">${l.map(projectCard).join('')}</div>`:''}
+function vProject(id){
+  const x=PJ(id);if(!x)return '';
+  const done=pjDone(x),n=pjFilled(x),mine=pjMine(x),isO=isOwner('project',x);
+  const roles=x.roles.map(r=>{
+    const R=RD(r);
+    if(r.by){const own=S.activeId&&r.by===ME.h&&!done;
+      return `<div class="card pcard" style="margin:12px 0;padding:16px" data-lp="role" data-id="${x.id}" data-r="${r.id}" data-copy="${esc((r.c&&(r.c.text||r.c.note||r.c.title))||'')}"${own?' data-lp-own="1" data-lp-del="1"':isO?' data-lp-mod="1" data-by="'+esc(r.by)+'"':''}${own||isO?' data-lp-edit="1"':''}><div class="row between wrap" style="gap:8px"><span class="pill lav">${ic(R.icon,14)}${esc(r.role)}</span>${uChip(r.by)}</div><div class="mt">${contribBody(r)}</div>${r.c&&r.c.editedBy?'<p class="sub mt">Edited by the project owner</p>':''}</div>`}
+    return `<div class="card pcard" style="margin:12px 0;padding:16px;border-style:dashed"><div class="row between wrap" style="gap:8px"><span class="pill lav">${ic(R.icon,14)}${esc(r.role)}</span><span class="sub">Open</span></div><p class="sub mt">${R.hint}</p><button class="btn sm mt" data-act="takeRole" data-id="${x.id}" data-r="${r.id}" ${mine||isBlocked(x)?'disabled':''}>Take this role</button></div>`;
+  }).join('');
+  const credits=done?`<h2 class="sec mt2">Credits</h2><div class="card pcard mt" style="margin:0;padding:6px 16px">${x.roles.map(r=>`<div class="row between wrap" style="padding:10px 0;gap:8px"><span class="mono sub">${RD(r).credit}</span>${uChip(r.by)}</div>`).join('')}</div><button class="btn ghost block mt" data-act="shareProject" data-id="${x.id}">${ic('share',18)}Share this project</button>`:'';
+  return `<button class="back" data-act="back">${ic('back',20)}Back</button>
+  <div class="row wrap mt" style="gap:8px">${pjPill(x)}<span class="pill lav">Collab project</span></div>
+  <h1 class="h1" style="margin-top:12px" data-lp="project" data-id="${x.id}" data-copy="${esc(x.title+'. '+x.brief)}"${isO?' data-lp-own="1" data-lp-edit="1"':''}${isO&&!done?' data-lp-del="1"':''}>${esc(x.title)}</h1>
+  <p style="font-size:18px;margin-bottom:12px">${esc(x.brief)}</p>
+  <div class="row wrap" style="gap:8px;margin-bottom:10px"><span class="mono sub">Started by</span>${uChip(x.by)}</div>
+  <div class="dots" aria-label="${n} of ${x.roles.length} roles filled">${x.roles.map((r,i)=>`<i class="${r.by?'on':''}"></i>`).join('')}</div>
+  <p class="sub">${n} of ${x.roles.length} roles filled</p>
+  ${mine&&!done?`<div class="banner mt">${ic('users',20)}You’re in this project</div>`:''}${isBlocked(x)&&!done?`<div class="banner mt">${ic('x',20)}The person who started this project has restricted you from adding.</div>`:''}
+  <div class="mt">${roles}</div>${credits}${modPanel('project',x)}
+`;
+}
+function turnBody(t,kind){
+  if(kind==='words')return `<p class="tw">${esc(t.text)}</p>`;
+  return `<div class="media" style="aspect-ratio:4/3;border-radius:20px">${t.img?`<img src="${t.img}" alt="${esc(t.note||'Turn')}">`:art(t.art,t.note||'Turn')}</div>${t.note?`<p class="sub" style="margin-top:8px">${esc(t.note)}</p>`:''}`;
+}
+const uChip=h=>{const q=person(h);return `<button class="uchip" data-act="creator" data-id="${h}">${q?avatar(q,28):''}<span><span class="at">@</span>${esc(h)}</span></button>`};
+function vRelay(id){
+  const r=RL(id);if(!r)return '';
+  const w=r.kind==='words',n=r.turns.length,isO=isOwner('relay',r);
+  let cta='';
+  if(!r.done){
+    if(S.activeId&&isBlocked(r))cta=`<div class="banner">${ic('x',20)}The person who started this piece has restricted you from adding.</div>`;
+    else if(canAdd(r)||!S.activeId)cta=`<button class="btn lift block" data-act="addTurn" data-id="${r.id}">Add your turn</button>`;
+    else if(lastTurn(r).by===ME.h)cta=`<div class="banner">${ic('users',20)}Waiting for the next creator</div>`;
+    else if(r.passTo)cta=`<div class="banner">${ic('users',20)}Waiting for @${esc(r.passTo)}</div>`;
+  }
+  const fin=r.done?`<h2 class="sec mt2">The finished piece</h2>${w?`<div class="plum mt" style="padding:28px"><p class="finished">${r.turns.map(t=>esc(t.text)).join('<br>')}</p></div>`:`<div class="grid2 mt">${r.turns.map(t=>`<div class="work"><span class="wmd">${t.img?`<img src="${t.img}" alt="">`:art(t.art,t.note)}</span></div>`).join('')}</div>`}
+   <div class="row wrap mt" style="gap:8px">${authors(r).map(uChip).join('')}</div><button class="btn ghost block mt" data-act="shareRelay" data-id="${r.id}">${ic('share',18)}Share this piece</button>`:'';
+  const chain=r.turns.map((t,i)=>{
+    const own=!!S.activeId&&t.by===ME.h,sg=t.sugg||[],mySg=!!S.activeId&&sg.some(q=>q.by===ME.h);
+    const sgUI=own&&sg.length?`<div class="mt">${sg.map(q=>`<div class="card pcard" style="margin:8px 0 0;padding:12px 14px;background:var(--gold-soft)"><span class="mono sub">Suggested edit from</span> ${uChip(q.by)}${q.text?`<p style="margin-top:8px;font-family:var(--serif);font-size:19px;line-height:1.25">${esc(q.text)}</p>`:''}${q.note?`<p class="sub" style="margin-top:6px">${esc(q.note)}</p>`:''}<div class="row mt" style="gap:8px">${q.text?`<button class="btn sm" data-act="applySugg" data-id="${t.id}" data-pid="${r.id}" data-s="${q.id}">Apply this edit</button>`:''}<button class="btn sm ghost" data-act="dismissSugg" data-id="${t.id}" data-pid="${r.id}" data-s="${q.id}">${q.text?'Dismiss':'Done'}</button></div></div>`).join('')}</div>`:'';
+    return `<div class="turn"><span>${avatar(person(t.by)||{h:t.by,n:t.by},44)}</span><div class="card pcard" style="margin:0;padding:16px" data-lp="turn" data-id="${t.id}" data-pid="${r.id}" data-copy="${esc(t.text||'')}"${own?' data-lp-own="1" data-lp-edit="1" data-lp-del="1"':isO?' data-lp-mod="1" data-by="'+esc(t.by)+'"':' data-lp-sugg="1"'}${mySg?' data-lp-mysugg="1"':''}><div class="row between wrap" style="gap:6px">${uChip(t.by)}<span class="mono sub">Turn ${i+1} · ${esc(t.at)}${t.editedBy&&t.editedBy!==t.by?' · edited by owner':t.edited?' · edited':''}</span></div><div class="mt">${turnBody(t,r.kind)}</div>${mySg?'<span class="pill gold mt">Your suggestion is waiting</span>':''}${sgUI}</div></div>`}).join('')
+   +(r.done?'':`<div class="turn"><span class="av" style="width:44px;height:44px;background:var(--seg);color:var(--mut);font-weight:700">?</span><div class="slot">Turn ${n+1} of ${r.max} · ${r.passTo?'passed to @'+esc(r.passTo):'open to anyone'}</div></div>`);
+  return `<button class="back" data-act="back">${ic('back',20)}Back</button>
+  <div class="row wrap mt" style="gap:8px">${relayPill(r)}<span class="pill lav">${w?'Words':'Images'}</span></div>
+  <h1 class="h1" style="margin-top:12px" data-lp="relay" data-id="${r.id}" data-copy="${esc(r.title)}"${isO?' data-lp-own="1" data-lp-edit="1"':''}>${esc(r.title)}</h1>
+  <div class="dots" aria-label="${n} of ${r.max} turns done">${Array.from({length:r.max},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>
+  <p class="sub">${n} of ${r.max} turns</p>
+  <div class="mt">${cta}</div>${fin}
+  <h2 class="sec mt2" style="font-size:22px">The chain</h2><div class="mt">${chain}</div>${modPanel('relay',r)}`;
+}
+/* long-press menu */
+const LPT={relay:'Piece',layer:'Addition',shared:'Shared post',post:'Post',comment:'Comment',msg:'Message',entry:'Entry',turn:'Turn',role:'Your part',project:'Project',call:'Call',note:'Notification',invite:'Request',collab:'Collaboration',work:'Work',short:'Short',scomment:'Comment'};
+function lpOptions(d){
+  const O=[],own=!!d.lpOwn,copy=d.copy||'';
+  const add=(l,i,a,dd,danger)=>O.push({l,i,a,d:dd||{},danger});
+  const cp=()=>{if(copy)add('Copy text','copy','lpCopy',{t:copy})};
+  switch(d.lp){
+   case 'post':add(S.saved.has(d.id)?'Unsave':'Save','bookmark','save',{id:d.id});add('Share','share','sharePost',{id:d.id});cp();if(own){add('Edit','pencil','editPost',{id:d.id});add('Delete','trash','askDel',{kind:'post',id:d.id},1)}break;
+   case 'comment':cp();if(own){add('Edit','pencil','editComment',{id:d.id,pid:d.pid});add('Delete','trash','askDel',{kind:'comment',id:d.id,pid:d.pid},1)}break;
+   case 'msg':cp();if(own){add('Edit','pencil','msgMenu',{id:d.id,h:d.h});add('Delete','trash','askDel',{kind:'message',id:d.id,pid:d.h},1)}break;
+   case 'entry':cp();if(d.lpEdit)add('Edit entry','pencil','join',{id:d.ch});if(d.lpDel)add('Delete','trash','askDel',{kind:'entry',id:d.id},1);break;
+   case 'turn':cp();if(d.lpEdit)add('Edit my turn','pencil','editTurn',{id:d.id,pid:d.pid});if(d.lpSugg&&!d.lpMysugg)add('Suggest an edit','pencil','suggestEdit',{id:d.id,pid:d.pid});if(d.lpMysugg)add('Withdraw my suggestion','trash','withdrawSugg',{id:d.id,pid:d.pid},1);if(d.lpDel)add('Delete my turn','trash','askDel',{kind:'turn',id:d.id,pid:d.pid},1);if(d.lpMod){add('Edit their turn','pencil','editTurn',{id:d.id,pid:d.pid});add('Delete their turn','trash','askDel',{kind:'turn',id:d.id,pid:d.pid},1);if(d.by)add('Restrict @'+d.by+' from adding','x','restrictAdd',{k:'relay',id:d.pid,h:d.by},1)}break;
+   case 'role':cp();if(d.lpEdit)add(own?'Edit my part':'Edit their part','pencil','editRole',{id:d.id,r:d.r});if(d.lpDel)add('Remove my part','trash','askRole',{id:d.id,r:d.r},1);else if(d.lpMod){add('Remove their part','trash','askRole',{id:d.id,r:d.r},1);if(d.by)add('Restrict @'+d.by+' from adding','x','restrictAdd',{k:'project',id:d.id,h:d.by},1)}break;
+   case 'layer':cp();if(d.lpEdit)add(own?'Edit text':'Edit their text','pencil','shEditLayer',{id:d.id,pid:d.pid});if(own)add('Delete my addition','trash','shDelLayer',{id:d.id,pid:d.pid},1);else if(d.lpMod){add('Delete their addition','trash','shDelLayer',{id:d.id,pid:d.pid},1);if(d.by)add('Restrict @'+d.by+' from adding','x','restrictAdd',{k:'shared',id:d.pid,h:d.by},1)}break;
+   case 'relay':add('Share','share','shareRelay',{id:d.id});cp();if(d.lpEdit){add('Edit details','pencil','editPiece',{k:'relay',id:d.id});add('Restrict someone','x','restrictPick',{k:'relay',id:d.id})}break;
+   case 'shared':add('Share','share','shShare',{id:d.id});cp();if(d.lpEdit){add('Edit details','pencil','editPiece',{k:'shared',id:d.id});add('Restrict someone','x','restrictPick',{k:'shared',id:d.id});add(d.lpDone?'Reopen for edits':'Mark as finished','star','shToggleDone',{id:d.id})}if(own)add('Delete post','trash','shDelPost',{id:d.id},1);break;
+   case 'project':add('Share','share','shareProject',{id:d.id});cp();if(d.lpEdit){add('Edit details','pencil','editPiece',{k:'project',id:d.id});add('Restrict someone','x','restrictPick',{k:'project',id:d.id})}if(d.lpDel)add('Delete project','trash','askProject',{id:d.id},1);break;
+   case 'call':cp();if(d.lpDel)add('Delete','trash','askDel',{kind:'call',id:d.id},1);if(d.lpReq)add('Withdraw request','trash','askDel',{kind:'request',id:d.id},1);break;
+   case 'note':cp();add('Delete','trash','askDel',{kind:'note',id:d.id},1);break;
+   case 'invite':add('Withdraw request','trash','withdrawInvite',{id:d.id},1);break;
+   case 'collab':add('Remove collaboration','trash','askDel',{kind:'collab',id:d.id},1);break;
+   case 'work':{const w=S.posts.find(x=>x.id===d.id);if(!w)break;add(S.saved.has(d.id)?'Unsave':'Save','bookmark','save',{id:d.id});add('Share','share','sharePost',{id:d.id});cp();if(own){add(w.feat?'Unfeature':'Feature','star','featureWork',{id:d.id});add('Edit','pencil','editPost',{id:d.id});add('Delete','trash','askDel',{kind:'post',id:d.id},1)}break}
+   case 'short':add(S.saved.has(d.id)?'Unsave':'Save','bookmark','svSave',{id:d.id});add('Share','share','svShare',{id:d.id});cp();if(own)add('Delete','trash','svDelete',{id:d.id},1);break;
+   case 'scomment':cp();if(own){add('Edit','pencil','svEditComment',{id:d.id,pid:d.pid});add('Delete','trash','svDelComment',{id:d.id,pid:d.pid},1)}break;
+  }
+  return O;
+}
+const LP={t:null,x:0,y:0,el:null,fired:false};
+function lpOpen(el){
+  const O=lpOptions(el.dataset);if(!O.length)return;
+  const attrs=o=>Object.entries(o.d).map(([k,v])=>` data-${k}="${esc(v)}"`).join('');
+  openModal(`<p class="lpt">${LPT[el.dataset.lp]||'Options'}</p><div class="gap" style="gap:8px">${O.map(o=>`<button class="lpb ${o.danger?'danger':''}" data-act="${o.a}" data-close="1"${attrs(o)}>${ic(o.i,22)}${esc(o.l)}</button>`).join('')}</div>`);
+}
+function lpCancel(){clearTimeout(LP.t);LP.t=null;if(LP.el){LP.el.classList.remove('lp-hold');LP.el=null}}
+document.addEventListener('pointerdown',e=>{
+  LP.fired=false;if(e.pointerType==='mouse'&&e.button!==0)return;
+  const el=e.target.closest('[data-lp]');if(!el||e.target.closest('input,textarea,select,audio,video[controls]'))return;
+  lpCancel();LP.x=e.clientX;LP.y=e.clientY;LP.el=el;el.classList.add('lp-hold');
+  LP.t=setTimeout(()=>{LP.t=null;LP.fired=true;el.classList.remove('lp-hold');LP.el=null;try{if(navigator.vibrate)navigator.vibrate(12)}catch(_){}lpOpen(el)},480);
+});
+document.addEventListener('pointermove',e=>{if(LP.t&&Math.hypot(e.clientX-LP.x,e.clientY-LP.y)>10)lpCancel()});
+['pointerup','pointercancel','dragstart'].forEach(ev=>document.addEventListener(ev,lpCancel));
+document.addEventListener('contextmenu',e=>{const el=e.target.closest('[data-lp]');if(!el||e.target.closest('input,textarea'))return;e.preventDefault();if(!LP.fired){LP.fired=true;lpCancel();lpOpen(el)}});
+/* shorts */
+const SV={on:false,muted:true,obs:null};
+const fmtDur=s=>Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
+const posterOf=s=>s.clip?CLIPS[s.clip].poster:'';
+const srcOf=s=>s.clip?`<source src="${CLIPS[s.clip].mp4}" type="video/mp4"><source src="${CLIPS[s.clip].webm}" type="video/webm">`:`<source src="${s.url}" type="${esc(s.type||'video/mp4')}">`;
+function shortThumb(s){
+  return `<button class="sthumb" data-act="openShorts" data-id="${s.id}" aria-label="Watch short by @${esc(s.by)}">${s.clip?`<img src="${posterOf(s)}" alt="">`:`<video src="${s.url}#t=0.1" muted playsinline preload="metadata"></video>`}<span class="sgrad"></span><span class="sdur">${fmtDur(s.dur)}</span><span class="sby">@${esc(s.by)}</span></button>`;
+}
+function shortsRail(){
+  return `<div class="row between mt2"><h2 class="sec">Shorts</h2><button class="chip" data-act="openShorts">${ic('play',16)}Watch</button></div>
+  <div class="hrow mt"><button class="sthumb snew" data-act="newShort" aria-label="Post a short">${ic('plus',28)}<span>Post a short</span></button>${S.shorts.map(shortThumb).join('')}</div>`;
+}
+function profileShorts(p){const l=S.shorts.filter(s=>s.by===p.h);return l.length?`<h2 class="sec mt2">Shorts</h2><div class="hrow mt">${l.map(shortThumb).join('')}</div>`:''}
+function shortActs(s){
+  const liked=S.liked.has(s.id),saved=S.saved.has(s.id),own=!!S.activeId&&s.by===ME.h;
+  const b=(act,icn,label,on,aria)=>`<button class="svb ${on?'on':''}" data-act="${act}" data-id="${s.id}" aria-label="${aria}"${on!==null?` aria-pressed="${on}"`:''}><span class="svc">${ic(icn,26)}</span><span>${label}</span></button>`;
+  return b('svLike','heart',s.likes+(liked?1:0),liked,'Like')+b('svComments','comment',s.cm.length,null,'Comments')+b('svSave','bookmark','Save',saved,'Save')+b('svShare','share','Share',null,'Share')+b('svMute',SV.muted?'mute':'volume',SV.muted?'Sound off':'Sound on',null,'Toggle sound')+'';
+}
+function shortSlide(s){
+  const c=person(s.by)||{h:s.by,n:s.by},own=!!S.activeId&&s.by===ME.h,fol=S.following.has(s.by);
+  return `<section class="sv" id="sv-${s.id}" data-id="${s.id}" data-lp="short" data-copy="${esc(s.cap)}"${own?' data-lp-own="1"':''}><video class="svv" loop muted playsinline preload="metadata"${posterOf(s)?` poster="${posterOf(s)}"`:''}>${srcOf(s)}</video>
+  <button class="svtap" data-act="svToggle" aria-label="Play or pause"></button><div class="svgrad"></div>
+  <div class="svinfo"><div class="row" style="gap:10px"><button class="uchip" data-act="svCreator" data-id="${esc(c.h)}">${avatar(c,28)}<span><span class="at">@</span>${esc(c.h)}</span></button>${own?'':`<button class="svfol" data-act="svFollow" data-id="${esc(c.h)}">${fol?'Following':'Follow'}</button>`}</div><p class="svcap">${esc(s.cap)}</p><p class="svtags">${s.tags.map(t=>'#'+esc(t)).join('  ')}</p></div>
+  <div class="svacts">${shortActs(s)}</div><div class="svbar"><i></i></div></section>`;
+}
+function openShorts(startId){
+  if(!S.shorts.length)return;
+  const el=$('#shorts');el.hidden=false;SV.on=true;document.body.style.overflow='hidden';
+  el.innerHTML=`<div class="svtop"><button class="ibtn svbtn" data-act="closeShorts" aria-label="Close">${ic('x',24)}</button><b>Shorts</b><button class="ibtn svbtn" data-act="newShort" aria-label="Post a short">${ic('plus',24)}</button></div><div class="svfeed" id="svfeed">${S.shorts.map(shortSlide).join('')}</div>`;
+  const feed=$('#svfeed');
+  if(SV.obs)SV.obs.disconnect();
+  SV.obs=new IntersectionObserver(es=>es.forEach(en=>{
+    const v=en.target.querySelector('video');
+    if(en.isIntersecting){v.muted=SV.muted;en.target.classList.remove('paused');const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}
+    else{v.pause();try{v.currentTime=0}catch(e){}}
+  }),{root:feed,threshold:.65});
+  feed.querySelectorAll('.sv').forEach(sl=>{
+    SV.obs.observe(sl);const v=sl.querySelector('video'),bar=sl.querySelector('.svbar i');
+    v.addEventListener('timeupdate',()=>{if(v.duration)bar.style.width=(v.currentTime/v.duration*100)+'%'});
+  });
+  const t=startId&&$('#sv-'+startId);if(t)t.scrollIntoView({block:'start'});
+}
+function closeShorts(){
+  const el=$('#shorts');el.querySelectorAll('video').forEach(v=>v.pause());
+  if(SV.obs){SV.obs.disconnect();SV.obs=null}
+  el.hidden=true;el.innerHTML='';SV.on=false;document.body.style.overflow=$('#modal').classList.contains('on')?'hidden':'';
+}
+function refreshShort(id){const s=S.shorts.find(x=>x.id===id),a=$('#sv-'+id+' .svacts');if(s&&a)a.innerHTML=shortActs(s)}
+function refreshAllShorts(){S.shorts.forEach(s=>refreshShort(s.id))}
+function shareShort(s){
+  const url='https://vantoqe.app/short/'+s.id;
+  if(navigator.share){navigator.share({title:'A short on Vantoqe',url}).catch(()=>{})}
+  else if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(()=>toast('Link copied'),()=>toast('Your link: '+url));
+  else toast('Your link: '+url);
+}
+function shortCommentsModal(id){
+  const s=S.shorts.find(x=>x.id===id);if(!s)return;
+  openModal(`<h2>Comments</h2><div class="gap mt" style="gap:10px">${s.cm.length?s.cm.map(m=>`<p data-lp="scomment" data-id="${m.id}" data-pid="${id}" data-copy="${esc(m.t)}"${S.activeId&&m.h===ME.h?' data-lp-own="1"':''}><button class="ulink" data-act="svCreator" data-id="${esc(m.h)}">@${esc(m.h)}</button> ${esc(m.t)}${m.edited?' <span class="sub">(edited)</span>':''}</p>`).join(''):'<p class="sub">No comments yet.</p>'}</div>
+  <div class="mt">${S.activeId?`<div class="inline"><input id="sc-text" data-enter="addShortComment" data-id="${id}" placeholder="Add a comment" aria-label="Add a comment" maxlength="240"><button class="btn sm" data-act="addShortComment" data-id="${id}">Post</button></div>`:'<button class="btn ghost block" data-act="addShortComment">Sign in to comment</button>'}</div>`);
+}
+function relayTeaser(){
+  const mine=S.relays.find(r=>canAdd(r)&&r.passTo===ME.h),open=S.relays.filter(r=>!r.done);
+  return `<button class="plum feat" data-act="goRelays" style="margin:18px 0 6px;padding:22px"><span class="mono">${mine?'Your turn':'Pass the Piece'}</span><h3 style="font-size:27px;margin:8px 0 0">${mine?esc(mine.title):`${open.length} pieces waiting for a turn`}</h3></button>`;
+}
+function vCalls(){
+  return `<h1 class="h1">Make something together.</h1>
+  
+  <div class="seg" role="group" aria-label="Calls and challenges"><button data-act="callsTab" data-id="open" aria-pressed="${S.callsTab==='open'}">Open calls</button><button data-act="callsTab" data-id="challenges" aria-pressed="${S.callsTab==='challenges'}">Challenges</button><button data-act="callsTab" data-id="relays" aria-pressed="${S.callsTab==='relays'}">Relays</button></div>
+  <div class="mt2">${S.callsTab==='open'?vOpen():S.callsTab==='relays'?vRelays():vChallenges()}</div>`;
+}
+const PAYC={Paid:'gold',Unpaid:'lav',Volunteer:'mint'};
+function vOpen(){
+  const l=S.opps.filter(o=>S.pay==='All'||o.pay===S.pay);
+  return `<button class="btn lift block" data-act="newCall">${ic('plus',20)}Publish a call</button>
+  <div class="chips mt">${['All','Paid','Unpaid','Volunteer'].map(p=>`<button class="chip" data-act="payFilter" data-id="${p}" aria-pressed="${S.pay===p}">${p}</button>`).join('')}</div>
+  ${l.length?l.map(o=>{const c=person(o.by),sent=S.responded.has(o.id);return `<article class="card pcard" data-lp="call" data-id="${o.id}" data-copy="${esc(o.title+'. '+o.desc)}"${c.me?' data-lp-own="1" data-lp-del="1"':''}${sent&&!c.me?' data-lp-req="1"':''}><div class="row wrap" style="gap:8px"><span class="pill ${PAYC[o.pay]}">${o.pay}</span><span class="pill lav">${esc(o.kind)}</span></div>
+   <h3 class="sec mt" style="font-size:24px">${esc(o.title)}</h3><p class="bio">${esc(o.desc)}</p>
+   <div class="row between"><button class="who" data-act="creator" data-id="${c.h}">${avatar(c,34)}<span class="wt"><b style="font-size:15px">${esc(c.n)}</b><span class="hd" style="font-size:13px">${esc(o.where)}</span></span></button>
+   ${c.me?'':sent?`<span class="pill mint">Request sent</span>`:`<button class="btn sm" data-act="respond" data-id="${o.id}">Respond</button>`}</div></article>`}).join(''):`<div class="empty"><div class="ico">${ic('briefcase',30)}</div><h3>No ${S.pay.toLowerCase()} calls yet.</h3><p>Try another filter, or publish the first one.</p></div>`}`;
+}
+function chCard(c){
+  return `<button class="card ch" data-act="openCh" data-id="${c.id}"><span class="cv">${art(c.art)}</span><span><span class="row wrap" style="gap:6px">${stPill(c)}</span><h3>${esc(c.title)}</h3><span class="sub">${esc(c.cat)} · ${entries(c.id).length} entries<br>${when(c)}</span></span></button>`;
+}
+function vChallenges(){
+  const groups=[['Open for entries',c=>stage(c)==='active'],['Voting now',c=>stage(c)==='voting'],['Coming up',c=>stage(c)==='upcoming'],['Finished',c=>['completed','closed'].includes(stage(c))]];
+  const f=S.chs.find(c=>c.feat&&['active','voting'].includes(stage(c)));
+  const pop=[...S.chs].sort((a,b)=>entries(b.id).length-entries(a.id).length)[0];
+  return `${S.admin?`<button class="btn lift block" data-act="newChallenge">${ic('plus',20)}New challenge</button><div class="mt"></div>`:''}
+  ${f?`<button class="plum feat" data-act="openCh" data-id="${f.id}"><div class="cv">${art(f.art)}</div><span class="mono">Featured · ${esc(f.cat)}</span><h3>${esc(f.title)}</h3><p>${esc(f.desc)}</p><p class="mono mt">${when(f)}</p></button>`:''}
+  ${pop&&entries(pop.id).length?`<p class="sub mt2">Most entries right now: <b style="color:var(--ink)">${esc(pop.title)}</b></p>`:''}
+  ${groups.map(g=>{const l=S.chs.filter(g[1]);return l.length?`<h2 class="sec mt2">${g[0]}</h2>${l.map(chCard).join('')}`:''}).join('')}`;
+}
+function entryCard(e,c,rank){
+  const p=person(e.by),st=stage(c),mine=e.by===ME.h,voted=S.myVotes.has(e.id);
+  const body=e.text?`<div class="media" style="aspect-ratio:2/1"><div class="textcard" style="background:var(--plum);color:#F6F1EA">${esc(e.text)}</div></div>`:`<div class="media" style="aspect-ratio:4/3">${e.img?`<img src="${e.img}" alt="${esc(e.title)}">`:art(e.art,e.title)}</div>`;
+  let btn='';
+  if(st==='voting')btn=mine?`<button class="btn sm ghost" disabled>Your entry</button>`:`<button class="btn sm ${voted?'':'ghost'}" data-act="vote" data-id="${e.id}" aria-pressed="${voted}">${voted?'Voted':'Vote'}</button>`;
+  
+  return `<article class="card entry" data-lp="entry" data-id="${e.id}" data-ch="${c.id}" data-copy="${esc(e.text||e.title)}"${mine?' data-lp-own="1"':''}${mine&&st==='active'?' data-lp-edit="1"':''}${mine&&st!=='completed'?' data-lp-del="1"':''}>${body}<div class="eb"><div class="row between"><h4>${esc(e.title)}</h4>${st==='voting'||st==='completed'?`<span class="mono sub">${votes(e)} votes</span>`:''}</div>
+  ${e.desc?`<p class="sub">${esc(e.desc)}</p>`:''}
+  <div class="row between"><button class="uchip" data-act="creator" data-id="${p.h}" aria-label="View @${p.h}">${avatar(p,28)}<span><span class="at">@</span>${p.h}</span></button><span class="row" style="gap:8px">${S.admin?`<button class="btn sm ghost" data-act="removeEntry" data-id="${e.id}" aria-label="Remove entry">${ic('trash',16)}Remove</button>`:''}${btn}</span></div></div></article>`;
+}
+function vChallenge(id){
+  const c=CH(id);if(!c)return '';
+  const st=stage(c),es=entries(id),mine=es.find(e=>e.by===ME.h),n=new Date();
+  const steps=[['Opens',c.start],['Entries close',c.submitBy],['Voting ends',c.voteBy]];
+  const cls=i=>{const d=steps[i][1];return n>=d?'done':(i===0||n>=steps[i-1][1])?'now':''};
+  const sorted=[...es].sort((a,b)=>votes(b)-votes(a));
+  let cta='';
+  if(st==='active')cta=`<button class="btn lift block" data-act="join" data-id="${id}">${mine?'Edit your entry':'Join and submit'}</button>`;
+  else if(st==='voting')cta=`<div class="banner">${ic('heart',20)}${S.activeId?`You have ${3-usedVotes(id)} of 3 votes left`:'Sign in to vote'}</div>`;
+  else if(st==='upcoming')cta=`<div class="banner">${ic('trophy',20)}Opens ${fmt(c.start)}. Entries start then.</div>`;
+  const adm=S.admin?`<div class="card pcard"><b>Admin tools</b><p class="sub">Prototype only. In the real build these need role-based permissions.</p><div class="row wrap mt" style="gap:8px">
+    ${st==='active'?`<button class="btn sm ghost" data-act="openVoting" data-id="${id}">Open voting now</button>`:''}
+    ${['voting','closed'].includes(st)?`<button class="btn sm" data-act="announce" data-id="${id}">Announce winners</button>`:''}
+    <span class="sub">Remove inappropriate entries from the cards below.</span></div></div>`:'';
+  let tab='';
+  if(S.chTab==='entries'){
+    tab=es.length?es.map(e=>entryCard(e,c)).join(''):`<div class="empty"><div class="ico">${ic('image',30)}</div><h3>No entries yet.</h3><p>${st==='active'?'Be the first to submit.':'Entries will appear here.'}</p></div>`;
+  }else if(S.chTab==='board'){
+    tab=sorted.length?sorted.map((e,i)=>{const p=person(e.by);return `<div class="card lb"><span class="rank">${i+1}</span><span><b>${esc(e.title)}</b><br><button class="ulink sub" data-act="creator" data-id="${p.h}">@${p.h}</button></span><span class="mono">${votes(e)}</span></div>`}).join(''):`<div class="empty"><h3>Leaderboard is empty.</h3><p>Votes will rank entries here.</p></div>`;
+  }else{
+    tab=`<ul class="rules mt">${c.rules.map(r=>`<li>${esc(r)}</li>`).join('')}<li>You get 3 votes per challenge, one per entry. You can't vote for your own work.</li></ul>`;
+  }
+  let win='';
+  if(st==='completed'){
+    win=`<h2 class="sec mt2">Winners</h2><div class="podium">${(c.winners||[]).map((wid,i)=>{const e=ENT(wid);if(!e)return '';const p=person(e.by);return `<div class="card pc"><div class="pm">${e.text?`<div class="textcard" style="background:var(--plum);color:#F6F1EA">${esc(e.text)}</div>`:e.img?`<img src="${e.img}" alt="${esc(e.title)}">`:art(e.art,e.title)}</div><div class="pt"><span class="pill ${['gold','lav','peach'][i]}">${['1st','2nd','3rd'][i]} place</span><b>${esc(e.title)}</b><span class="sub"><button class="ulink" data-act="creator" data-id="${p.h}">@${p.h}</button> · ${votes(e)} votes</span></div></div>`}).join('')}</div>`;
+  }
+  return `<button class="back" data-act="back">${ic('back',20)}Back</button>
+  <div class="media mt" style="aspect-ratio:16/9;border-radius:28px">${art(c.art,c.title)}</div>
+  <div class="row wrap mt" style="gap:8px">${stPill(c)}<span class="pill lav">${esc(c.cat)}</span></div>
+  <h1 class="h1" style="margin-top:12px">${esc(c.title)}</h1><p class="lede" style="margin-bottom:16px">${esc(c.desc)}</p>
+  <p class="sub">${es.length} ${es.length===1?'entry':'entries'} so far</p>
+  <div class="tl mt">${steps.map((s,i)=>`<div class="${cls(i)}"><i></i><span>${s[0]}</span><span class="mono sub">${fmt(s[1])}</span></div>`).join('')}</div>
+  <div class="mt">${cta}</div>${win}<div class="mt">${adm}</div>
+  <div class="seg mt2" role="group" aria-label="Challenge sections">${[['entries','Entries'],['board','Leaderboard'],['rules','Rules']].map(t=>`<button data-act="chTab" data-id="${t[0]}" aria-pressed="${S.chTab===t[0]}">${t[1]}</button>`).join('')}</div>
+  <div class="mt">${tab}</div>`;
+}
+
+/* activity + messages */
+function noteKind(n){
+  const t=(n.text||'').toLowerCase();
+  if(n.pending||/invited you to collaborate|photo and poem/.test(t))return {i:'users',k:'mint',g:'req'};
+  if(/following you/.test(t))return {i:'users',k:'coral',g:'ppl'};
+  if(/liked/.test(t))return {i:'heart',k:'coral',g:'ppl'};
+  if(/commented/.test(t))return {i:'comment',k:'lav',g:'ppl'};
+  if(/message/.test(t))return {i:'mail',k:'mint',g:'ppl'};
+  if(/suggest/.test(t))return {i:'pencil',k:'gold',g:'mk'};
+  if(/passed you|piece|relay/.test(t))return {i:'play',k:'lav',g:'mk'};
+  if(n.t==='challenge'||/challenge|voting|placed|results/.test(t))return {i:'trophy',k:'gold',g:'mk'};
+  if(/role|finished|credits|added to/.test(t))return {i:'star',k:'gold',g:'mk'};
+  return {i:'bell',k:'lav',g:'mk'};
+}
+function noteText(n){
+  let t=esc(n.text);const q=n.from&&person(n.from);
+  if(q&&q.n){const nm=esc(q.n);if(t.startsWith(nm))t='<b>'+nm+'</b>'+t.slice(nm.length)}
+  return t.replace(/“([^”]+)”/g,'<b>“$1”</b>');
+}
+function noteCard(n){
+  const k=noteKind(n),q=n.from&&person(n.from),ago=n.ago==='now'?'Just now':n.ago+' ago';
+  const lead=q?`<span class="anav">${avatar(q,54)}<span class="anb k-${k.k}">${ic(k.i,13)}</span></span>`:`<span class="anav"><span class="anico k-${k.k}">${ic(k.i,24)}</span></span>`;
+  const main=`${lead}<span class="antx"><span>${noteText(n)}</span><span class="ant">${ago}${n.status?' · '+esc(n.status):''}</span></span>`;
+  return `<article class="an${n.unread?' new':''}" data-lp="note" data-id="${n.id}" data-copy="${esc(n.text)}" data-lp-del="1">${n.go?`<button class="anmain" data-act="goNote" data-id="${n.id}">${main}</button><span class="anch">${ic('chev',20)}</span>`:`<div class="anmain">${main}</div><span></span>`}${n.pending?`<div class="anact"><button class="btn sm" data-act="collab" data-id="${n.id}" data-v="accept">Accept</button><button class="btn sm ghost" data-act="collab" data-id="${n.id}" data-v="decline">Decline</button></div>`:''}</article>`;
+}
+function vActivity(){
+  const u=unread(),f=S.actF||'all';
+  const match=n=>f==='all'||(f==='req'&&(n.pending||noteKind(n).g==='req'))||(f!=='req'&&noteKind(n).g===f);
+  const list=S.notes.filter(match),fresh=list.filter(n=>n.unread),old=list.filter(n=>!n.unread);
+  const chips=[['all','All'],['req','Requests'],['ppl','People'],['mk','Creations']].map(c=>`<button class="chip" data-act="actFilter" data-id="${c[0]}" aria-pressed="${f===c[0]}">${c[1]}</button>`).join('');
+  const sec=(t,l,badge)=>l.length?`<div class="ash"><h2 class="sec" style="font-size:22px">${t}</h2>${badge?`<span class="pill coral">${l.length}</span>`:`<span class="mono sub">${l.length}</span>`}</div>${l.map(noteCard).join('')}`:'';
+  const body=!S.notes.length?`<div class="empty mt"><div class="ico">${ic('bell',30)}</div><h3>A little quiet, for now.</h3><p>When someone follows, likes, comments, messages, or answers a collaboration call, you will find it here.</p></div>`:!list.length?`<div class="empty mt"><h3 style="font-size:24px">Nothing here.</h3><p>Try another filter.</p></div>`:sec('New',fresh,1)+sec(fresh.length?'Earlier':'All activity',old,0);
+  const sent=S.invites.length?`<div class="ash"><h2 class="sec" style="font-size:22px">Requests you sent</h2><span class="mono sub">${S.invites.length}</span></div>${S.invites.map(i=>{const o=person(i.to);return o?`<article class="an" data-lp="invite" data-id="${i.id}"><button class="anmain" data-act="creator" data-id="${o.h}"><span class="anav">${avatar(o,54)}<span class="anb k-gold">${ic('users',13)}</span></span><span class="antx"><span><b>${esc(o.n)}</b></span><span class="ant">Waiting for a reply</span></span></button><span class="pill gold">Pending</span></article>`:''}).join('')}`:'';
+  return `<div class="row between" style="align-items:flex-end;margin-top:30px"><h1 class="h1" style="margin:0">Activity</h1>${u?`<span class="pill coral" style="margin-bottom:8px">${u} new</span>`:''}</div>
+  ${S.notes.length?`<div class="achips" role="group" aria-label="Filter activity">${chips}</div>`:''}${body}${sent}`;
+}
+function vMessages(){
+  return `<h1 class="h1">Messages.</h1>
+  <button class="btn block" data-act="findMsg">${ic('chat',20)}Find someone to message</button>
+  <div class="row between mt2"><h2 class="sec">Your conversations</h2><span class="mono sub">${S.threads.length} ${S.threads.length===1?'thread':'threads'}</span></div>
+  <div class="mt">${S.threads.length?S.threads.map(t=>{const p=person(t.h),m=t.msgs[t.msgs.length-1];return `<button class="card th" data-act="thread" data-id="${t.h}">${avatar(p,48)}<span class="wt"><b>${nm(p)}</b><span class="hd">${m?esc((m.me?'You: ':'')+m.t):'Say hello'}</span></span></button>`}).join(''):`<div class="empty"><div class="ico">${ic('image',30)}</div><h3>No conversations yet.</h3><p>Visit a creator's profile and send the first note when you find work that speaks to you.</p><button class="btn" data-act="tab" data-id="explore">Meet creators</button></div>`}</div>`;
+}
+function vThread(h){
+  const p=person(h),t=S.threads.find(x=>x.h===h);
+  return `<button class="back" data-act="back">${ic('back',20)}Messages</button>
+  <button class="who mt" data-act="creator" data-id="${p.h}" aria-label="View ${esc(p.n)}'s profile">${avatar(p,52)}<span class="wt"><span class="sec">${nm(p)}</span><span class="sub">@${p.h}</span></span></button>
+  <div class="chat">${t.msgs.map(m=>m.me?`<div class="bub me" data-lp="msg" data-id="${m.id}" data-h="${h}" data-copy="${esc(m.t)}" data-lp-own="1">${esc(m.t)}${m.edited?' <small style="opacity:.7">· edited</small>':''}</div>`:`<div class="bub" data-lp="msg" data-id="${m.id}" data-h="${h}" data-copy="${esc(m.t)}">${esc(m.t)}${m.edited?' <small style="opacity:.6">· edited</small>':''}</div>`).join('')}</div>
+  <div class="inline"><input id="msg" data-enter="sendMsg" data-id="${h}" placeholder="Write a note" aria-label="Write a message" maxlength="500"><button class="btn sm" data-act="sendMsg" data-id="${h}" aria-label="Send">${ic('send',18)}</button></div>`;
+}
+
+/* profile / portfolio */
+function savedGrid(){const l=S.posts.filter(x=>S.saved.has(x.id));return l.length?`<div class="grid2">${l.map(w=>`<button class="work" data-act="viewWork" data-id="${w.id}" data-lp="work" data-copy="${esc((w.title||'')+(w.cap?'. '+w.cap:''))}"${S.activeId&&w.by===ME.h?' data-lp-own="1"':''}><span class="wmd">${media(w)}</span><span>${esc(w.title||'Untitled')}</span></button>`).join('')}</div>`:'<p class="sub">Tap the bookmark on any post to keep it here.</p>'}
+function vProfile(p){
+  const works=S.posts.filter(x=>x.by===p.h),cats=[...new Set(works.map(w=>w.cat))];
+  const shown=works.filter(w=>S.pfCat==='All'||w.cat===S.pfCat).sort((a,b)=>(b.feat?1:0)-(a.feat?1:0));
+  const f=S.following.has(p.h);
+  const wins=p.me?S.badges:[];
+  return `${p.me?`<div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="ibtn" data-act="settings" aria-label="Settings" style="width:46px;height:46px;background:var(--card);border:1px solid var(--line);color:var(--ink)">${ic('settings',24)}</button></div>`:`<button class="back" data-act="back">${ic('back',20)}Explore</button>`}
+  <div class="card pf mt">${p.me?`<button class="avbtn" data-act="editProfile" aria-label="Change profile photo">${avatar(p,96)}<span class="pen">${ic('pencil',14)}</span></button>`:avatar(p,96)}
+   <h2>${nm(p)}</h2><p class="hd mono" style="margin-top:6px;white-space:normal">@${p.h} · ${p.me?'Creator':esc(p.sp.join(', '))}${p.loc?' · '+esc(p.loc):''}</p>
+   <p class="mt" style="color:var(--mut);font-size:18px">${esc(p.bio)}</p>
+   ${p.link?`<p class="mt"><b>${esc(p.link)}</b></p>`:''}
+   <div class="stats"><button data-act="people" data-id="${p.h}" data-kind="followers" aria-label="See followers"><b>${fol(p.f+(f?1:0))}</b> followers</button><button data-act="people" data-id="${p.h}" data-kind="following" aria-label="See who they follow"><b>${followingOf(p.h).length}</b> following</button></div>
+   <div class="row wrap" style="gap:8px">${p.me?`<button class="btn ghost" data-act="editProfile">Edit profile</button><button class="btn ghost" data-act="share" data-id="${p.h}">${ic('share',18)}Share portfolio</button>`
+    :`<button class="btn ${f?'following':''}" data-act="follow" data-id="${p.h}">${f?'Following':'Follow'}</button><button class="btn ghost" data-act="startThread" data-id="${p.h}">Message</button>${S.invites.some(i=>i.to===p.h)?'<button class="btn ghost" disabled>Request sent</button>':`<button class="btn ghost" data-act="invite" data-id="${p.h}">Collaborate</button>`}<button class="btn ghost" data-act="share" data-id="${p.h}" aria-label="Share portfolio">${ic('share',18)}</button>`}</div></div>
+  <p class="mono mt2" style="color:var(--coral)">Selected work</p><h2 class="h1" style="margin:4px 0 8px;font-size:40px">Portfolio</h2>
+  ${cats.length>1?`<div class="chips mt">${['All',...cats].map(c=>`<button class="chip" data-act="pfCat" data-id="${esc(c)}" aria-pressed="${S.pfCat===c}">${esc(c)}</button>`).join('')}</div>`:''}
+  <div class="mt">${shown.length?`<div class="grid2">${shown.map(w=>`<button class="work" data-act="viewWork" data-id="${w.id}" data-lp="work" data-copy="${esc((w.title||'')+(w.cap?'. '+w.cap:''))}"${S.activeId&&w.by===ME.h?' data-lp-own="1"':''}><span class="wmd">${media(w)}</span><span>${w.feat?'★ ':''}${esc(w.title||'Untitled')}</span></button>`).join('')}</div>`:`<div class="empty"><div class="ico">${ic('image',30)}</div><h3>${p.me?'Your portfolio starts with one piece.':'Nothing here yet.'}</h3><p>${p.me?'Post your first photograph, painting, or piece of writing. You can feature the best ones.':'Check back soon.'}</p>${p.me?'<button class="btn" data-act="compose">Post your work</button>':''}</div>`}</div>
+  ${profileShorts(p)}
+  ${profileProjects(p)}
+  ${profileShared(p)}
+  ${profileRelays(p)}
+  ${p.me?`<h2 class="sec mt2">Saved</h2><div class="mt">${savedGrid()}</div><h2 class="sec mt2">Achievements</h2><div class="mt">${wins.length?`<div class="badges">${wins.map(b=>`<span class="pill ${b.t.includes('place')?'gold':'mint'}">${ic('trophy',14)}${esc(b.t)} · ${esc(b.s)}</span>`).join('')}</div>`:`<div class="empty"><h3 style="font-size:22px">No badges yet.</h3><p>Join a challenge to earn your first one.</p><button class="btn ghost" data-act="tab" data-id="calls" data-sub="challenges">See challenges</button></div>`}</div>
+   <h2 class="sec mt2">Collaborations</h2><div class="mt">${S.collabs.length?S.collabs.map(c=>{const o=person(c.h);return `<div class="card th" style="cursor:default" data-lp="collab" data-id="${c.id||''}" data-lp-del="1"><button class="who" data-act="creator" data-id="${o.h}">${avatar(o,44)}<span class="wt"><b>${esc(o.n)}</b><span class="hd">${esc(c.t)}</span></span></button></div>`}).join(''):'<p class="sub">Accepted collaborations will show here.</p>'}</div>
+   `:''}`;
+}
+
+/* modals */
+function openModal(html){
+  const m=$('#modal');m.innerHTML=`<div class="scrim" data-act="closeModal"></div><div class="sheet" role="dialog" aria-modal="true"><button class="ibtn x" data-act="closeModal" aria-label="Close">${ic('x',22)}</button>${html}</div>`;
+  m.classList.add('on');document.body.style.overflow='hidden';
+  const f=$('#modal input:not([type=file]),#modal textarea,#modal select');if(f)f.focus({preventScroll:true});
+}
+function closeModal(){$('#modal').classList.remove('on');$('#modal').innerHTML='';document.body.style.overflow='';S.file=null;S.fileUrl=null}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800)}
+const drop=(prev)=>`<label class="drop" for="file"><div id="prev" style="width:100%;display:grid;justify-items:center;gap:6px">${prev?`<img src="${prev}" alt="Preview of your upload">`:`<div class="ico">${ic('image',30)}</div><b>Choose an image</b>`}</div><input id="file" type="file" accept="image/jpeg,image/png,image/webp"></label>`;
+const catOpts=(sel)=>CATS.map(c=>`<option ${c===sel?'selected':''}>${esc(c)}</option>`).join('');
+
+function peopleModal(h,kind){
+  const owner=person(h),isF=kind==='followers',list=isF?followersOf(h):followingOf(h);
+  const more=isF&&!owner.me?Math.max(0,owner.f+(S.following.has(h)?1:0)-list.length):0;
+  const m=$('#modal .sheet');
+  const html=`<h2>${isF?'Followers':'Following'}</h2><p class="sub" style="margin-bottom:14px">${isF?'People who follow':'People followed by'} ${esc(owner.n)}</p>
+  ${list.length?`<div class="gap" style="gap:8px">${list.map(p=>`<div class="row" style="gap:10px"><button class="who" style="flex:1" data-act="openPerson" data-id="${p.h}">${avatar(p,46)}<span class="wt"><b>${nm(p)}</b><span class="hd"><span class="hl">@${p.h}</span></span></span></button>${p.me?'<span class="sub">You</span>':`<button class="btn sm ${S.following.has(p.h)?'following':''}" data-act="pfollow" data-id="${p.h}" data-h="${h}" data-kind="${kind}">${S.following.has(p.h)?'Following':'Follow'}</button>`}</div>`).join('')}</div>${more?`<p class="sub mt">and ${fol(more)} more</p>`:''}`:`<div class="empty"><h3 style="font-size:24px">${isF?'No followers yet.':'Not following anyone yet.'}</h3><p>${isF?'Share your portfolio and post your work to be found.':'Find creators in Explore.'}</p></div>`}`;
+  if(m&&$('#modal').classList.contains('on'))m.innerHTML=`<button class="ibtn x" data-act="closeModal" aria-label="Close">${ic('x',22)}</button>`+html;else openModal(html);
+}
+function composeModal(){
+  S.file=null;S.fileUrl=null;
+  openModal(`<h2>Put it in the world.</h2><p class="sub" style="margin-bottom:16px">Share a photograph, artwork, or a piece of writing.</p>
+  <div class="seg" style="margin-bottom:16px"><button aria-pressed="true">Photo or writing</button><button data-act="newShort" aria-pressed="false">Short video</button></div>
+  <div class="gap">${drop()}
+  <div class="field"><label for="p-title">Title</label><input id="p-title" maxlength="60" placeholder="Name this piece"></div>
+  <div class="field"><label for="p-cap">Caption</label><textarea id="p-cap" maxlength="400" placeholder="Write a caption…"></textarea></div>
+  <div class="field"><label for="p-cat">Category</label><select id="p-cat">${catOpts('Photography')}</select></div>
+  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="publish">Publish</button></div>`);
+}
+
+/* actions */
+const ACT={
+ tab(d){if(d.sub)S.callsTab=d.sub;go({name:d.id})},
+ back(){if(S.stack.length){const r=S.stack.pop();S.route=r;render();window.scrollTo(0,0)}else go({name:'home'})},
+ creator(d){if(!person(d.id)){toast('This account is no longer available.');return}go(d.id===ME.h?{name:'profile'}:{name:'creator',id:d.id},true)},
+ follow(d){const on=!S.following.has(d.id);on?S.following.add(d.id):S.following.delete(d.id);if(on)notifyAcct(d.id,`${ME.n} started following you.`);toast(on?'Following '+person(d.id).n:'Unfollowed');render()},
+ like(d){const on=!S.liked.has(d.id);on?S.liked.add(d.id):S.liked.delete(d.id);if(on){const q=S.posts.find(x=>x.id===d.id);if(q&&q.by!==ME.h)notifyAcct(q.by,`${ME.n} liked “${q.title||'your post'}”.`)}render()},
+ save(d){S.saved.has(d.id)?(S.saved.delete(d.id),toast('Removed from saved')):(S.saved.add(d.id),toast('Saved'));render()},
+ toggleC(d){S.openC.has(d.id)?S.openC.delete(d.id):S.openC.add(d.id);render()},
+ addComment(d){const i=$('#cm-'+d.id),t=i.value.trim();if(!t)return toast('Write a comment first.');const q=S.posts.find(p=>p.id===d.id);q.cm.push({id:'c'+Date.now()+Math.random().toString(36).slice(2,5),h:ME.h,t});if(q.by!==ME.h)notifyAcct(q.by,`${ME.n} commented on “${q.title||'your post'}”.`);render()},
+ filterToggle(){S.filterOpen=!S.filterOpen;render()},
+ setFilter(d){S.filter=d.id;S.filterOpen=false;render()},
+ setCat(d){S.cat=d.id;render()},
+ suggest(d){S.q=d.id;render()},
+ clearSearch(){S.q='';S.cat='All';render()},
+ compose(){composeModal()},
+ publish(){
+  const t=$('#p-title').value.trim(),cap=$('#p-cap').value.trim(),cat=$('#p-cat').value,e=$('#err');
+  if(t.length<2){e.textContent='Add a title.';return}
+  if(!S.fileUrl&&cat!=='Creative writing'){e.textContent='Choose an image, or switch the category to Creative writing.';return}
+  if(!S.fileUrl&&!cap){e.textContent='Write your piece in the caption box.';return}
+  const p={id:'p'+Date.now(),by:ME.h,cat,title:t,cap:S.fileUrl?cap:'',tags:[],likes:0,date:fmt(new Date()),cm:[],feat:0};
+  if(S.fileUrl)p.img=S.fileUrl;else{p.text=cap;p.bg='#3F2B63'}
+  S.posts.unshift(p);S.fileUrl=null;closeModal();toast('Published');go({name:'home'});
+ },
+ callsTab(d){S.callsTab=d.id;render()},
+ openShorts(d){openShorts(d&&d.id)},
+ closeShorts(){closeShorts()},
+ svToggle(d,b){const v=b.parentElement.querySelector('video');if(v.paused){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});b.parentElement.classList.remove('paused')}else{v.pause();b.parentElement.classList.add('paused')}},
+ svMute(){SV.muted=!SV.muted;document.querySelectorAll('#shorts video').forEach(v=>v.muted=SV.muted);refreshAllShorts()},
+ svLike(d){const on=!S.liked.has(d.id);on?S.liked.add(d.id):S.liked.delete(d.id);const s=S.shorts.find(x=>x.id===d.id);if(on&&s&&s.by!==ME.h)notifyAcct(s.by,`${ME.n} liked your short.`);refreshShort(d.id)},
+ svSave(d){const on=!S.saved.has(d.id);on?S.saved.add(d.id):S.saved.delete(d.id);toast(on?'Saved':'Removed from saved');refreshShort(d.id)},
+ svFollow(d){const on=!S.following.has(d.id);on?S.following.add(d.id):S.following.delete(d.id);if(on)notifyAcct(d.id,`${ME.n} started following you.`);document.querySelectorAll(`#shorts .svfol[data-id="${d.id}"]`).forEach(b=>b.textContent=on?'Following':'Follow')},
+ svShare(d){const s=S.shorts.find(x=>x.id===d.id);if(s)shareShort(s)},
+ svCreator(d){closeModal();closeShorts();ACT.creator(d)},
+ svComments(d){shortCommentsModal(d.id)},
+ addShortComment(d){
+  const i=$('#sc-text'),t=i?i.value.trim():'';if(!t)return toast('Write a comment first.');
+  const s=S.shorts.find(x=>x.id===d.id);s.cm.push({id:'vc'+Date.now(),h:ME.h,t});if(s.by!==ME.h)notifyAcct(s.by,`${ME.n} commented on your short.`);
+  shortCommentsModal(d.id);refreshShort(d.id);
+ },
+ svDelete(d){openModal(`<h2>Delete this short?</h2><p class="sub" style="margin-bottom:18px">It will be removed for everyone. This can’t be undone.</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="svDoDelete" data-id="${esc(d.id)}">Delete</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`)},
+ svDoDelete(d){
+  const i=S.shorts.findIndex(x=>x.id===d.id);if(i<0)return;S.shorts.splice(i,1);S.liked.delete(d.id);S.saved.delete(d.id);closeModal();toast('Short deleted');
+  if(SV.on){if(S.shorts.length)openShorts((S.shorts[i]||S.shorts[i-1]).id);else closeShorts()}render();
+ },
+ newShort(){
+  S.vUrl=null;S.vDur=0;S.vType='';
+  openModal(`<h2>Put it in the world.</h2>
+  <div class="seg" style="margin-bottom:16px"><button data-act="compose" aria-pressed="false">Photo or writing</button><button aria-pressed="true">Short video</button></div>
+  <div class="gap"><label class="drop" for="vfile"><div id="vprev" style="width:100%;display:grid;justify-items:center;gap:6px"><div class="ico">${ic('play',30)}</div><b>Choose a video</b></div><input id="vfile" type="file" accept="video/mp4,video/webm,video/quicktime"></label>
+  <div class="field"><label for="v-cap">Caption</label><textarea id="v-cap" maxlength="200" placeholder="Say something about it…" style="min-height:80px"></textarea></div>
+  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="postShort">Post short</button></div>`);
+ },
+ postShort(){
+  const e=$('#err');if(!S.vUrl){e.textContent='Choose a video first.';return}
+  const cap=$('#v-cap').value.trim();
+  const s={id:'v'+Date.now(),by:ME.h,url:S.vUrl,type:S.vType,dur:S.vDur||1,cap,tags:[],likes:0,cm:[]};
+  S.shorts.unshift(s);S.vUrl=null;closeModal();toast('Posted');if(SV.on)closeShorts();openShorts(s.id);render();
+ },
+ openProject(d){go({name:'project',id:d.id},true)},
+ startProject(){
+  openModal(`<h2>Start a collab project</h2><div class="gap mt">
+  <div class="field"><label for="p-ttl">Title</label><input id="p-ttl" maxlength="50"></div>
+  <div class="field"><label for="p-brief">The idea</label><textarea id="p-brief" maxlength="200" placeholder="What are you making together?" style="min-height:90px"></textarea></div>
+  <div class="field"><label>Roles you need</label><div id="role-chips" style="display:flex;flex-wrap:wrap;gap:8px">${Object.keys(ROLES).map(k=>`<label class="chip rolechk"><input type="checkbox" name="roles" value="${k}" ${k==='Photographer'||k==='Writer'||k==='Musician'?'checked':''}>${k}</label>`).join('')}</div></div>
+  <div class="field"><label for="p-custom">Need a different role? Type it</label><div class="inline"><input id="p-custom" maxlength="30" placeholder="e.g. Voice actor" data-enter="addCustomRole"><select id="p-ctype" aria-label="What they will add" style="width:auto;flex:none"><option value="image">Image</option><option value="text">Writing</option><option value="audio">Audio</option><option value="video">Video</option></select></div><button class="btn sm ghost" data-act="addCustomRole" style="justify-self:start">${ic('plus',16)}Add role</button></div>
+  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="createProject">Start the project</button></div>`);
+ },
+ addCustomRole(){
+  const i=$('#p-custom'),e=$('#err'),name=i.value.trim().replace(/\s+/g,' '),type=$('#p-ctype').value;
+  if(name.length<2){e.textContent='Type a role name, like Voice actor.';return}
+  if([...document.querySelectorAll('#modal input[name=roles]')].some(q=>q.value.toLowerCase()===name.toLowerCase())){e.textContent='That role is already on the list.';return}
+  e.textContent='';const lb=document.createElement('label');lb.className='chip rolechk';lb.innerHTML=`<input type="checkbox" name="roles" value="${esc(name)}" data-type="${type}" checked>${esc(name)}`;
+  $('#role-chips').appendChild(lb);i.value='';i.focus();
+ },
+ createProject(){
+  const e=$('#err'),title=$('#p-ttl').value.trim(),brief=$('#p-brief').value.trim(),inp=[...document.querySelectorAll('#modal input[name=roles]:checked')],sel=inp.map(i=>i.value);
+  if(title.length<3){e.textContent='Give the project a title.';return}
+  if(brief.length<10){e.textContent='Describe the idea in a sentence or two.';return}
+  if(sel.length<2){e.textContent='Choose at least two roles.';return}
+  const x={id:'pj'+Date.now(),title,brief,by:ME.h,roles:inp.map((q,i)=>({id:'ro'+Date.now()+i,role:q.value,type:q.dataset.type||undefined,by:null,c:null}))};
+  S.projects.unshift(x);closeModal();S.callsTab='relays';toast('Project started');go({name:'project',id:x.id},true);
+ },
+ takeRole(d){
+  const x=PJ(d.id),r=x.roles.find(q=>q.id===d.r),R=RD(r);
+  S.file=null;S.fileUrl=null;S.aUrl=null;S.pvUrl=null;
+  openModal(`<h2>${esc(r.role)}</h2><p class="sub" style="margin-bottom:14px">${esc(x.title)}</p><div class="gap">
+  ${R.type==='image'?`${drop()}<div class="field"><label for="c-note">Note (optional)</label><input id="c-note" maxlength="80"></div>`:R.type==='text'?`<div class="field"><label for="c-text">Your writing</label><textarea id="c-text" maxlength="400" style="min-height:140px"></textarea></div>`:R.type==='video'?`<label class="drop" for="pvfile"><div id="pvprev" style="width:100%;display:grid;justify-items:center;gap:6px"><div class="ico">${ic('play',30)}</div><b>Choose a video</b></div><input id="pvfile" type="file" accept="video/mp4,video/webm,video/quicktime"></label><div class="field"><label for="c-title">Title</label><input id="c-title" maxlength="60"></div>`:`<label class="drop" for="afile"><div id="aprev" style="width:100%;display:grid;justify-items:center;gap:6px"><div class="ico">${ic('music',30)}</div><b>Choose an audio file</b></div><input id="afile" type="file" accept="audio/*"></label><div class="field"><label for="c-title">Title</label><input id="c-title" maxlength="60"></div>`}
+  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveRole" data-id="${x.id}" data-r="${r.id}">Add my part</button></div>`);
+ },
+ saveRole(d){
+  const x=PJ(d.id),r=x.roles.find(q=>q.id===d.r),R=RD(r),e=$('#err');
+  if(!S.activeId||r.by||pjMine(x)||isBlocked(x)){e.textContent='This role isn’t available.';return}
+  let c;
+  if(R.type==='image'){if(!S.fileUrl){e.textContent='Choose an image first.';return}c={img:S.fileUrl,note:$('#c-note').value.trim()}}
+  else if(R.type==='text'){const t=$('#c-text').value.trim();if(t.length<10){e.textContent='Write at least a sentence or two.';return}c={text:t}}
+  else if(R.type==='video'){if(!S.pvUrl){e.textContent='Choose a video first.';return}c={src:S.pvUrl,title:$('#c-title').value.trim()}}
+  else{if(!S.aUrl){e.textContent='Choose an audio file first.';return}c={src:S.aUrl,title:$('#c-title').value.trim()||'Soundtrack'}}
+  r.by=ME.h;r.c=c;r.at=fmt(new Date());
+  const go2={name:'project',id:x.id},team=[...new Set([x.by,...pjPeople(x)])].filter(q=>q!==ME.h);
+  if(pjDone(x)){
+    pjPeople(x).forEach(q=>{
+      if(q===ME.h){if(!S.badges.some(b=>b.ch===x.id))S.badges.push({t:'Collab',s:x.title,ch:x.id})}
+      else{const a=acctOf(q);if(a){if(!a.data.badges.some(b=>b.ch===x.id))a.data.badges.push({t:'Collab',s:x.title,ch:x.id})}}
+    });
+    team.forEach(q=>notifyAcct(q,`“${x.title}” is finished. Your name is in the credits.`,go2));
+  }else team.forEach(q=>notifyAcct(q,`${ME.n} took the ${r.role} role in “${x.title}”.`,go2));
+  S.fileUrl=null;S.aUrl=null;S.pvUrl=null;closeModal();toast(pjDone(x)?'The project is finished':'You’re in');render();
+ },
+ askRole(d){openModal(`<h2>Remove your part?</h2><p class="sub" style="margin-bottom:18px">The role opens up again for someone else.</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="doRole" data-id="${esc(d.id)}" data-r="${esc(d.r)}">Remove</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`)},
+ doRole(d){const x=PJ(d.id),r=x&&x.roles.find(q=>q.id===d.r);if(r&&r.by&&((r.by===ME.h&&!pjDone(x))||isOwner('project',x))){const rb=r.by;r.by=null;r.c=null;if(rb!==ME.h)notifyAcct(rb,`${ME.n} removed your part from “${x.title}”.`,{name:'project',id:x.id})}closeModal();toast('Removed');render()},
+ editRole(d){
+  const x=PJ(d.id),r=x&&x.roles.find(q=>q.id===d.r);if(!r||!r.by||!(r.by===ME.h||isOwner('project',x)))return;
+  const t=RD(r).type,c=r.c||{};
+  const f=t==='text'?`<div class="field"><label for="er-v">The writing</label><textarea id="er-v" maxlength="400" style="min-height:140px">${esc(c.text||'')}</textarea></div>`:t==='image'?`<div class="field"><label for="er-v">Note</label><input id="er-v" maxlength="80" value="${esc(c.note||'')}"></div>`:`<div class="field"><label for="er-v">Title</label><input id="er-v" maxlength="60" value="${esc(c.title||'')}"></div>`;
+  openModal(`<h2>Edit ${r.by===ME.h?'your':'their'} part</h2><p class="sub" style="margin-bottom:14px">${esc(r.role)}</p><div class="gap">${f}<p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveRoleEdit" data-id="${esc(x.id)}" data-r="${esc(r.id)}">Save</button></div>`);
+ },
+ saveRoleEdit(d){
+  const x=PJ(d.id),r=x&&x.roles.find(q=>q.id===d.r),e=$('#err');if(!r||!r.by||!(r.by===ME.h||isOwner('project',x)))return;
+  const t=RD(r).type,v=$('#er-v').value.trim();
+  if(t==='text'){if(v.length<10){e.textContent='Write at least a sentence or two.';return}r.c.text=v}else if(t==='image')r.c.note=v;else r.c.title=v||r.c.title;
+  if(r.by!==ME.h){r.c.editedBy=ME.h;notifyAcct(r.by,`${ME.n} edited your part in “${x.title}”.`,{name:'project',id:x.id})}
+  closeModal();toast('Saved');render();
+ },
+ askProject(d){openModal(`<h2>Delete this project?</h2><p class="sub" style="margin-bottom:18px">It will be removed for everyone. This can’t be undone.</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="doProject" data-id="${esc(d.id)}">Delete</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`)},
+ doProject(d){const x=PJ(d.id);if(x&&x.by===ME.h&&!pjDone(x)){S.projects=S.projects.filter(q=>q.id!==d.id);closeModal();toast('Project deleted');S.callsTab='relays';go({name:'calls'})}else closeModal()},
+ shareProject(d){
+  const url='https://vantoqe.app/project/'+d.id;
+  if(navigator.share){navigator.share({title:'Vantoqe',url}).catch(()=>{});return}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(()=>toast('Link copied'),()=>toast('Link: '+url));else toast('Link: '+url);
+ },
+ lpCopy(d){
+  const t=d.t||'',fb=()=>{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();toast(ok?'Copied':'Couldn’t copy')};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>toast('Copied'),fb);else fb();
+ },
+ editPost(d){
+  const w=S.posts.find(x=>x.id===d.id);if(!w||w.by!==ME.h)return;
+  openModal(`<h2>Edit post</h2><div class="gap mt"><div class="field"><label for="ep-title">Title</label><input id="ep-title" maxlength="60" value="${esc(w.title||'')}"></div><div class="field"><label for="ep-text">${w.text?'Writing':'Caption'}</label><textarea id="ep-text" maxlength="600" style="min-height:120px">${esc(w.text||w.cap||'')}</textarea></div><p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="savePost" data-id="${w.id}">Save changes</button></div>`);
+ },
+ savePost(d){
+  const w=S.posts.find(x=>x.id===d.id);if(!w||w.by!==ME.h)return;
+  const t=$('#ep-title').value.trim(),x=$('#ep-text').value.trim();
+  if(w.text&&!x){$('#err').textContent='Your writing can’t be empty.';return}
+  w.title=t;if(w.text)w.text=x;else w.cap=x;w.edited=1;closeModal();toast('Saved');render();
+ },
+ svEditComment(d){
+  const s=S.shorts.find(x=>x.id===d.pid),m=s&&s.cm.find(c=>c.id===d.id);if(!m||m.h!==ME.h)return;
+  openModal(`<h2>Edit comment</h2><div class="gap mt"><div class="field"><textarea id="sce" maxlength="240" aria-label="Your comment">${esc(m.t)}</textarea></div><p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="svSaveComment" data-id="${esc(d.id)}" data-pid="${esc(d.pid)}">Save</button></div>`);
+ },
+ svSaveComment(d){
+  const s=S.shorts.find(x=>x.id===d.pid),m=s&&s.cm.find(c=>c.id===d.id),t=$('#sce').value.trim();
+  if(!m||m.h!==ME.h)return;if(!t){$('#err').textContent='Write something first.';return}
+  m.t=t;m.edited=1;shortCommentsModal(d.pid);refreshShort(d.pid);
+ },
+ svDelComment(d){
+  const s=S.shorts.find(x=>x.id===d.pid);if(!s)return;const m=s.cm.find(c=>c.id===d.id);if(!m||m.h!==ME.h)return;
+  s.cm=s.cm.filter(c=>c.id!==d.id);toast('Deleted');shortCommentsModal(d.pid);refreshShort(d.pid);
+ },
+ askReset(){openModal(`<h2>Reset the prototype?</h2><p class="sub" style="margin-bottom:18px">Every account, post and change you made is erased, and the demo data comes back.</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="doReset">Reset everything</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`)},
+ doReset(){BOOTED=false;DB.del().finally(()=>location.reload())},
+ openShared(d){go({name:'shared',id:d.id},true)},
+ shPlay(){const v=$('.sstage video');if(v){if(v.paused){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}else v.pause()}},
+ shShare(d){
+  const url='https://vantoqe.app/shared/'+d.id;
+  if(navigator.share){navigator.share({title:'Vantoqe',url}).catch(()=>{});return}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(()=>toast('Link copied'),()=>toast('Link: '+url));else toast('Link: '+url);
+ },
+ shMode(d){
+  const x=SHD(d.id);if(!x||x.done)return;if(isBlocked(x))return toast('You’ve been restricted from adding to this post.');
+  if(S.sh&&S.sh.id===x.id&&S.sh.mode===d.m){S.sh=null}
+  else S.sh={id:x.id,mode:d.m,color:'#FFFFFF',size:7,w:1.6,text:'',emoji:'🌅',strokes:[],cur:null,pos:null,filter:'Warm'};
+  render();if(S.sh&&S.sh.mode==='text'){const i=$('#sh-text');if(i)i.focus()}
+ },
+ shColor(d){if(S.sh){S.sh.color=d.c;render()}},
+ shWidth(d){if(S.sh){S.sh.w=parseFloat(d.v);render()}},
+ shSize(d){if(S.sh){S.sh.size=parseFloat(d.v);render()}},
+ shEmoji(d){if(S.sh){S.sh.emoji=d.e;render()}},
+ shPickFilter(d){if(S.sh){S.sh.filter=d.n;render()}},
+ shUndo(){if(S.sh&&S.sh.strokes.length){S.sh.strokes.pop();shPending();render()}},
+ shCancel(){S.sh=null;render()},
+ shCommit(){
+  const sh=S.sh,x=sh&&SHD(sh.id);if(!x||x.done||!S.activeId)return;if(isBlocked(x)){S.sh=null;toast('You’ve been restricted from adding to this post.');render();return}
+  let l={id:'ly'+Date.now(),by:ME.h,at:fmt(new Date())};
+  if(sh.mode==='draw'){if(!sh.strokes.length)return toast('Draw something first.');l.type='draw';l.strokes=sh.strokes.map(s=>({color:s.color,w:s.w,pts:s.pts.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}))}
+  else if(sh.mode==='text'){const t=sh.text.trim();if(!t)return toast('Type your words first.');const q=sh.pos||[50,62];Object.assign(l,{type:'text',text:t,x:+q[0].toFixed(1),y:+q[1].toFixed(1),size:sh.size,color:sh.color})}
+  else if(sh.mode==='sticker'){const q=sh.pos||[50,62];Object.assign(l,{type:'sticker',emoji:sh.emoji,x:+q[0].toFixed(1),y:+q[1].toFixed(1),size:+(sh.size*2.2).toFixed(1)})}
+  else Object.assign(l,{type:'filter',name:sh.filter});
+  x.layers.push(l);S.sh=null;
+  if(!S.badges.some(b=>b.ch===x.id))S.badges.push({t:'Shared post',s:x.title,ch:x.id});
+  shPeople(x).filter(q=>q!==ME.h).forEach(q=>notifyAcct(q,`${ME.n} added to “${x.title}”.`,{name:'shared',id:x.id}));
+  toast('Added');render();
+ },
+ shEditLayer(d){
+  const x=SHD(d.pid),l=x&&x.layers.find(q=>q.id===d.id);if(!l||l.type!=='text'||(l.by!==ME.h&&!isOwner('shared',x)))return;
+  openModal(`<h2>Edit ${l.by===ME.h?'your':'their'} words</h2><div class="gap mt"><div class="field"><input id="sl-text" maxlength="40" value="${esc(l.text)}" aria-label="The words"></div><p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="shSaveLayer" data-id="${esc(l.id)}" data-pid="${esc(x.id)}">Save</button></div>`);
+ },
+ shSaveLayer(d){
+  const x=SHD(d.pid),l=x&&x.layers.find(q=>q.id===d.id),t=$('#sl-text').value.trim();
+  if(!l||(l.by!==ME.h&&!isOwner('shared',x)))return;if(!t){$('#err').textContent='Write something first.';return}
+  l.text=t;if(l.by!==ME.h){l.editedBy=ME.h;notifyAcct(l.by,`${ME.n} edited your words in “${x.title}”.`,{name:'shared',id:x.id})}
+  closeModal();toast('Saved');render();
+ },
+ shDelLayer(d){openModal(`<h2>Delete this addition?</h2><p class="sub" style="margin-bottom:18px">The post goes back to how it was without it.</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="shDoDelLayer" data-id="${esc(d.id)}" data-pid="${esc(d.pid)}">Delete</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`)},
+ shDoDelLayer(d){
+  const x=SHD(d.pid);if(x){const l=x.layers.find(q=>q.id===d.id);if(l&&(l.by===ME.h||isOwner('shared',x))){x.layers=x.layers.filter(q=>q.id!==d.id);if(l.by!==ME.h)notifyAcct(l.by,`${ME.n} removed your addition from “${x.title}”.`,{name:'shared',id:x.id})}}
+  closeModal();toast('Deleted');render();
+ },
+ shToggleDone(d){const x=SHD(d.id);if(!x||x.by!==ME.h)return;x.done=!x.done;S.sh=null;toast(x.done?'Marked as finished':'Reopened for edits');render()},
+ shDelPost(d){openModal(`<h2>Delete this post?</h2><p class="sub" style="margin-bottom:18px">It disappears for everyone who added to it. This can’t be undone.</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="shDoDelPost" data-id="${esc(d.id)}">Delete</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`)},
+ shDoDelPost(d){const x=SHD(d.id);if(x&&x.by===ME.h){S.shared=S.shared.filter(q=>q.id!==d.id);closeModal();toast('Post deleted');S.callsTab='relays';go({name:'calls'})}else closeModal()},
+ startShared(){
+  S.shUrl=null;S.shType='';S.shVType='';
+  openModal(`<h2>Start a shared post</h2><div class="gap mt">
+  <label class="drop" for="shfile"><div id="shprev" style="width:100%;display:grid;justify-items:center;gap:6px"><div class="ico">${ic('image',30)}</div><b>Choose a photo or video</b></div><input id="shfile" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"></label>
+  <div class="field"><label for="sh-title">Title</label><input id="sh-title" maxlength="50"></div>
+  <div class="field"><label for="sh-note">What should others add? (optional)</label><input id="sh-note" maxlength="120"></div>
+  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="createShared">Start the post</button></div>`);
+ },
+ createShared(){
+  const e=$('#err'),title=$('#sh-title').value.trim(),note=$('#sh-note').value.trim();
+  if(!S.shUrl){e.textContent='Choose a photo or video first.';return}
+  if(title.length<3){e.textContent='Give the post a title.';return}
+  const m=S.shType==='video'?{type:'video',src:S.shUrl,vtype:S.shVType}:{type:'image',img:S.shUrl};
+  const x={id:'sh'+Date.now(),title,note,by:ME.h,media:m,layers:[],done:false};
+  S.shared.unshift(x);S.shUrl=null;closeModal();S.callsTab='relays';toast('Post started');go({name:'shared',id:x.id},true);
+ },
+ actFilter(d){S.actF=d.id;render()},
+ editPiece(d){
+  const p=PIECE(d.k,d.id);if(!isOwner(d.k,p))return;
+  const f=`<div class="field"><label for="ep-t">Title</label><input id="ep-t" maxlength="50" value="${esc(p.title)}"></div>`+(d.k==='project'?`<div class="field"><label for="ep-n">The idea</label><textarea id="ep-n" maxlength="200" style="min-height:90px">${esc(p.brief||'')}</textarea></div>`:d.k==='shared'?`<div class="field"><label for="ep-n">What should others add?</label><input id="ep-n" maxlength="120" value="${esc(p.note||'')}"></div>`:'');
+  openModal(`<h2>Edit details</h2><div class="gap mt">${f}<p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="savePiece" data-k="${d.k}" data-id="${esc(d.id)}">Save changes</button></div>`);
+ },
+ savePiece(d){
+  const p=PIECE(d.k,d.id),e=$('#err');if(!isOwner(d.k,p))return;
+  const t=$('#ep-t').value.trim(),n=$('#ep-n')?$('#ep-n').value.trim():'';
+  if(t.length<3){e.textContent='Give it a title.';return}
+  if(d.k==='project'&&n.length<10){e.textContent='Describe the idea in a sentence or two.';return}
+  p.title=t;if(d.k==='project')p.brief=n;if(d.k==='shared')p.note=n;
+  closeModal();toast('Saved');render();
+ },
+ restrictPick(d){
+  const p=PIECE(d.k,d.id);if(!isOwner(d.k,p))return;
+  const contrib=d.k==='relay'?authors(p):d.k==='shared'?shPeople(p):pjPeople(p),blocked=p.blocked||[];
+  const ppl=[...new Set([...contrib,...PPL.map(q=>q.h)])].filter(q=>q&&q!==ME.h&&!blocked.includes(q)&&person(q));
+  openModal(`<h2>Restrict someone</h2><p class="sub" style="margin-bottom:14px">They can’t add to this piece. What they already added stays unless you remove it.</p><div class="gap" style="gap:8px">${ppl.map(q=>{const o=person(q);return `<button class="card th" style="margin:0" data-act="doRestrict" data-k="${d.k}" data-id="${esc(d.id)}" data-h="${esc(q)}">${avatar(o,44)}<span class="wt"><b>${nm(o)}</b><span class="hd">@${esc(q)}${contrib.includes(q)?' · contributor':''}</span></span></button>`}).join('')||'<p class="sub">There’s nobody left to restrict.</p>'}</div>`);
+ },
+ restrictAdd(d){
+  const p=PIECE(d.k,d.id),o=person(d.h);if(!isOwner(d.k,p)||!o||d.h===ME.h)return;
+  openModal(`<h2>Restrict @${esc(d.h)}?</h2><p class="sub" style="margin-bottom:18px">They won’t be able to add to “${esc(p.title)}”. You can allow them again any time.</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="doRestrict" data-k="${d.k}" data-id="${esc(d.id)}" data-h="${esc(d.h)}">Restrict</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`);
+ },
+ doRestrict(d){
+  const p=PIECE(d.k,d.id);if(!isOwner(d.k,p)||d.h===ME.h)return;
+  p.blocked=p.blocked||[];if(!p.blocked.includes(d.h))p.blocked.push(d.h);
+  notifyAcct(d.h,`You can no longer add to “${p.title}”.`,{name:d.k,id:p.id});
+  closeModal();toast('@'+d.h+' restricted');render();
+ },
+ unrestrict(d){
+  const p=PIECE(d.k,d.id);if(!isOwner(d.k,p))return;
+  p.blocked=(p.blocked||[]).filter(q=>q!==d.h);
+  notifyAcct(d.h,`You can add to “${p.title}” again.`,{name:d.k,id:p.id});
+  toast('@'+d.h+' can add again');render();
+ },
+ goRelays(){S.callsTab='relays';go({name:'calls'})},
+ openRelay(d){go({name:'relay',id:d.id},true)},
+ relayKind(d){
+  $('#r-kind').value=d.id;$('#blk-words').style.display=d.id==='words'?'':'none';$('#blk-image').style.display=d.id==='image'?'':'none';
+  document.querySelectorAll('#modal [data-act=relayKind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===d.id)));
+ },
+ startRelay(){
+  S.file=null;S.fileUrl=null;
+  openModal(`<h2>Start a piece</h2><div class="gap mt">
+  <div class="field"><label for="r-title">Title</label><input id="r-title" maxlength="50" placeholder="Name the piece"></div>
+  <div class="seg" role="group" aria-label="Kind of piece"><button data-act="relayKind" data-id="words" aria-pressed="true">Words</button><button data-act="relayKind" data-id="image" aria-pressed="false">Images</button></div>
+  <input type="hidden" id="r-kind" value="words">
+  <div id="blk-words" class="field"><label for="r-text">Your opening line</label><textarea id="r-text" maxlength="120" style="min-height:90px"></textarea></div>
+  <div id="blk-image" style="display:none" class="gap">${drop()}<div class="field"><label for="r-note">Note (optional)</label><input id="r-note" maxlength="80"></div></div>
+  <div class="field"><label for="r-max">Turns in the piece</label><select id="r-max">${[3,4,5,6,7,8].map(n=>`<option ${n===5?'selected':''}>${n}</option>`).join('')}</select></div>
+  <div class="field"><label for="r-pass">Pass the next turn to</label><select id="r-pass"><option value="">Anyone</option>${PPL.filter(q=>q.h!==ME.h).map(q=>`<option value="${q.h}">${esc(q.n)}</option>`).join('')}</select></div>
+  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="createRelay">Start the piece</button></div>`);
+ },
+ createRelay(){
+  const e=$('#err'),title=$('#r-title').value.trim(),kind=$('#r-kind').value,max=+$('#r-max').value,pass=$('#r-pass').value;
+  if(title.length<3){e.textContent='Give the piece a title.';return}
+  const t={id:'t'+Date.now(),by:ME.h,at:fmt(new Date())};
+  if(kind==='words'){const x=$('#r-text').value.trim();if(x.length<3){e.textContent='Write your opening line.';return}t.text=x}
+  else{if(!S.fileUrl){e.textContent='Choose an image to start with.';return}t.img=S.fileUrl;t.note=$('#r-note').value.trim()}
+  const r={id:'r'+Date.now(),title,kind,max,by:ME.h,passTo:pass||null,done:false,turns:[t]};
+  S.relays.unshift(r);
+  if(pass)notifyAcct(pass,`${ME.n} passed you “${title}”. It’s your turn.`,{name:'relay',id:r.id});
+  S.fileUrl=null;closeModal();S.callsTab='relays';toast('Piece started');go({name:'relay',id:r.id},true);
+ },
+ addTurn(d){
+  const r=RL(d.id),w=r.kind==='words',lt=lastTurn(r),fin=r.turns.length+1>=r.max;
+  S.file=null;S.fileUrl=null;
+  openModal(`<h2>Your turn</h2><p class="sub" style="margin-bottom:14px">${esc(r.title)} · turn ${r.turns.length+1} of ${r.max}</p>
+  ${w?`<div class="card pcard" style="margin:0 0 14px;padding:14px"><span class="mono sub">Last line</span><p style="font-family:var(--serif);font-size:20px;line-height:1.2;margin-top:4px">${esc(lt.text)}</p></div>`:`<div class="media" style="aspect-ratio:16/9;border-radius:20px;margin-bottom:14px">${lt.img?`<img src="${lt.img}" alt="">`:art(lt.art,'Previous turn')}</div>`}
+  <div class="gap">${w?`<div class="field"><label for="t-text">Add the next line</label><textarea id="t-text" maxlength="120" style="min-height:90px"></textarea></div>`:`${drop()}<div class="field"><label for="t-note">Note (optional)</label><input id="t-note" maxlength="80"></div>`}
+  ${fin?'<p class="sub">Your turn finishes the piece.</p>':`<div class="field"><label for="t-pass">Pass it to</label><select id="t-pass"><option value="">Anyone</option>${PPL.filter(q=>q.h!==ME.h&&q.h!==lt.by).map(q=>`<option value="${q.h}">${esc(q.n)}</option>`).join('')}</select></div>`}
+  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveTurn" data-id="${r.id}">${fin?'Finish the piece':'Pass it on'}</button></div>`);
+ },
+ saveTurn(d){
+  const r=RL(d.id),e=$('#err');if(!canAdd(r)){e.textContent='It isn’t your turn right now.';return}
+  const t={id:'t'+Date.now(),by:ME.h,at:fmt(new Date())};
+  if(r.kind==='words'){const x=$('#t-text').value.trim();if(x.length<3){e.textContent='Write a line of at least a few letters.';return}t.text=x}
+  else{if(!S.fileUrl){e.textContent='Choose an image for your turn.';return}t.img=S.fileUrl;t.note=$('#t-note').value.trim()}
+  const sel=$('#t-pass'),pass=sel?sel.value:'';
+  const others=authors(r).filter(x=>x!==ME.h);
+  r.turns.push(t);r.passTo=pass||null;
+  if(r.turns.length>=r.max){
+    r.done=true;r.passTo=null;
+    authors(r).forEach(x=>{
+      if(x===ME.h){if(!S.badges.some(b=>b.ch===r.id))S.badges.push({t:'Relay',s:r.title,ch:r.id})}
+      else{const a=acctOf(x);if(a){if(!a.data.badges.some(b=>b.ch===r.id))a.data.badges.push({t:'Relay',s:r.title,ch:r.id});notifyAcct(x,`“${r.title}” is finished. Your name is on it.`,{name:'relay',id:r.id})}}
+    });
+  }else{
+    others.forEach(x=>{if(x!==pass)notifyAcct(x,`${ME.n} added a turn to “${r.title}”.`,{name:'relay',id:r.id})});
+    if(pass)notifyAcct(pass,`${ME.n} passed you “${r.title}”. It’s your turn.`,{name:'relay',id:r.id});
+  }
+  S.fileUrl=null;closeModal();toast(r.done?'The piece is finished':'Passed on');render();
+ },
+ editTurn(d){
+  const r=RL(d.pid),t=r&&r.turns.find(x=>x.id===d.id);if(!t||(t.by!==ME.h&&!isOwner('relay',r)))return;
+  S.file=null;S.fileUrl=null;const w=r.kind==='words',modr=t.by!==ME.h;
+  openModal(`<h2>Edit ${modr?'their':'your'} turn</h2><p class="sub" style="margin-bottom:14px">${esc(r.title)}</p><div class="gap">${w?`<div class="field"><label for="te-text">The line</label><textarea id="te-text" maxlength="120" style="min-height:90px">${esc(t.text||'')}</textarea></div>`:`${modr?'':drop(t.img||'')}<div class="field"><label for="te-note">Note (optional)</label><input id="te-note" maxlength="80" value="${esc(t.note||'')}"></div>`}<p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveTurnEdit" data-id="${esc(t.id)}" data-pid="${esc(r.id)}">Save changes</button></div>`);
+ },
+ saveTurnEdit(d){
+  const r=RL(d.pid),t=r&&r.turns.find(x=>x.id===d.id),e=$('#err');if(!t||(t.by!==ME.h&&!isOwner('relay',r)))return;
+  if(r.kind==='words'){const x=$('#te-text').value.trim();if(x.length<3){e.textContent='Write a line of at least a few letters.';return}if(x!==t.text){t.text=x;t.edited=1}}
+  else{const n=$('#te-note').value.trim();if(S.fileUrl&&t.by===ME.h){t.img=S.fileUrl;delete t.art;t.edited=1}if(n!==(t.note||'')){t.note=n;t.edited=1}}
+  if(t.edited&&t.by!==ME.h){t.editedBy=ME.h;notifyAcct(t.by,`${ME.n} edited your turn in “${r.title}”.`,{name:'relay',id:r.id})}
+  S.fileUrl=null;closeModal();toast('Saved');render();
+ },
+ suggestEdit(d){
+  const r=RL(d.pid),t=r&&r.turns.find(x=>x.id===d.id);if(!t||t.by===ME.h)return;
+  if((t.sugg||[]).some(q=>q.by===ME.h))return toast('You already suggested an edit here.');
+  const w=r.kind==='words';
+  openModal(`<h2>Suggest an edit</h2><p class="sub" style="margin-bottom:14px">@${esc(t.by)} decides whether to use it.</p><div class="gap">${w?`<div class="field"><label for="sg-text">Your suggested wording</label><textarea id="sg-text" maxlength="120" style="min-height:90px">${esc(t.text||'')}</textarea></div><div class="field"><label for="sg-note">Why? (optional)</label><input id="sg-note" maxlength="100"></div>`:`<div class="field"><label for="sg-note">What would you change?</label><textarea id="sg-note" maxlength="140" style="min-height:90px"></textarea></div>`}<p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveSuggestion" data-id="${esc(t.id)}" data-pid="${esc(r.id)}">Send suggestion</button></div>`);
+ },
+ saveSuggestion(d){
+  const r=RL(d.pid),t=r&&r.turns.find(x=>x.id===d.id),e=$('#err');if(!t||t.by===ME.h||!S.activeId)return;
+  const w=r.kind==='words',note=$('#sg-note').value.trim();let text='';
+  if(w){text=$('#sg-text').value.trim();if(text.length<3){e.textContent='Write the wording you suggest.';return}if(text===t.text){e.textContent='Change something first.';return}}
+  else if(note.length<5){e.textContent='Say what you would change.';return}
+  (t.sugg=t.sugg||[]).push({id:'sg'+Date.now(),by:ME.h,text,note,at:fmt(new Date())});
+  notifyAcct(t.by,`${ME.n} suggested an edit to your turn in “${r.title}”.`,{name:'relay',id:r.id});
+  closeModal();toast('Suggestion sent');render();
+ },
+ applySugg(d){
+  const r=RL(d.pid),t=r&&r.turns.find(x=>x.id===d.id),q=t&&(t.sugg||[]).find(x=>x.id===d.s);if(!t||t.by!==ME.h||!q)return;
+  if(q.text){t.text=q.text;t.edited=1}t.sugg=t.sugg.filter(x=>x.id!==q.id);
+  notifyAcct(q.by,`${ME.n} used your suggestion in “${r.title}”.`,{name:'relay',id:r.id});toast('Edit applied');render();
+ },
+ dismissSugg(d){const r=RL(d.pid),t=r&&r.turns.find(x=>x.id===d.id);if(!t||t.by!==ME.h)return;t.sugg=(t.sugg||[]).filter(x=>x.id!==d.s);toast('Dismissed');render()},
+ withdrawSugg(d){const r=RL(d.pid),t=r&&r.turns.find(x=>x.id===d.id);if(!t)return;t.sugg=(t.sugg||[]).filter(x=>x.by!==ME.h);toast('Suggestion withdrawn');render()},
+ shareRelay(d){
+  const url='https://vantoqe.app/relay/'+d.id;
+  if(navigator.share){navigator.share({title:'Vantoqe',url}).catch(()=>{});return}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(()=>toast('Link copied'),()=>toast('Link: '+url));else toast('Link: '+url);
+ },
+ payFilter(d){S.pay=d.id;render()},
+ openCh(d){go({name:'challenge',id:d.id},true)},
+ chTab(d){S.chTab=d.id;render()},
+ join(d){
+  const c=CH(d.id),ex=entries(d.id).find(e=>e.by===ME.h),w=c.cat==='Creative writing';
+  S.file=null;S.fileUrl=null;
+  openModal(`<h2>${ex?'Edit your entry':'Join the challenge'}</h2><p class="sub" style="margin-bottom:16px">${esc(c.title)} · closes ${fmt(c.submitBy)}</p><div class="gap">
+  ${w?`<div class="field"><label for="f-text">Your entry</label><textarea id="f-text" maxlength="800" placeholder="Write it here">${esc(ex?ex.text:'')}</textarea>${c.words?`<span class="hint">Exactly ${c.words} words.</span>`:''}</div>`:drop(ex&&ex.img)}
+  <div class="field"><label for="f-title">Title</label><input id="f-title" maxlength="60" value="${esc(ex?ex.title:'')}"></div>
+  ${w?'':`<div class="field"><label for="f-desc">Description</label><textarea id="f-desc" maxlength="280">${esc(ex?ex.desc:'')}</textarea></div>`}
+  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="submitEntry" data-id="${c.id}">${ex?'Save changes':'Submit entry'}</button></div>`);
+ },
+ submitEntry(d){
+  const c=CH(d.id),e=$('#err');
+  if(stage(c)!=='active'){e.textContent='This challenge is not taking entries right now.';return}
+  const title=$('#f-title').value.trim();if(title.length<2){e.textContent='Add a title for your entry.';return}
+  const ex=entries(c.id).find(x=>x.by===ME.h),w=c.cat==='Creative writing';let text,img,desc;
+  if(w){text=$('#f-text').value.trim();if(!text){e.textContent='Write your entry.';return}
+   const n=text.split(/\s+/).length;if(c.words&&n!==c.words){e.textContent=`This challenge needs exactly ${c.words} words. You wrote ${n}.`;return}}
+  else{img=S.fileUrl||(ex&&ex.img);if(!img){e.textContent='Choose an image to submit.';return}desc=$('#f-desc').value.trim()}
+  if(ex)Object.assign(ex,{title,text,img,desc});
+  else{S.ents.push({id:'e'+Date.now(),ch:c.id,by:ME.h,title,text,img,desc,v:0});
+   if(!S.badges.some(b=>b.ch===c.id))S.badges.push({t:'Participant',s:c.title,ch:c.id});
+   note(`We received your entry to “${c.title}”.`,{name:'challenge',id:c.id})}
+  S.fileUrl=null;closeModal();toast(ex?'Entry updated':'Entry received');render();
+ },
+ vote(d){
+  const e=ENT(d.id),c=CH(e.ch);
+  if(stage(c)!=='voting')return toast('Voting is not open for this challenge.');
+  if(e.by===ME.h)return toast('You can’t vote for your own entry.');
+  if(S.myVotes.has(e.id)){S.myVotes.delete(e.id);toast('Vote removed')}
+  else{if(usedVotes(c.id)>=3)return toast('You’ve used all 3 votes. Remove one to vote again.');S.myVotes.add(e.id);toast('Vote counted')}
+  render();
+ },
+ removeEntry(d){const e=ENT(d.id);S.ents=S.ents.filter(x=>x.id!==d.id);S.myVotes.delete(d.id);if(e.by===ME.h)note('An entry of yours was removed by an administrator.');toast('Entry removed');render()},
+ openVoting(d){const c=CH(d.id);c.submitBy=new Date(Date.now()-1000);note(`Voting is open for “${c.title}”.`,{name:'challenge',id:c.id});toast('Voting is open');render()},
+ announce(d){
+  const c=CH(d.id),top=[...entries(c.id)].sort((a,b)=>votes(b)-votes(a)).slice(0,3);
+  if(!top.length)return toast('There are no entries to rank yet.');
+  top.forEach(e=>{e.v=votes(e);S.myVotes.delete(e.id)});
+  c.announced=1;c.winners=top.map(e=>e.id);
+  note(`Results are in for “${c.title}”.`,{name:'challenge',id:c.id});
+  top.forEach((e,i)=>{const pl=['1st','2nd','3rd'][i];if(e.by===ME.h){S.badges.push({t:pl+' place',s:c.title,ch:c.id});note(`You placed ${pl} in “${c.title}”.`,{name:'challenge',id:c.id})}else{const a=acctOf(e.by);if(a){a.data.badges.push({t:pl+' place',s:c.title,ch:c.id});a.data.notes.unshift({id:'n'+Date.now()+i,t:'info',text:`You placed ${pl} in “${c.title}”.`,go:{name:'challenge',id:c.id},unread:1,ago:'now'})}}});
+  toast('Winners announced');render();
+ },
+ newChallenge(){
+  openModal(`<h2>New challenge</h2><p class="sub" style="margin-bottom:16px">Admins only in the real app.</p><div class="gap">
+  <div class="field"><label for="n-title">Title</label><input id="n-title" maxlength="60"></div>
+  <div class="field"><label for="n-cat">Category</label><select id="n-cat">${[...CATS.filter(c=>c!=='Objects & craft'),'Other'].map(c=>`<option>${esc(c)}</option>`).join('')}</select></div>
+  <div class="field"><label for="n-desc">Description</label><textarea id="n-desc"></textarea></div>
+  <div class="field"><label for="n-rules">Rules</label><textarea id="n-rules" placeholder="One rule per line"></textarea></div>
+  <div class="field"><label for="n-s">Opens</label><input id="n-s" type="date"></div>
+  <div class="field"><label for="n-e">Entries close</label><input id="n-e" type="date"></div>
+  <div class="field"><label for="n-v">Voting ends</label><input id="n-v" type="date"></div>
+  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="createChallenge">Create challenge</button></div>`);
+ },
+ createChallenge(){
+  const e=$('#err'),title=$('#n-title').value.trim(),cat=$('#n-cat').value,desc=$('#n-desc').value.trim();
+  const dt=id=>{const v=$(id).value;return v?new Date(v+'T23:59:00'):null};
+  const s=dt('#n-s'),en=dt('#n-e'),v=dt('#n-v');
+  if(title.length<4){e.textContent='Give the challenge a title of at least 4 characters.';return}
+  if(!desc){e.textContent='Add a short description.';return}
+  if(!s||!en||!v){e.textContent='Set all three dates.';return}
+  if(!(s<en&&en<v)){e.textContent='Dates must run in order: opens, entries close, voting ends.';return}
+  const rules=$('#n-rules').value.split('\n').map(x=>x.trim()).filter(Boolean);
+  const c={id:'c'+Date.now(),title,cat,desc,start:s,submitBy:en,voteBy:v,art:{k:CATART[cat],c:PAL[S.chs.length%4],t:title[0].toUpperCase(),s:S.chs.length+2},rules:rules.length?rules:['One entry per creator.','Everything must be original work.']};
+  S.chs.unshift(c);note(`New challenge: “${title}”.`,{name:'challenge',id:c.id});closeModal();toast('Challenge created');go({name:'challenge',id:c.id},true);
+ },
+ newCall(){
+  openModal(`<h2>Publish a call</h2><p class="sub" style="margin-bottom:16px">Say what you need and what you can offer.</p><div class="gap">
+  <div class="field"><label for="o-title">Title</label><input id="o-title" maxlength="80"></div>
+  <div class="field"><label for="o-kind">Type</label><select id="o-kind">${['Collaboration','Photography assignment','Writing','Design project','Exhibition','Job','Competition'].map(k=>`<option>${k}</option>`).join('')}</select></div>
+  <div class="field"><label for="o-pay">Pay</label><select id="o-pay"><option>Paid</option><option>Unpaid</option><option>Volunteer</option></select></div>
+  <div class="field"><label for="o-where">Where</label><input id="o-where" placeholder="City or Remote" maxlength="40"></div>
+  <div class="field"><label for="o-desc">Details</label><textarea id="o-desc" maxlength="400"></textarea></div>
+  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="createCall">Publish call</button></div>`);
+ },
+ createCall(){
+  const e=$('#err'),title=$('#o-title').value.trim(),desc=$('#o-desc').value.trim(),where=$('#o-where').value.trim();
+  if(title.length<4){e.textContent='Add a clear title.';return}
+  if(!where){e.textContent='Say where this happens, or write Remote.';return}
+  if(desc.length<20){e.textContent='Add a few details, at least 20 characters.';return}
+  S.opps.unshift({id:'o'+Date.now(),title,by:ME.h,kind:$('#o-kind').value,pay:$('#o-pay').value,where,desc});
+  S.pay='All';S.callsTab='open';closeModal();toast('Published');render();
+ },
+ respond(d){
+  const o=S.opps.find(x=>x.id===d.id);
+  openModal(`<h2>Introduce yourself</h2><p class="sub" style="margin-bottom:16px">${esc(o.title)}</p><div class="gap">
+  <div class="field"><label for="r-note">Your note</label><textarea id="r-note" maxlength="500" placeholder="Say what you’d bring, and why this call caught your eye."></textarea><span class="hint">A note that says more than “I’m interested.”</span></div>
+  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="sendResponse" data-id="${o.id}">Send request</button></div>`);
+ },
+ sendResponse(d){
+  const t=$('#r-note').value.trim();if(t.length<20){$('#err').textContent='Say a little more. At least 20 characters.';return}
+  S.responded.add(d.id);closeModal();toast('Request sent');render();
+ },
+ collab(d){
+  const n=S.notes.find(x=>x.id===d.id);if(!n)return;n.pending=0;
+  const yes=d.v==='accept';n.status=yes?'Accepted':'Declined';
+  const snd=n.invId?acctOf(n.from):null;
+  if(snd)snd.data.invites=snd.data.invites.filter(i=>i.id!==n.invId);
+  if(yes){
+   S.collabs.push({id:'k'+Date.now(),h:n.from,t:n.what||'Photo and poem pairing'});
+   if(snd){snd.data.collabs.push({id:'k'+Date.now()+'s',h:ME.h,t:n.what||'Collaboration'});snd.data.notes.unshift({id:'n'+Date.now()+Math.random(),t:'info',text:`${ME.n} accepted your collaboration request.`,unread:1,ago:'now'})}
+   toast('Collaboration accepted');
+  }else toast('Declined');
+  render();
+ },
+ withdrawInvite(d){const i=S.invites.find(x=>x.id===d.id);if(!i)return;S.invites=S.invites.filter(x=>x.id!==d.id);const a=acctOf(i.to);if(a)a.data.notes=a.data.notes.filter(n=>n.invId!==i.id);toast('Request withdrawn');render()},
+ sharePost(d){
+  const q=S.posts.find(x=>x.id===d.id);if(!q)return;
+  const url='https://vantoqe.app/p/'+q.id,text=`${q.title||'A post'} by ${person(q.by).n} on Vantoqe`;
+  if(navigator.share){navigator.share({title:'Vantoqe',text,url}).catch(()=>{});return}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(()=>toast('Link copied'),()=>toast('Link: '+url));else toast('Link: '+url);
+ },
+ saveW(d){ACT.save(d);ACT.viewWork(d)},
+ editComment(d){
+  const q=S.posts.find(x=>x.id===d.pid),m=q&&q.cm.find(x=>x.id===d.id);if(!m)return;
+  openModal(`<h2>Edit comment</h2><div class="gap mt"><div class="field"><label for="c-edit">Your comment</label><textarea id="c-edit" maxlength="240">${esc(m.t)}</textarea></div><p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveComment" data-id="${m.id}" data-pid="${d.pid}">Save changes</button></div>`);
+ },
+ saveComment(d){
+  const v=$('#c-edit').value.trim();if(!v){$('#err').textContent='A comment can’t be empty. Delete it instead.';return}
+  const q=S.posts.find(x=>x.id===d.pid),m=q.cm.find(x=>x.id===d.id);if(m.t!==v){m.t=v;m.edited=1}
+  closeModal();toast('Comment updated');render();
+ },
+ msgMenu(d){
+  const t=S.threads.find(x=>x.h===d.h),m=t&&t.msgs.find(x=>x.id===d.id);if(!m)return;
+  openModal(`<h2>Your message</h2><div class="gap mt"><div class="field"><label for="m-text">Message</label><textarea id="m-text" maxlength="500">${esc(m.t)}</textarea></div><p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveMsg" data-id="${m.id}" data-h="${d.h}">Save changes</button><button class="btn ghost block" data-act="askDel" data-kind="message" data-id="${m.id}" data-pid="${d.h}" style="color:var(--err)">${ic('trash',18)}Delete message</button></div>`);
+ },
+ saveMsg(d){
+  const v=$('#m-text').value.trim();if(!v){$('#err').textContent='A message can’t be empty. Delete it instead.';return}
+  const t=S.threads.find(x=>x.h===d.h),m=t.msgs.find(x=>x.id===d.id);
+  if(m.t!==v){m.t=v;m.edited=1;const a=acctOf(d.h);if(a){const th=a.data.threads.find(x=>x.h===ME.h),mm=th&&th.msgs.find(x=>x.id===d.id);if(mm){mm.t=v;mm.edited=1}}}
+  closeModal();toast('Message updated');render();
+ },
+ askDel(d){
+  const T={post:['Delete this post?','It will be removed from the feed and your portfolio. This can’t be undone.'],comment:['Delete this comment?','This can’t be undone.'],call:['Delete this call?','It will no longer appear in Open calls.'],entry:['Delete your entry?','It will be removed from the challenge along with its votes.'],collab:['Remove this collaboration?','It will disappear from your profile.'],message:['Delete this message?','It will be removed for everyone in the conversation.'],turn:['Delete your turn?','The piece closes up around the gap. You can add a new turn later if it’s open.']}[d.kind];
+  if(!T)return ACT.doDel(d);
+  openModal(`<h2>${T[0]}</h2><p class="sub" style="margin-bottom:18px">${T[1]}</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="doDel" data-kind="${esc(d.kind)}" data-id="${esc(d.id||'')}" data-pid="${esc(d.pid||'')}">Delete</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`);
+ },
+ doDel(d){
+  const k=d.kind,id=d.id,pid=d.pid;
+  if(k==='turn'){const r=RL(pid);if(r){const i=r.turns.findIndex(t=>t.id===id),t0=r.turns[i];if(i>=0&&(t0.by===ME.h||isOwner('relay',r))){if(!r.by)r.by=pOwner('relay',r);const rb=t0.by;r.turns.splice(i,1);if(r.done&&r.turns.length<r.max)r.done=false;if(i>=r.turns.length||!r.turns.length)r.passTo=null;if(rb!==ME.h)notifyAcct(rb,`${ME.n} removed your turn from “${r.title}”.`,{name:'relay',id:r.id});if(!r.turns.length){S.relays=S.relays.filter(x=>x.id!==pid);Object.assign(S,{route:{name:'calls'},stack:[],callsTab:'relays'})}else if(rb===ME.h&&!r.turns.some(t=>t.by===ME.h))S.badges=S.badges.filter(b=>b.ch!==pid)}}closeModal();toast('Deleted');render();return}
+  if(k==='post'){S.posts=S.posts.filter(x=>x.id!==id);S.saved.delete(id);S.liked.delete(id);S.openC.delete(id)}
+  else if(k==='comment'){const q=S.posts.find(x=>x.id===pid);if(q)q.cm=q.cm.filter(m=>m.id!==id)}
+  else if(k==='call'){S.opps=S.opps.filter(o=>o.id!==id)}
+  else if(k==='request'){S.responded.delete(id)}
+  else if(k==='entry'){const e=ENT(id);if(e){S.ents=S.ents.filter(x=>x.id!==id);S.myVotes.delete(id);if(!entries(e.ch).some(x=>x.by===ME.h))S.badges=S.badges.filter(b=>!(b.ch===e.ch&&b.t==='Participant'))}}
+  else if(k==='collab'){S.collabs=S.collabs.filter(c=>c.id!==id)}
+  else if(k==='note'){const n=S.notes.find(x=>x.id===id);if(n&&n.pending&&n.invId){const a=acctOf(n.from);if(a)a.data.invites=a.data.invites.filter(i=>i.id!==n.invId)}S.notes=S.notes.filter(x=>x.id!==id)}
+  else if(k==='message'){const t=S.threads.find(x=>x.h===pid);if(t)t.msgs=t.msgs.filter(m=>m.id!==id);const a=acctOf(pid);if(a){const th=a.data.threads.find(x=>x.h===ME.h);if(th)th.msgs=th.msgs.filter(m=>m.id!==id)}}
+  closeModal();toast(k==='request'?'Request withdrawn':k==='note'?'Removed':'Deleted');render();
+ },
+ goNote(d){const n=S.notes.find(x=>x.id===d.id);if(n&&n.go)go(Object.assign({},n.go),true)},
+ thread(d){go({name:'thread',id:d.id},true)},
+ startThread(d){if(!S.threads.some(t=>t.h===d.id))S.threads.unshift({h:d.id,msgs:[]});go({name:'thread',id:d.id},true)},
+ findMsg(){
+  openModal(`<h2>Find someone</h2><p class="sub" style="margin-bottom:14px">Pick a creator to message.</p><div class="gap">${PPL.map(p=>`<button class="card th" style="margin:0" data-act="pickPerson" data-id="${p.h}">${avatar(p,44)}<span class="wt"><b>${nm(p)}</b><span class="hd">${esc(p.sp.join(', '))}</span></span></button>`).join('')}</div>`);
+ },
+ pickPerson(d){closeModal();ACT.startThread(d)},
+ sendMsg(d){
+  const i=$('#msg'),t=i.value.trim();if(!t)return;
+  const mid='m'+Date.now()+Math.random().toString(36).slice(2,6);S.threads.find(x=>x.h===d.id).msgs.push({id:mid,me:1,t});deliver(d.id,t,mid);render();const n=$('#msg');if(n)n.focus();window.scrollTo(0,document.body.scrollHeight);
+ },
+ invite(d){
+  if(S.invites.some(x=>x.to===d.id))return toast('You already sent a request to '+person(d.id).n+'.');
+  const inv={id:'i'+Date.now(),to:d.id};S.invites.push(inv);
+  const a=acctOf(d.id);if(a)a.data.notes.unshift({id:'n'+Date.now()+Math.random(),t:'collab',from:ME.h,invId:inv.id,what:'Collaboration',text:`${ME.n} invited you to collaborate.`,pending:1,unread:1,ago:'now'});
+  toast('Request sent to '+person(d.id).n);render();
+ },
+ share(d){
+  const url=`vantoqe.app/${d.id}`;
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(()=>toast('Portfolio link copied'),()=>toast('Your link: '+url));else toast('Your link: '+url);
+ },
+ editProfile(){
+  S.file=null;S.fileUrl=null;S.rmPhoto=false;
+  openModal(`<h2>Edit profile</h2><div class="gap mt">
+  <div class="field avpick"><span style="font-weight:700;font-size:14px">Profile photo</span><div class="row"><div id="prev">${avatar(ME,84)}</div>
+   <div class="gap" style="gap:8px;justify-items:start"><label class="btn sm ghost" for="file">${ic('upload',16)}Change photo</label><input id="file" class="vh" type="file" accept="image/jpeg,image/png,image/webp">${ME.img?'<button class="btn sm ghost" data-act="removePhoto">Remove photo</button>':''}</div></div>
+   </div>
+  <div class="field"><label for="e-name">Display name</label><input id="e-name" maxlength="40" value="${esc(ME.n)}"></div>
+  <div class="field"><label for="e-bio">Bio</label><textarea id="e-bio" maxlength="160">${esc(ME.bio)}</textarea></div>
+  <div class="field"><label for="e-sp">Specialties</label><input id="e-sp" value="${esc(ME.sp.join(', '))}" placeholder="Photography, Poetry"></div>
+  <div class="field"><label for="e-link">Website</label><input id="e-link" value="${esc(ME.link)}" placeholder="yourname.com"></div>
+  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveProfile">Save changes</button></div>`);
+ },
+ saveProfile(){
+  const n=$('#e-name').value.trim();if(n.length<2){$('#err').textContent='Add a display name.';return}
+  if(S.fileUrl)ME.img=S.fileUrl;else if(S.rmPhoto)ME.img=null;
+  ME.n=n;ME.bio=$('#e-bio').value.trim();ME.sp=$('#e-sp').value.split(',').map(x=>x.trim()).filter(Boolean);if(!ME.sp.length)ME.sp=['Creator'];ME.link=$('#e-link').value.trim();
+  closeModal();toast('Saved');render();
+ },
+ people(d){peopleModal(d.id,d.kind)},
+ pfollow(d){const on=!S.following.has(d.id);on?S.following.add(d.id):S.following.delete(d.id);if(on)notifyAcct(d.id,`${ME.n} started following you.`);peopleModal(d.h,d.kind);render()},
+ openPerson(d){closeModal();ACT.creator(d)},
+ removePhoto(){S.rmPhoto=true;S.fileUrl=null;$('#prev').innerHTML=`<span class="av" style="width:84px;height:84px;background:linear-gradient(150deg,#B04BFF,#5B5BFF)">${ic('user',46)}</span>`;toast('Photo will be removed when you save')},
+ pfCat(d){S.pfCat=d.id;render()},
+ viewWork(d){
+  const w=S.posts.find(p=>p.id===d.id),own=w.by===ME.h;
+  openModal(`<h2>${esc(w.title||'Untitled')}</h2><p class="sub" style="margin-bottom:14px">${esc(w.cat)} · ${esc(w.date)}</p><div class="media" style="border-radius:22px">${media(w)}</div>
+  ${w.cap&&!w.text?`<p class="mt">${esc(w.cap)}</p>`:''}
+  <div class="row wrap mt" style="gap:8px"><button class="btn sm ghost" data-act="saveW" data-id="${w.id}">${ic('bookmark',16)}${S.saved.has(w.id)?'Saved':'Save'}</button><button class="btn sm ghost" data-act="sharePost" data-id="${w.id}">${ic('share',16)}Share</button></div>`);
+ },
+ featureWork(d){const w=S.posts.find(p=>p.id===d.id);w.feat=w.feat?0:1;closeModal();toast(w.feat?'Featured':'Unfeatured');render()},
+ deleteWork(d){S.posts=S.posts.filter(p=>p.id!==d.id);closeModal();toast('Deleted');render()},
+ accounts(){accountsModal()},
+ settings(){go({name:'settings'},true)},
+ savedPage(){go({name:'saved'},true)},
+ authMode(d){S.auth.mode=d.id;S.auth.prefill='';render()},
+ authCancel(){if(S.auth){S.auth=null;render();window.scrollTo(0,0)}},
+ goAuth(d){closeModal();S.auth={mode:d.id};render();window.scrollTo(0,0)},
+ addAccount(){closeModal();S.auth={mode:'in',adding:true};render();window.scrollTo(0,0)},
+ pickAcct(d){
+  closeModal();const a=S.accounts.find(x=>x.id===d.id);if(!a)return;
+  if(a.loggedIn){activate(a);toast('Switched to @'+a.h)}
+  else{S.auth={mode:'in',prefill:a.h,adding:!!(S.auth&&S.auth.adding)||!!S.activeId};render();setTimeout(()=>{const f=$('#a-pass');if(f)f.focus()},0)}
+ },
+ switchAcc(d){closeModal();const a=S.accounts.find(x=>x.id===d.id);if(a&&a.id!==S.activeId){activate(a);toast('Switched to @'+a.h)}},
+ signIn(){
+  const e=$('#err'),u=$('#a-user').value.trim().toLowerCase().replace(/^@/,''),pw=$('#a-pass').value;
+  if(!u){e.textContent='Enter your username.';return}
+  if(!pw){e.textContent='Enter your password.';return}
+  const a=S.accounts.find(x=>x.h===u);
+  if(!a||a.pass!==pw){e.textContent='That username or password isn’t right.';return}
+  activate(a);toast('Welcome back, '+a.profile.n.split(' ')[0]);
+ },
+ signUp(){
+  const e=$('#err'),n=$('#a-name').value.trim(),u=$('#a-user').value.trim().toLowerCase().replace(/^@/,''),pw=$('#a-pass').value;
+  if(n.length<2){e.textContent='Add your name.';return}
+  if(!/^[a-z0-9_]{3,20}$/.test(u)){e.textContent='Usernames are 3 to 20 letters, numbers or underscores.';return}
+  if(S.accounts.some(a=>a.h===u)||PPL.some(q=>q.h===u&&!q.acct)){e.textContent='That username is taken. Try another.';return}
+  if(pw.length<8){e.textContent='Choose a password of at least 8 characters.';return}
+  const a={id:'a'+Date.now(),h:u,pass:pw,loggedIn:true,profile:{n,bio:'New on Vantoqe.',sp:['Creator'],link:'',img:null},data:freshData()};
+  S.accounts.push(a);activate(a);toast('Welcome to Vantoqe, '+n.split(' ')[0]);
+ },
+ logout(){
+  saveSession();const a=S.accounts.find(x=>x.id===S.activeId);if(a)a.loggedIn=false;
+  S.activeId=null;enterGuest();rebuildShadows();closeModal();S.auth=null;render();window.scrollTo(0,0);toast('Logged out');
+ },
+ toggleAdmin(){S.admin=!S.admin;toast(S.admin?'Admin view on':'Admin view off');render()},
+ closeModal
+};
+document.addEventListener('click',e=>{if(LP.fired){LP.fired=false;e.preventDefault();e.stopPropagation();return}const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,f=ACT[a];if(!f)return;e.preventDefault();if(b.dataset.close)closeModal();if(!S.activeId&&GATE[a]){promptJoin(GATE[a]);return}f(b.dataset,b)},true);
+document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;$('#results').innerHTML=exploreResults()}});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.enter&&!S.activeId&&GATE[e.target.dataset.enter]){e.preventDefault();promptJoin(GATE[e.target.dataset.enter]);return}
+  if(e.key==='Escape'){if($('#modal').classList.contains('on'))closeModal();else if(SV.on)closeShorts()}
+  if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.enter){e.preventDefault();ACT[e.target.dataset.enter](e.target.dataset)}
+});
+document.addEventListener('pointerdown',e=>{
+  const st=e.target.closest('.sstage.editing');if(!st||!S.sh||S.sh.id!==st.dataset.id)return;
+  const q=shPt(st,e);
+  if(S.sh.mode==='draw'){e.preventDefault();S.sh.cur={color:S.sh.color,w:S.sh.w,pts:[q]};try{st.setPointerCapture(e.pointerId)}catch(_){}shPending()}
+  else{S.sh.pos=q;shPending()}
+});
+document.addEventListener('pointermove',e=>{
+  if(!S.sh||!S.sh.cur)return;const st=$('.sstage.editing');if(!st)return;
+  const q=shPt(st,e),l=S.sh.cur.pts[S.sh.cur.pts.length-1];
+  if(Math.hypot(q[0]-l[0],q[1]-l[1])>.5){S.sh.cur.pts.push(q);shPending()}
+});
+['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>{
+  if(S.sh&&S.sh.cur){if(S.sh.cur.pts.length===1)S.sh.cur.pts.push([S.sh.cur.pts[0][0]+.1,S.sh.cur.pts[0][1]]);S.sh.strokes.push(S.sh.cur);S.sh.cur=null;shPending();render()}
+}));
+document.addEventListener('input',e=>{if(e.target.id==='sh-text'&&S.sh){S.sh.text=e.target.value;shPending()}});
+document.addEventListener('change',e=>{
+  if(e.target.id==='shfile'){
+    const f=e.target.files[0],er=$('#err');if(!f)return;
+    if(/^image\//.test(f.type)){
+      if(!['image/jpeg','image/png','image/webp'].includes(f.type)){if(er)er.textContent='That file type isn’t supported. Please choose another.';e.target.value='';return}
+      imgToDataUrl(f).then(u=>{S.shUrl=u;S.shType='image';if(er)er.textContent='';$('#shprev').innerHTML=`<img src="${u}" alt="Preview" style="width:100%;max-height:280px;object-fit:cover;border-radius:18px">`}).catch(()=>{if(er)er.textContent='That image can’t be read. Please choose another.'});return;
+    }
+    if(!/^video\//.test(f.type)){if(er)er.textContent='That file isn’t a photo or video. Please choose another.';e.target.value='';return}
+    if(f.size>80*1024*1024){if(er)er.textContent='That video is too large. Please choose a smaller one.';e.target.value='';return}
+    const url=URL.createObjectURL(f),vv=document.createElement('video');vv.preload='metadata';
+    vv.onloadedmetadata=()=>{if(vv.duration>60){if(er)er.textContent='That video is too long. Please keep it under 60 seconds.';URL.revokeObjectURL(url);e.target.value='';return}S.shUrl=url;S.shType='video';S.shVType=f.type;fileToData(f).then(u=>{if(u)S.shUrl=u});if(er)er.textContent='';$('#shprev').innerHTML=`<video class="vprev" src="${url}" muted playsinline controls></video>`};
+    vv.onerror=()=>{if(er)er.textContent='That video can’t be played here. Please choose another.';URL.revokeObjectURL(url);e.target.value=''};
+    vv.src=url;return;
+  }
+  if(e.target.id==='pvfile'){
+    const f=e.target.files[0],er=$('#err');if(!f)return;
+    if(!/^video\//.test(f.type)){if(er)er.textContent='That file isn’t a supported video. Please choose another.';e.target.value='';return}
+    if(f.size>80*1024*1024){if(er)er.textContent='That video is too large. Please choose a smaller one.';e.target.value='';return}
+    const url=URL.createObjectURL(f),vv=document.createElement('video');vv.preload='metadata';
+    vv.onloadedmetadata=()=>{if(vv.duration>120){if(er)er.textContent='That video is too long. Please keep it under 2 minutes.';URL.revokeObjectURL(url);e.target.value='';return}S.pvUrl=url;fileToData(f).then(u=>{if(u)S.pvUrl=u});if(er)er.textContent='';$('#pvprev').innerHTML=`<video class="vprev" src="${url}" muted playsinline controls></video><span class="sub">${esc(f.name)}</span>`};
+    vv.onerror=()=>{if(er)er.textContent='That video can’t be played here. Please choose another.';URL.revokeObjectURL(url);e.target.value=''};
+    vv.src=url;return;
+  }
+  if(e.target.id==='afile'){
+    const f=e.target.files[0],er=$('#err');if(!f)return;
+    if(!/^audio\//.test(f.type)){if(er)er.textContent='That file isn’t a supported audio file. Please choose another.';e.target.value='';return}
+    if(f.size>20*1024*1024){if(er)er.textContent='That audio file is too large. Please choose a smaller one.';e.target.value='';return}
+    if(S.aUrl&&String(S.aUrl).startsWith('blob:'))URL.revokeObjectURL(S.aUrl);S.aUrl=URL.createObjectURL(f);fileToData(f).then(u=>{if(u)S.aUrl=u});if(er)er.textContent='';
+    $('#aprev').innerHTML=`<audio controls src="${S.aUrl}" style="width:100%"></audio><span class="sub">${esc(f.name)}</span>`;return;
+  }
+  if(e.target.id==='vfile'){
+    const f=e.target.files[0],er=$('#err');if(!f)return;
+    if(!/^video\//.test(f.type)){if(er)er.textContent='That file isn’t a supported video. Please choose another.';e.target.value='';return}
+    if(f.size>80*1024*1024){if(er)er.textContent='That video is too large. Please choose a smaller one.';e.target.value='';return}
+    const url=URL.createObjectURL(f),vv=document.createElement('video');vv.preload='metadata';
+    vv.onloadedmetadata=()=>{
+      if(vv.duration>60){if(er)er.textContent='That video is too long. Shorts can be up to 60 seconds.';URL.revokeObjectURL(url);e.target.value='';return}
+      S.vUrl=url;S.vDur=vv.duration||1;S.vType=f.type;fileToData(f).then(u=>{if(u)S.vUrl=u});if(er)er.textContent='';
+      $('#vprev').innerHTML=`<video class="vprev" src="${url}" muted playsinline controls></video><span class="sub">${esc(f.name)}</span>`;
+    };
+    vv.onerror=()=>{if(er)er.textContent='That video can’t be played here. Please choose another.';URL.revokeObjectURL(url);e.target.value=''};
+    vv.src=url;return;
+  }
+  if(e.target.id!=='file')return;
+  const f=e.target.files[0],er=$('#err');if(!f)return;
+  if(!['image/jpeg','image/png','image/webp'].includes(f.type)){if(er)er.textContent='That file type isn’t supported. Please choose a photo.';e.target.value='';return}
+  if(f.size>10*1024*1024){if(er)er.textContent='That image is too large. Please choose a smaller one.';e.target.value='';return}
+  if(S.fileUrl&&String(S.fileUrl).startsWith('blob:'))URL.revokeObjectURL(S.fileUrl);
+  S.file=f;S.fileUrl=null;if(er)er.textContent='';S.rmPhoto=false;
+  const isAv=!!e.target.closest('.avpick');
+  imgToDataUrl(f).then(u=>{S.fileUrl=u;const pv=$('#prev');if(pv)pv.innerHTML=isAv?`<img class="avimg" src="${u}" alt="Preview of your new profile photo">`:`<img src="${u}" alt="Preview of your upload"><span class="sub">${esc(f.name)}</span>`}).catch(()=>{const e2=$('#err');if(e2)e2.textContent='That image can’t be read. Please choose another.'});
+});
+
+/* saving: accounts, posts and everything else survive a reload */
+const STATE_KEY='vantoqe-prototype-state';
+let BOOTED=false,LATE=false,SAVE_T=null,WARNED=false;
+const DB={
+  mode:'none',
+  async get(){
+    if(window.storage){try{const r=await window.storage.get(STATE_KEY,false);this.mode='storage';return r&&r.value}catch(e){if(e&&e.code==='read_failed')this.mode='storage';}}
+    try{const v=localStorage.getItem(STATE_KEY);this.mode='local';return v}catch(e){}
+    return null;
+  },
+  async set(v){
+    if(window.storage){try{const r=await window.storage.set(STATE_KEY,v,false);if(r){this.mode='storage';return true}}catch(e){}}
+    try{localStorage.setItem(STATE_KEY,v);this.mode='local';return true}catch(e){return false}
+  },
+  async del(){
+    if(window.storage){try{await window.storage.delete(STATE_KEY,false)}catch(e){}}
+    try{localStorage.removeItem(STATE_KEY)}catch(e){}
+  }
+};
+const SEED_SIG=[SESSION_KEYS.join(),S.posts.map(x=>x.id).join(),S.shorts.map(x=>x.id).join(),S.relays.map(x=>x.id).join(),S.projects.map(x=>x.id).join(),S.ents.map(x=>x.id).join(),S.chs.map(x=>x.id).join(),S.opps.map(x=>x.id).join(),S.shared.map(x=>x.id).join()].join('|');
+const jsonRep=function(k,v){const raw=this[k];if(raw instanceof Date)return {$date:raw.getTime()};if(raw instanceof Set)return {$set:[...raw]};return v};
+const jsonRev=(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?(Array.isArray(v.$set)?new Set(v.$set):('$date' in v?new Date(v.$date):v)):v;
+const isBlob=u=>typeof u==='string'&&u.startsWith('blob:');
+function stateText(){
+  saveSession();
+  const o=JSON.parse(JSON.stringify({sig:SEED_SIG,activeId:S.activeId,accounts:S.accounts,posts:S.posts,shorts:S.shorts,relays:S.relays,projects:S.projects,ents:S.ents,chs:S.chs,opps:S.opps,shared:S.shared},jsonRep));
+  o.shorts=o.shorts.filter(s=>!isBlob(s.url));
+  o.shared=o.shared.filter(x=>!(x.media.type==='video'&&isBlob(x.media.src)));
+  o.projects.forEach(x=>x.roles.forEach(r=>{if(r.c&&isBlob(r.c.src)){r.by=null;r.c=null}}));
+  return JSON.stringify(o);
+}
+async function saveNow(){
+  if(!BOOTED)return;
+  let t;try{t=stateText()}catch(e){return}
+  const ok=await DB.set(t);
+  if(!ok&&!WARNED){WARNED=true;toast('Storage is full. Recent changes may not be kept after a reload.')}
+  paintNote();
+}
+function scheduleSave(){if(!BOOTED)return;clearTimeout(SAVE_T);SAVE_T=setTimeout(saveNow,700)}
+function paintNote(){const n=$('#protoNote');if(n)n.textContent=DB.mode==='none'?'Clickable prototype. Changes reset when you reload.':'Clickable prototype. Your accounts and posts are saved on this device.'}
+async function restore(){
+  const raw=await DB.get();if(!raw||LATE)return false;
+  let o;try{o=JSON.parse(raw,jsonRev)}catch(e){return false}
+  if(!o||o.sig!==SEED_SIG||!Array.isArray(o.accounts)||!o.accounts.length)return false;
+  const f=freshData();
+  o.accounts.forEach(a=>{a.data=a.data||{};SESSION_KEYS.forEach(k=>{if(a.data[k]===undefined)a.data[k]=f[k]})});
+  S.accounts=o.accounts;S.posts=o.posts||S.posts;S.shorts=o.shorts||S.shorts;S.relays=o.relays||S.relays;S.projects=o.projects||S.projects;S.ents=o.ents||S.ents;S.chs=o.chs||S.chs;S.opps=o.opps||S.opps;S.shared=o.shared||S.shared;
+  const a=S.accounts.find(x=>x.id===o.activeId);
+  if(a)loadSession(a);else{S.activeId=null;enterGuest()}
+  S.auth=null;rebuildShadows();return true;
+}
+function imgToDataUrl(f,max=1280,q=.82){
+  return new Promise((res,rej)=>{
+    const u=URL.createObjectURL(f),im=new Image();
+    im.onload=()=>{const sc=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*sc));c.height=Math.max(1,Math.round(im.height*sc));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);try{res(c.toDataURL('image/jpeg',q))}catch(e){rej(e)}};
+    im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('bad image'))};im.src=u;
+  });
+}
+function fileToData(f,limit=1200*1024){
+  return new Promise(res=>{if(f.size>limit)return res(null);const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>res(null);r.readAsDataURL(f)});
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(SAVE_T);saveNow()}});
+window.addEventListener('pagehide',()=>{clearTimeout(SAVE_T);saveNow()});
+(async()=>{
+  const t=new Promise(r=>setTimeout(()=>{LATE=true;r(false)},1800));
+  try{await Promise.race([restore(),t])}catch(e){}
+  BOOTED=true;render();paintNote();
+})();
+})();
