@@ -1610,7 +1610,7 @@ async function saveNow(){
   paintNote();
 }
 function scheduleSave(){if(!BOOTED)return;clearTimeout(SAVE_T);SAVE_T=setTimeout(saveNow,700)}
-function paintNote(){const n=$('#protoNote');if(n)n.textContent=DB.mode==='none'?'Clickable prototype. Changes reset when you reload.':'Clickable prototype. Your accounts and posts are saved on this device.'}
+function paintNote(){}
 async function restore(){
   const raw=await DB.get();if(!raw||LATE)return false;
   let o;try{o=JSON.parse(raw,jsonRev)}catch(e){return false}
