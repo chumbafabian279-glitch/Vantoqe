@@ -1,6 +1,32 @@
 (()=>{
 'use strict';
 const $=(s,r=document)=>r.querySelector(s);
+
+/* Centered app-icon loading screen */
+let vantoqeLoaderHidden=false;
+function hideVantoqeLoader(){
+  if(vantoqeLoaderHidden)return;
+  vantoqeLoaderHidden=true;
+  const loader=document.getElementById('vantoqe-loading');
+  if(!loader)return;
+  loader.classList.add('is-leaving');
+  setTimeout(()=>loader.remove(),280);
+}
+function showVantoqeLoader(){
+  if(!document.body||document.getElementById('vantoqe-loading'))return;
+  const loader=document.createElement('div');
+  loader.id='vantoqe-loading';
+  loader.setAttribute('role','status');
+  loader.setAttribute('aria-label','Loading Vantoqe');
+  const icon=document.createElement('img');
+  icon.src='assets/icon-256.png';
+  icon.alt='';
+  icon.decoding='async';
+  loader.appendChild(icon);
+  document.body.appendChild(loader);
+}
+if(document.body)showVantoqeLoader();
+else document.addEventListener('DOMContentLoaded',showVantoqeLoader,{once:true});
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const day=n=>{const d=new Date();d.setHours(23,59,0,0);d.setDate(d.getDate()+n);return d};
 const fmt=d=>d.toLocaleDateString('en',{month:'short',day:'numeric'});
@@ -287,7 +313,7 @@ function chrome(){
   const T=[['home','Home','home'],['explore','Explore','compass'],['shorts'],['fab'],['activity','Activity','bell'],['messages','Messages','mail'],['profile','Profile','user']];
   $('#nav').innerHTML=T.map(t=>navItem(t,cur,u)).join('');
 }
-function render(){renderInner();scheduleSave()}
+function render(){renderInner();scheduleSave();hideVantoqeLoader()}
 function renderInner(){
   if(S.auth){$('#top').style.display='none';$('#nav').style.display='none';$('#view').innerHTML=vAuth();return}
   $('#top').style.display='';$('#nav').style.display='';
