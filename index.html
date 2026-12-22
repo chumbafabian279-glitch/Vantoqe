@@ -1354,10 +1354,15 @@ function vActivity(){
   ${S.notes.length?`<div class="achips" role="group" aria-label="Filter activity">${chips}</div>`:''}${body}${sent}`;
 }
 function vMessages(){
+  const tab=S.msgPeopleTab||'following';
+  const people=(tab==='followers'?followersOf(ME.h):followingOf(ME.h)).filter((p,i,a)=>p&&p.h!==ME.h&&a.findIndex(x=>x.h===p.h)===i);
+  const personRows=people.length?people.map(p=>`<button class="card th" style="margin:8px 0" data-act="startThread" data-id="${p.h}">${avatar(p,48)}<span class="wt"><b>${nm(p)}</b><span class="hd">@${esc(p.h)} · ${esc((p.sp||[]).join(', '))}</span></span><span class="pill lav">Message</span></button>`).join(''):`<div class="empty"><h3>No one here yet.</h3><p>${tab==='followers'?'When people follow you, they will appear here.':'Creators you follow will appear here.'}</p></div>`;
   return `<h1 class="h1">Messages.</h1>
-  <button class="btn block" data-act="findMsg">${ic('chat',20)}Find someone to message</button>
+  <h2 class="sec mt2">Choose someone</h2>
+  <div class="seg" role="group" aria-label="Choose people to message"><button data-act="msgPeopleTab" data-id="following" aria-pressed="${tab==='following'}">Following</button><button data-act="msgPeopleTab" data-id="followers" aria-pressed="${tab==='followers'}">Followers</button></div>
+  <div class="mt">${personRows}</div>
   <div class="row between mt2"><h2 class="sec">Your conversations</h2><span class="mono sub">${S.threads.length} ${S.threads.length===1?'thread':'threads'}</span></div>
-  <div class="mt">${S.threads.length?S.threads.map(t=>{const p=person(t.h),m=t.msgs[t.msgs.length-1];return `<button class="card th" data-act="thread" data-id="${t.h}">${avatar(p,48)}<span class="wt"><b>${nm(p)}</b><span class="hd">${m?esc((m.me?'You: ':'')+m.t):'Say hello'}</span></span></button>`}).join(''):`<div class="empty"><div class="ico">${ic('image',30)}</div><h3>No conversations yet.</h3><p>Visit a creator's profile and send the first note when you find work that speaks to you.</p><button class="btn" data-act="tab" data-id="explore">Meet creators</button></div>`}</div>`;
+  <div class="mt">${S.threads.length?S.threads.map(t=>{const p=person(t.h),m=t.msgs[t.msgs.length-1];return p?`<button class="card th" data-act="thread" data-id="${t.h}">${avatar(p,48)}<span class="wt"><b>${nm(p)}</b><span class="hd">${m?esc((m.me?'You: ':'')+m.t):'Say hello'}</span></span></button>`:''}).join(''):`<p class="sub">Your messages will appear here.</p>`}</div>`;
 }
 function vThread(h){
   const p=person(h),t=S.threads.find(x=>x.h===h);
@@ -2085,6 +2090,7 @@ const ACT={
   closeModal();toast(k==='request'?'Request withdrawn':k==='note'?'Removed':'Deleted');render();
  },
  goNote(d){const n=S.notes.find(x=>x.id===d.id);if(n&&n.go)go(Object.assign({},n.go),true)},
+ msgPeopleTab(d){S.msgPeopleTab=d.id;render()},
  thread(d){go({name:'thread',id:d.id},true)},
  startThread(d){if(!S.threads.some(t=>t.h===d.id))S.threads.unshift({h:d.id,msgs:[]});go({name:'thread',id:d.id},true)},
  findMsg(){
