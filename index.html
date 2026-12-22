@@ -339,6 +339,25 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .cmt{display:grid;gap:2px}.cmact{display:flex;gap:14px}.cmact button{min-height:32px;font-weight:700;font-size:14px;color:var(--mut)}
 .bub{text-align:left}button.bub{cursor:pointer;font:inherit}
 .proto{font-size:13px;color:var(--mut);text-align:center;padding:26px 0 0}
+
+/* Instagram-style comments panel */
+#modal.comments-mode .scrim{touch-action:none}
+#modal.comments-mode .sheet{top:auto;bottom:0;height:min(78dvh,720px);max-height:88dvh;width:min(100%,560px);display:flex;flex-direction:column;gap:0;overflow:hidden;border-radius:28px 28px 0 0;padding:22px 18px calc(14px + env(safe-area-inset-bottom));overscroll-behavior:contain;touch-action:pan-y}
+#modal.comments-mode .sheet .x{top:16px;right:14px;z-index:2}
+#modal.comments-mode .comment-head{display:flex;align-items:center;gap:10px;flex:none;padding:0 46px 14px 0;border-bottom:1px solid var(--line)}
+#modal.comments-mode .comment-head h2{margin:0;padding:0;font-size:30px}
+#modal.comments-mode .comment-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:16px;padding:16px 2px}
+#modal.comments-mode .comment-item{display:flex;align-items:flex-start;gap:8px;line-height:1.45;overflow-wrap:anywhere}
+#modal.comments-mode .comment-item .cmt-author{flex:none;margin-top:1px}
+#modal.comments-mode .comment-item>span:last-child{min-width:0}
+#modal.comments-mode .comment-compose{flex:none;border-top:1px solid var(--line);padding-top:12px;background:var(--card)}
+#modal.comments-mode .comment-compose .inline{align-items:center}
+#modal.comments-mode .comment-compose input{min-height:44px}
+#modal.comments-mode .comment-compose .btn{min-height:42px}
+@media(min-width:640px){
+ #modal.comments-mode .sheet{bottom:20px;height:min(76dvh,720px);border-radius:28px;padding-bottom:18px}
+}
+
 </style>
 </head>
 <body>
