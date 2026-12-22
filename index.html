@@ -202,7 +202,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 /* feed */
 .post{margin:14px 0}
 .post.card{margin-left:-20px;margin-right:-20px;border-radius:0;border-left:0;border-right:0}
-.ph{display:flex;align-items:center;gap:10px;padding:16px 18px;justify-content:space-between}
+.ph{display:flex;align-items:center;gap:10px;padding:16px 18px;justify-content:space-between}.ph>.who{flex:1;min-width:0}.ph-right{display:flex;align-items:center;gap:8px;flex:none}.ph-follow{min-height:36px;padding:0 13px}
 .who{display:flex;align-items:center;gap:12px;min-width:0}
 .wt{display:flex;flex-direction:column;min-width:0}
 .wt b{font-weight:700}
@@ -791,7 +791,7 @@ function postCard(p){
   const c=person(p.by),liked=S.liked.has(p.id),saved=S.saved.has(p.id),open=S.openC.has(p.id);
   const tag=S.activeId&&!c.me&&!S.following.has(c.h)?`<span class="pill">${c.isNew?'New here':'Worth meeting'}</span>`:'';
   return `<article class="card post" data-lp="post" data-id="${p.id}" data-copy="${esc((p.title?p.title+'. ':'')+(p.text||p.cap||''))}"${c.me?' data-lp-own="1"':''}>
-  <div class="ph"><button class="who" data-act="creator" data-id="${c.h}">${avatar(c,46)}<span class="wt"><b>${nm(c)}</b><span class="hd"><span class="hl">@${c.h}</span> · ${esc(p.date)}</span></span></button>${tag}</div>
+  <div class="ph"><button class="who" data-act="creator" data-id="${c.h}">${avatar(c,46)}<span class="wt"><b>${nm(c)}</b><span class="hd"><span class="hl">@${c.h}</span> · ${esc(p.date)}</span></span></button><span class="ph-right">${tag}${S.activeId&&!c.me?'<button class="btn sm ph-follow '+(S.following.has(c.h)?'following':'')+'" data-act="follow" data-id="'+c.h+'">'+(S.following.has(c.h)?'Following':'Follow')+'</button>':''}</span></div>
   <div class="media">${media(p)}</div>
   <div class="acts">
    <button class="act" data-act="like" data-id="${p.id}" aria-pressed="${liked}" aria-label="Like">${ic('heart')}${p.likes}</button>
