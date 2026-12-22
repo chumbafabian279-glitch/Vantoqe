@@ -567,7 +567,7 @@ S.accounts=[];S.activeId=null;S.auth=null;
 S.posts.forEach(p=>p.cm.forEach((m,i)=>{if(!m.id)m.id=p.id+'c'+i}));S.threads.forEach(t=>t.msgs.forEach((m,i)=>{if(!m.id)m.id='m'+i}));
 const acctOf=h=>S.accounts.find(a=>a.h===h&&a.id!==S.activeId);
 const computeF=h=>S.accounts.filter(a=>a.id!==S.activeId&&a.h!==h&&a.data.following.has(h)).length;
-function saveSession(){const a=S.accounts.find(x=>x.id===S.activeId);if(!a)return;a.data=snapshot();a.profile={n:ME.n,bio:ME.bio,sp:ME.sp,link:ME.link,img:ME.img||null}}
+function saveSession(){const a=S.accounts.find(x=>x.id===S.activeId);if(!a)return;a.data=snapshot();a.profile={n:ME.n,bio:ME.bio,sp:ME.sp,link:ME.link,img:ME.img||null,avatarPath:ME.avatarPath||null}}
 function loadSession(a){
   SESSION_KEYS.forEach(k=>S[k]=a.data[k]);S.activeId=a.id;
   Object.assign(ME,{h:a.h,n:a.profile.n,bio:a.profile.bio,sp:a.profile.sp,link:a.profile.link,img:a.profile.img,avatarPath:a.profile.avatarPath||null,f:computeF(a.h)});
