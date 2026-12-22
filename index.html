@@ -2016,7 +2016,7 @@ const ACT={
   if(cloudUser.email_confirmed_at && email===String(cloudUser.email||'').toLowerCase()){
    toast('This email is already verified. Enter a different email address to verify a new one.');return;
   }
-  const {error}=await sb.auth.updateUser({email});
+  const {error}=await sb.auth.updateUser({email},{emailRedirectTo:'https://my-vantoqe-project.vercel.app'});
   if(error){toast('Could not send email code: '+error.message);return}
   toast('Verification requested for the new email. Check its inbox and spam folder.');
  },
