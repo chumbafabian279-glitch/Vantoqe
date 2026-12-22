@@ -1433,16 +1433,22 @@ async function refreshCloudReactions(){
 }
 async function toggleCloudReaction(type,id){
  if(!cloudUser||!sb){toast('Log in to like this content.');return}
- const key=String(id),wasLiked=S.liked.has(key);
- const query=sb.from('content_reactions').delete().eq('content_type',type).eq('content_id',key).eq('user_id',cloudUser.id);
- const result=wasLiked?await query:await sb.from('content_reactions').insert({content_type:type,content_id:key,user_id:cloudUser.id});
- if(result.error){toast('Could not save your like. Please try again.');console.warn('Reaction save failed',result.error.message);return}
- await refreshCloudReactions();
- if(!wasLiked){
-  if(type==='post'){const p=S.posts.find(x=>String(x.id)===key);if(p&&p.by!==ME.h)notifyAcct(p.by,ME.n+' liked “'+(p.title||'your post')+'”.')}
-  if(type==='short'){const s=S.shorts.find(x=>String(x.id)===key);if(s&&s.by!==ME.h)notifyAcct(s.by,ME.n+' liked your short.')}
- }
+ const key=String(id),wasLiked=S.liked.has(key),nowLiked=!wasLiked;
+ const item=(type==='short'?S.shorts:S.posts).find(x=>String(x.id)===key);
+ // Update the interface immediately. A failed request never removes the local liked state.
+ if(nowLiked)S.liked.add(key);else S.liked.delete(key);
+ if(item)item.likes=Math.max(0,(Number(item.likes)||0)+(nowLiked?1:-1));
  if(type==='short')refreshShort(key);else render();
+ // Make one best-effort request only. Failed likes are not queued or retried later.
+ const request=nowLiked
+  ?sb.from('content_reactions').insert({content_type:type,content_id:key,user_id:cloudUser.id})
+  :sb.from('content_reactions').delete().eq('content_type',type).eq('content_id',key).eq('user_id',cloudUser.id);
+ const result=await request;
+ if(result.error){console.warn('Reaction was shown locally but could not sync:',result.error.message);return}
+ if(nowLiked){
+  if(type==='post'){const p=S.posts.find(x=>String(x.id)===key);if(p&&p.by!==ME.h)notifyAcct(p.by,ME.n+' liked “'+(p.title||'your post')+'”.')}
+  if(type==='short'){const sh=S.shorts.find(x=>String(x.id)===key);if(sh&&sh.by!==ME.h)notifyAcct(sh.by,ME.n+' liked your short.')}
+ }
 }
 function applyCloudState(o){
  if(!o||o.sig!==SEED_SIG)return;
