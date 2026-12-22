@@ -7,9 +7,12 @@ Status: approved product requirements; implementation and end-to-end verificatio
 - **Registration requires only a display name, a unique username, and a password.**
 - **Do not show an email-address field during account creation or on the normal login screen.**
 - **Returning users sign in with username and password only.** Email must not be used or displayed as the primary login method.
-- Email is an optional account-recovery contact only. A user may add it later in account settings; it is not required to create or use an account.
-- When a user selects “Forgot password?”, Vantoqe may send a one-time verification/recovery code to the optional email address already added and verified on that account. The user enters the code to verify the recovery request and proceed with a secure password reset.
-- Do not ask for an email address as part of ordinary sign-in or account creation. If no recovery email has been added, provide a safe alternative recovery path rather than making email mandatory.
+- Email address and phone number are optional account-recovery contacts only. Users may add either or both later in Account settings under a clearly labelled “Recovery options” section. Neither contact method is required to create an account or log in.
+- Account settings must show separate controls to add, verify, update, and remove a recovery email address and recovery phone number. Show each method's verification state (for example, “Not added”, “Pending verification”, or “Verified”) without exposing either contact publicly on a creator profile.
+- Verify a newly added or changed email address with a one-time code sent to that email. Verify a newly added or changed phone number with a one-time SMS code sent to that number. Do not mark a method as usable for recovery until its code has been successfully verified.
+- When a user selects “Forgot password?”, allow them to choose an available verified recovery method. Send a one-time recovery code to the selected verified email or phone number; the user enters the code before proceeding with a secure password reset. Do not reveal whether a username/account exists to an unauthenticated requester.
+- If only one recovery method is verified, offer that method. If both are verified, let the user choose. If neither is configured, provide a safe alternative recovery path rather than making email or phone mandatory.
+- Do not ask for an email address or phone number as part of ordinary sign-in or account creation. Recovery contacts must not become the primary username/password login identifier.
 - Google and Apple sign-in are optional alternatives when configured in Supabase.
 - Do not add WhatsApp authentication or WhatsApp account linking as part of this work.
 - Keep the existing Vantoqe prototype UI, layout, and warm/cream visual design. Make only the changes needed for the agreed authentication experience.
@@ -23,7 +26,9 @@ Status: approved product requirements; implementation and end-to-end verificatio
 - Plan migration for existing email-based accounts so existing users are not locked out. Do not silently change existing accounts' login identifiers or passwords.
 - Enforce username uniqueness and normalize usernames consistently.
 - Avoid exposing account-existence information through unauthenticated endpoints; use generic credential errors and appropriate rate limiting.
-- Recovery codes must be short-lived, single-use, rate-limited, and securely verified. Never store or log plaintext recovery codes.
+- Recovery and contact-verification codes must be short-lived, single-use, rate-limited, and securely verified. Never store or log plaintext recovery codes. Apply resend cooldowns and attempt limits, and use generic responses to reduce account enumeration.
+- Keep recovery contacts private. Do not store them in public profile fields, user-editable metadata used for authorization, or the public app-state JSON. Prefer Supabase Auth's supported verified contact mechanisms or a protected server-side recovery-contact store. Never expose privileged keys in the client.
+- Phone recovery requires an SMS provider configured and tested in Supabase (including delivery to the user's region); do not show “verified” or claim SMS recovery works until provider delivery and OTP verification have been tested.
 - Google and Apple OAuth remain optional and use provider configuration in Supabase.
 - Show clear errors for invalid credentials, duplicate usernames, unavailable providers, expired/invalid recovery codes, and network failures.
 - Do not silently create duplicate profiles when an OAuth user signs in for the first time.
@@ -60,9 +65,9 @@ Status: approved product requirements; implementation and end-to-end verificatio
 
 1. A user can register using a display name, username, and password without being shown or asked for an email address.
 2. A returning user can sign in using username and password only; the normal login screen does not show an email field.
-3. A user may optionally add and verify an email address later for account recovery.
-4. The email is used for recovery only: Vantoqe sends a one-time code after the user chooses “Forgot password?”, and the user enters the code to continue password reset.
-5. Users without a recovery email are not forced to provide one during normal account creation or sign-in.
+3. A user may optionally add and verify an email address and/or phone number later in Account settings under “Recovery options”.
+4. Verified email and phone are used for recovery only, not ordinary username/password login. A user can choose a verified method after selecting “Forgot password?” and must enter the one-time code sent to that method before resetting the password.
+5. Users without a verified recovery email or phone are not forced to provide one during normal account creation or sign-in.
 6. Google and Apple are optional sign-in choices when configured.
 7. Existing email-based accounts have a safe migration path and are not locked out.
 8. A returning user remains signed in after a normal page refresh.
