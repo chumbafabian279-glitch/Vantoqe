@@ -685,6 +685,7 @@ function vSettings(){
    <button class="btn block" data-act="sendRecoveryEmail">Send email verification code</button>
    <div class="field mt"><label for="recovery-email-code">Email verification code</label><input id="recovery-email-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Enter code"></div>
    <button class="btn ghost block" data-act="verifyRecoveryEmail">Verify email</button>
+   ${cloudUser?.email_confirmed_at&&!cloudUser?.new_email?'<button class="btn ghost block mt" data-act="removeRecoveryEmail" style="color:var(--err)">Remove verified email</button>':''}
   </div>
   <div class="card pcard mt">
    <div class="row" style="align-items:center;gap:10px"><span class="ico">${ic('phone',20)}</span><span class="wt"><b>Phone recovery</b><span class="sub">${cloudUser?.phone_confirmed_at?'Verified':cloudUser?.new_phone?'Verification pending':cloudUser?.phone?'Current phone not verified':'No recovery phone added'}</span></span></div>
@@ -2026,6 +2027,16 @@ const ACT={
   const {data,error}=await sb.auth.verifyOtp({email,token,type:'email_change'});
   if(error){toast('Email verification failed: '+error.message);return}
   cloudUser=data.user||cloudUser;render();toast('Recovery email verified.');
+ },
+ async removeRecoveryEmail(){
+  if(!sb||!cloudUser){toast('Sign in to manage recovery options.');return}
+  if(!cloudUser.email_confirmed_at||cloudUser.new_email){toast('Only a verified email with no pending change can be removed.');return}
+  if(!confirm('Remove this verified email from your Vantoqe account? You may lose email-based recovery until you add another verified email.'))return;
+  const {data,error}=await sb.auth.updateUser({email:null});
+  if(error){toast('Could not remove email: '+error.message);return}
+  cloudUser=data.user||cloudUser;
+  render();
+  toast('Email removal requested. Check account status before relying on another recovery method.');
  },
  async sendRecoveryPhone(){
   const phone=$('#recovery-phone')?.value.trim();
