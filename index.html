@@ -290,7 +290,20 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .th{display:flex;align-items:center;gap:14px;padding:14px 16px;margin:10px 0;width:100%}
 .bub{max-width:82%;padding:11px 16px;border-radius:22px;background:var(--card);border:1px solid var(--line);justify-self:start}
 .bub.me{background:var(--plum);color:#F6F1EA;border-color:var(--plum);justify-self:end}
-.chat{display:grid;gap:10px;margin:18px 0}
+.chat-page{min-height:calc(100dvh - 160px);display:flex;flex-direction:column}
+.chat{display:flex;flex-direction:column;gap:10px;margin:18px 0 12px;flex:1;min-height:120px;max-height:calc(100dvh - 270px);overflow-y:auto;overscroll-behavior:contain;padding-bottom:8px}
+.chat-compose{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom));z-index:24;display:flex;align-items:center;gap:8px;padding:10px 0 12px;background:var(--bg);border-top:1px solid var(--line)}
+.chat-compose input#msg{min-width:0;flex:1;min-height:46px;border:1px solid var(--line);border-radius:22px;padding:10px 14px;background:var(--card)}
+.chat-tool{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--card);border:1px solid var(--line);cursor:pointer}
+.chat-tool.recording{background:var(--coral-soft);color:var(--coral)}
+.chat-send{width:44px;height:44px;min-height:44px;display:grid;place-items:center;padding:0}
+.message-photo{display:block;max-width:min(68vw,280px);max-height:360px;border-radius:14px;object-fit:cover}
+.message-audio{display:block;width:min(70vw,280px);max-width:100%;height:40px}
+.message-people{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 10px;margin-top:24px}
+.message-person{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;padding:8px 2px;text-align:center}
+.message-person-name{font-size:14px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.message-person-handle{font-size:12px;color:var(--mut);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:380px){.message-people{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* nav */
 .nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,520px);background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(7,1fr);align-items:end;padding:8px 6px calc(10px + env(safe-area-inset-bottom));z-index:30}
@@ -565,7 +578,7 @@ function rebuildShadows(){
 }
 function activate(a){saveSession();a.loggedIn=true;loadSession(a);rebuildShadows();S.auth=null;render();window.scrollTo(0,0)}
 function notifyAcct(h,text,go){const a=acctOf(h);if(a)a.data.notes.unshift({id:'n'+Date.now()+Math.random(),t:'info',text,from:ME.h,go,unread:1,ago:'now'})}
-function deliver(h,t,id){const a=acctOf(h);if(!a)return;let th=a.data.threads.find(x=>x.h===ME.h);if(!th){th={h:ME.h,msgs:[]};a.data.threads.unshift(th)}th.msgs.push({id,me:0,t});notifyAcct(h,`${ME.n} sent you a message.`)}
+function deliver(h,t,id,extra={}){const a=acctOf(h);if(!a)return;let th=a.data.threads.find(x=>x.h===ME.h);if(!th){th={h:ME.h,msgs:[]};a.data.threads.unshift(th)}th.msgs.push({id,me:0,t,...extra});notifyAcct(h,`${ME.n} sent you a message.`)}
 const GATE={pieceSave:'save pieces',pieceShare:'share pieces',startShared:'start a shared post',shMode:'edit this post',suggestEdit:'suggest an edit',startProject:'start a collab project',takeRole:'join a collab project',svLike:'like shorts',svSave:'save shorts',svFollow:'follow creators',addShortComment:'comment on shorts',newShort:'post a short',postShort:'post a short',svShare:'share shorts',like:'like posts',save:'save posts',saveW:'save posts',addComment:'comment on posts',follow:'follow creators',pfollow:'follow creators',startThread:'send messages',invite:'collaborate with creators',compose:'post your work',respond:'respond to calls',newCall:'publish a call',join:'join challenges',vote:'vote in challenges',sharePost:'share posts',share:'share portfolios',editProfile:'edit your profile',findMsg:'send messages',sendMsg:'send messages',toggleAdmin:'use admin tools',startRelay:'start a piece',addTurn:'add to a piece',shareRelay:'share pieces'};
 function enterGuest(){
   Object.assign(ME,{h:'',n:'',bio:'',sp:['Creator'],link:'',img:null,f:0});
@@ -1354,22 +1367,56 @@ function vActivity(){
   ${S.notes.length?`<div class="achips" role="group" aria-label="Filter activity">${chips}</div>`:''}${body}${sent}`;
 }
 function vMessages(){
-  const tab=S.msgPeopleTab||'following';
-  const people=(tab==='followers'?followersOf(ME.h):followingOf(ME.h)).filter((p,i,a)=>p&&p.h!==ME.h&&a.findIndex(x=>x.h===p.h)===i);
-  const personRows=people.length?people.map(p=>`<button class="card th" style="margin:8px 0" data-act="startThread" data-id="${p.h}">${avatar(p,48)}<span class="wt"><b>${nm(p)}</b><span class="hd">@${esc(p.h)} · ${esc((p.sp||[]).join(', '))}</span></span><span class="pill lav">Message</span></button>`).join(''):`<div class="empty"><h3>No one here yet.</h3><p>${tab==='followers'?'When people follow you, they will appear here.':'Creators you follow will appear here.'}</p></div>`;
-  return `<h1 class="h1">Messages.</h1>
-  <h2 class="sec mt2">Choose someone</h2>
-  <div class="seg" role="group" aria-label="Choose people to message"><button data-act="msgPeopleTab" data-id="following" aria-pressed="${tab==='following'}">Following</button><button data-act="msgPeopleTab" data-id="followers" aria-pressed="${tab==='followers'}">Followers</button></div>
-  <div class="mt">${personRows}</div>
-  <div class="row between mt2"><h2 class="sec">Your conversations</h2><span class="mono sub">${S.threads.length} ${S.threads.length===1?'thread':'threads'}</span></div>
-  <div class="mt">${S.threads.length?S.threads.map(t=>{const p=person(t.h),m=t.msgs[t.msgs.length-1];return p?`<button class="card th" data-act="thread" data-id="${t.h}">${avatar(p,48)}<span class="wt"><b>${nm(p)}</b><span class="hd">${m?esc((m.me?'You: ':'')+m.t):'Say hello'}</span></span></button>`:''}).join(''):`<p class="sub">Your messages will appear here.</p>`}</div>`;
+  const people=followingOf(ME.h).filter((p,i,a)=>p&&p.h!==ME.h&&a.findIndex(x=>x.h===p.h)===i);
+  return `<h1 class="h1">Messages</h1>
+  <div class="message-people">${people.map(p=>`<button class="message-person" data-act="creator" data-id="${p.h}" aria-label="Open ${esc(p.n)}'s profile">${avatar(p,64)}<span class="message-person-name">${nm(p)}</span><span class="message-person-handle">@${esc(p.h)}</span></button>`).join('')}</div>`;
+}
+function messageBubble(m,h){
+ const media=m.type==='image'&&m.media?`<img class="message-photo" src="${m.media}" alt="Photo message">`:m.type==='audio'&&m.media?`<audio class="message-audio" controls preload="metadata" src="${m.media}"></audio>`:'';
+ return `<div class="bub ${m.me?'me':''}" data-lp="msg" data-id="${m.id}" data-h="${h}" data-copy="${esc(m.t||'')}" ${m.me?'data-lp-own="1"':''}>${m.type==='image'||m.type==='audio'?'':esc(m.t||'')}${media}${m.edited?' <small style="opacity:.7">· edited</small>':''}</div>`;
+}
+async function sendMessageMedia(h,type,dataUrl,mime){
+ let t=S.threads.find(x=>x.h===h);if(!t){t={h,msgs:[]};S.threads.unshift(t)}
+ const id='m'+Date.now()+Math.random().toString(36).slice(2,6),label=type==='image'?'Photo':'Voice note';
+ t.msgs.push({id,me:1,t:label,type,media:dataUrl,mime,createdAt:new Date().toISOString()});
+ deliver(h,label,id,{type,media:dataUrl,mime});
+ render();scheduleSave();const chat=$('.chat');if(chat)chat.scrollTop=chat.scrollHeight;
+}
+let messageRecorder=null,messageChunks=[],messageRecordTimer=null,messageRecorderTarget=null;
+async function toggleMessageVoice(h){
+ if(messageRecorder){if(messageRecorderTarget===h)messageRecorder.stop();return}
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('Voice recording is not supported on this device.');return}
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  const mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':(MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')?'audio/ogg;codecs=opus':'');
+  const rec=new MediaRecorder(stream,mime?{mimeType:mime}:{});
+  messageChunks=[];messageRecorder=rec;messageRecorderTarget=h;
+  const btn=$('[data-act="toggleVoice"]');if(btn){btn.classList.add('recording');btn.setAttribute('aria-label','Stop and send voice note');btn.textContent='■'}
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)messageChunks.push(e.data)};
+  rec.onstop=()=>{
+   clearTimeout(messageRecordTimer);stream.getTracks().forEach(x=>x.stop());messageRecorder=null;messageRecorderTarget=null;
+   const blob=new Blob(messageChunks,{type:rec.mimeType||'audio/webm'});messageChunks=[];
+   if(blob.size>1200*1024){toast('Voice note is too large. Record a shorter note.');render();return}
+   const reader=new FileReader();reader.onload=()=>sendMessageMedia(h,'audio',reader.result,blob.type);reader.onerror=()=>toast('Could not prepare the voice note.');
+   if(blob.size)reader.readAsDataURL(blob);else toast('No audio was recorded.');
+  };
+  rec.start();messageRecordTimer=setTimeout(()=>{if(messageRecorder===rec)rec.stop()},45000);
+  toast('Recording. Tap the microphone again to send.');
+ }catch(e){messageRecorder=null;toast('Microphone permission was not granted.')}
 }
 function vThread(h){
-  const p=person(h),t=S.threads.find(x=>x.h===h);
-  return `<button class="back" data-act="back">${ic('back',20)}Messages</button>
+  const p=person(h),t=S.threads.find(x=>x.h===h)||{h,msgs:[]};
+  return `<div class="chat-page">
+  <button class="back" data-act="back">${ic('back',20)}Messages</button>
   <button class="who mt" data-act="creator" data-id="${p.h}" aria-label="View ${esc(p.n)}'s profile">${avatar(p,52)}<span class="wt"><span class="sec">${nm(p)}</span><span class="sub">@${p.h}</span></span></button>
-  <div class="chat">${t.msgs.map(m=>m.me?`<div class="bub me" data-lp="msg" data-id="${m.id}" data-h="${h}" data-copy="${esc(m.t)}" data-lp-own="1">${esc(m.t)}${m.edited?' <small style="opacity:.7">· edited</small>':''}</div>`:`<div class="bub" data-lp="msg" data-id="${m.id}" data-h="${h}" data-copy="${esc(m.t)}">${esc(m.t)}${m.edited?' <small style="opacity:.6">· edited</small>':''}</div>`).join('')}</div>
-  <div class="inline"><input id="msg" data-enter="sendMsg" data-id="${h}" placeholder="Write a note" aria-label="Write a message" maxlength="500"><button class="btn sm" data-act="sendMsg" data-id="${h}" aria-label="Send">${ic('send',18)}</button></div>`;
+  <div class="chat">${t.msgs.map(m=>messageBubble(m,h)).join('')}</div>
+  <div class="chat-compose">
+   <input id="msg-photo" class="vh" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose a photo">
+   <label class="chat-tool" for="msg-photo" aria-label="Send a photo" title="Photo">${ic('image',21)}</label>
+   <button class="chat-tool" data-act="toggleVoice" data-id="${h}" aria-label="Record a voice note" title="Voice note">${ic('volume',21)}</button>
+   <input id="msg" data-enter="sendMsg" data-id="${h}" placeholder="Message..." aria-label="Write a message" maxlength="500">
+   <button class="btn sm chat-send" data-act="sendMsg" data-id="${h}" aria-label="Send message">${ic('send',18)}</button>
+  </div></div>`;
 }
 
 /* profile / portfolio */
@@ -2091,6 +2138,7 @@ const ACT={
  },
  goNote(d){const n=S.notes.find(x=>x.id===d.id);if(n&&n.go)go(Object.assign({},n.go),true)},
  msgPeopleTab(d){S.msgPeopleTab=d.id;render()},
+ toggleVoice(d){toggleMessageVoice(d.id)},
  thread(d){go({name:'thread',id:d.id},true)},
  startThread(d){if(!S.threads.some(t=>t.h===d.id))S.threads.unshift({h:d.id,msgs:[]});go({name:'thread',id:d.id},true)},
  findMsg(){
@@ -2336,7 +2384,7 @@ document.addEventListener('change',e=>{
   imgToDataUrl(f).then(u=>{S.fileUrl=u;const pv=$('#prev');if(pv)pv.innerHTML=isAv?`<img class="avimg" src="${u}" alt="Preview of your new profile photo">`:`<img src="${u}" alt="Preview of your upload"><span class="sub">${esc(f.name)}</span>`}).catch(()=>{const e2=$('#err');if(e2)e2.textContent='That image can’t be read. Please choose another.'});
 });
 
-document.addEventListener('change',e=>{if(e.target.id!=='story-file')return;const f=e.target.files?.[0];if(!f)return;storyFile=f;const p=$('#story-preview');if(p){const u=URL.createObjectURL(f);p.innerHTML=f.type.startsWith('video/')?'<video src="'+u+'" muted controls playsinline style="width:100%;max-height:220px"></video>':'<img src="'+u+'" alt="Story preview" style="width:100%;max-height:220px;object-fit:contain">'}});
+document.addEventListener('change',async e=>{if(e.target.id==='msg-photo'){const f=e.target.files?.[0];e.target.value='';if(!f)return;if(!['image/jpeg','image/png','image/webp'].includes(f.type)){toast('Choose a JPG, PNG or WebP photo.');return}if(f.size>10*1024*1024){toast('Choose a photo smaller than 10 MB.');return}const h=S.route?.id;if(!h||S.route.name!=='thread')return;try{const url=await imgToDataUrl(f,960,.76);await sendMessageMedia(h,'image',url,'image/jpeg')}catch(err){toast('Could not prepare that photo.')}return}if(e.target.id!=='story-file')return;const f=e.target.files?.[0];if(!f)return;storyFile=f;const p=$('#story-preview');if(p){const u=URL.createObjectURL(f);p.innerHTML=f.type.startsWith('video/')?'<video src="'+u+'" muted controls playsinline style="width:100%;max-height:220px"></video>':'<img src="'+u+'" alt="Story preview" style="width:100%;max-height:220px;object-fit:contain">'}});
 /* saving: accounts, posts and everything else survive a reload */
 const STATE_KEY='vantoqe-prototype-state';
 let BOOTED=false,LATE=false,SAVE_T=null,WARNED=false;
