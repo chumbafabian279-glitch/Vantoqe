@@ -358,9 +358,19 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
  #modal.comments-mode .sheet{bottom:20px;height:min(76dvh,720px);border-radius:28px;padding-bottom:18px}
 }
 
+
+/* Vantoqe loading screen */
+#app-loader{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:var(--bg,#F6F1EA);opacity:1;visibility:visible;transition:opacity .28s ease,visibility .28s ease}
+#app-loader.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
+#app-loader img{display:block;width:88px;height:88px;object-fit:contain;border-radius:22px;transform-style:preserve-3d;filter:drop-shadow(0 12px 18px rgba(42,33,66,.16));animation:vantoqe-wave 1.25s ease-in-out infinite}
+@keyframes vantoqe-wave{0%,100%{transform:perspective(700px) translateY(5px) scale(.88) rotateY(-18deg)}50%{transform:perspective(700px) translateY(-5px) scale(1.08) rotateY(18deg)}}
+@media(prefers-reduced-motion:reduce){#app-loader img{animation:none}}
+
 </style>
 </head>
 <body>
+<div id="app-loader" role="status" aria-label="Loading Vantoqe"><img id="app-loader-icon" alt="Vantoqe"></div>
+<script>document.getElementById('app-loader-icon').src=document.querySelector('link[rel="icon"]').href;</script>
 <div id="app">
   <header class="top" id="top"></header>
   <main id="view"></main>
@@ -2381,6 +2391,15 @@ window.addEventListener('pagehide',()=>{clearTimeout(SAVE_T);saveNow()});
   try{await Promise.race([restore(),t])}catch(e){}
   BOOTED=true;render();paintNote();
 })();
+})();
+</script>
+<script>
+(()=>{const loader=document.getElementById('app-loader'),view=document.getElementById('view');if(!loader||!view)return;
+let hidden=false;const hide=()=>{if(hidden)return;hidden=true;loader.classList.add('is-hidden');setTimeout(()=>loader.remove(),350);observer.disconnect();};
+const observer=new MutationObserver(()=>{if(view.innerHTML.trim())requestAnimationFrame(()=>requestAnimationFrame(hide));});
+observer.observe(view,{childList:true,subtree:true});
+if(view.innerHTML.trim())requestAnimationFrame(hide);
+setTimeout(hide,12000);
 })();
 </script>
 </body>
