@@ -5,8 +5,11 @@ Status: approved product requirements; implementation and end-to-end verificatio
 ## Required sign-up and sign-in experience
 
 - **Registration requires only a display name, a unique username, and a password.**
-- **Email address is optional.** It may be added during registration or later in account settings, but it must never be a required field.
-- **Returning users sign in with username and password.** The login screen must not display an email-address field as the primary sign-in method.
+- **Do not show an email-address field during account creation or on the normal login screen.**
+- **Returning users sign in with username and password only.** Email must not be used or displayed as the primary login method.
+- Email is an optional account-recovery contact only. A user may add it later in account settings; it is not required to create or use an account.
+- When a user selects “Forgot password?”, Vantoqe may send a one-time verification/recovery code to the optional email address already added and verified on that account. The user enters the code to verify the recovery request and proceed with a secure password reset.
+- Do not ask for an email address as part of ordinary sign-in or account creation. If no recovery email has been added, provide a safe alternative recovery path rather than making email mandatory.
 - Google and Apple sign-in are optional alternatives when configured in Supabase.
 - Do not add WhatsApp authentication or WhatsApp account linking as part of this work.
 - Keep the existing Vantoqe prototype UI, layout, and warm/cream visual design. Make only the changes needed for the agreed authentication experience.
@@ -16,12 +19,13 @@ Status: approved product requirements; implementation and end-to-end verificatio
 - Implement username/password authentication through a secure, tested approach compatible with Supabase Auth.
 - Supabase's standard password sign-in accepts email or phone, not username directly. Do not simply pass a username as an email, and do not add an insecure public username-to-email lookup endpoint.
 - Never expose the Supabase service-role key or other privileged credentials in browser code, HTML, JavaScript bundles, or GitHub.
-- Design a safe internal authentication identifier or trusted server-side flow that supports username login without exposing a user's optional email address.
+- Design a safe internal authentication identifier or trusted server-side flow that supports username login without exposing a user's optional recovery email address.
 - Plan migration for existing email-based accounts so existing users are not locked out. Do not silently change existing accounts' login identifiers or passwords.
 - Enforce username uniqueness and normalize usernames consistently.
 - Avoid exposing account-existence information through unauthenticated endpoints; use generic credential errors and appropriate rate limiting.
+- Recovery codes must be short-lived, single-use, rate-limited, and securely verified. Never store or log plaintext recovery codes.
 - Google and Apple OAuth remain optional and use provider configuration in Supabase.
-- Show clear errors for invalid credentials, duplicate usernames, unavailable providers, and network failures.
+- Show clear errors for invalid credentials, duplicate usernames, unavailable providers, expired/invalid recovery codes, and network failures.
 - Do not silently create duplicate profiles when an OAuth user signs in for the first time.
 
 ## Session and cloud-data persistence requirements
@@ -47,20 +51,22 @@ Status: approved product requirements; implementation and end-to-end verificatio
 
 - Review and test RLS policies for profiles, user app state, and media storage.
 - Keep privileged keys in Supabase Edge Function secrets only.
-- Test new account registration without email, username sign-in, optional email addition, Google OAuth, Apple OAuth, sign-out, session restoration, refresh, and cross-device data loading.
+- Test registration without email, username/password sign-in, adding an optional recovery email, requesting a recovery code, verifying the code, completing a password reset, Google OAuth, Apple OAuth, sign-out, session restoration, refresh, and cross-device data loading.
 - Test that one user cannot read or modify another user's private records.
 - Preserve existing prototype behavior and styling outside the agreed authentication/persistence changes.
 - Deploy the application only after the relevant checks pass.
 
 ## Acceptance criteria
 
-1. A user can register using a display name, username, and password without entering an email address.
-2. A returning user can sign in using username and password; the login screen does not require or ask for email.
-3. A user can optionally add an email address.
-4. Google and Apple are optional sign-in choices when configured.
-5. Existing email-based accounts have a safe migration path and are not locked out.
-6. A returning user remains signed in after a normal page refresh.
-7. Existing cloud-saved profile and app data reappear after refresh and on another device.
-8. Refreshing never replaces existing saved data with empty/default state.
-9. No privileged Supabase key is present in client-side code or the public repository.
-10. The existing Vantoqe design remains intact.
+1. A user can register using a display name, username, and password without being shown or asked for an email address.
+2. A returning user can sign in using username and password only; the normal login screen does not show an email field.
+3. A user may optionally add and verify an email address later for account recovery.
+4. The email is used for recovery only: Vantoqe sends a one-time code after the user chooses “Forgot password?”, and the user enters the code to continue password reset.
+5. Users without a recovery email are not forced to provide one during normal account creation or sign-in.
+6. Google and Apple are optional sign-in choices when configured.
+7. Existing email-based accounts have a safe migration path and are not locked out.
+8. A returning user remains signed in after a normal page refresh.
+9. Existing cloud-saved profile and app data reappear after refresh and on another device.
+10. Refreshing never replaces existing saved data with empty/default state.
+11. No privileged Supabase key is present in client-side code or the public repository.
+12. The existing Vantoqe design remains intact.
