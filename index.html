@@ -2026,7 +2026,17 @@ const ACT={
   if(!sb||!cloudUser){toast('Sign in to manage recovery options.');return}
   if(!/^\+[1-9]\d{7,14}$/.test(phone||'')){toast('Enter the phone number in international format, e.g. +2547XXXXXXXX.');return}
   const {error}=await sb.auth.updateUser({phone});
-  if(error){toast('Could not send SMS code: '+error.message);return}
+  if(error){
+   const msg=String(error.message||'');
+   if(/sms provider|unable to get sms provider|phone provider/i.test(msg)){
+    toast('SMS verification is not set up yet. The Vantoqe SMS provider must be configured in Supabase before codes can be sent.');
+   }else if(/phone.*disabled|sms.*disabled/i.test(msg)){
+    toast('Phone verification is currently disabled in Supabase. It must be enabled before codes can be sent.');
+   }else{
+    toast('Could not send SMS code. Please check the phone number or try again later.');
+   }
+   return;
+  }
   toast('SMS verification requested. Check your phone.');
  },
  async verifyRecoveryPhone(){
