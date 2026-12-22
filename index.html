@@ -2260,7 +2260,8 @@ document.addEventListener('change',e=>{
   imgToDataUrl(f).then(u=>{S.fileUrl=u;const pv=$('#prev');if(pv)pv.innerHTML=isAv?`<img class="avimg" src="${u}" alt="Preview of your new profile photo">`:`<img src="${u}" alt="Preview of your upload"><span class="sub">${esc(f.name)}</span>`}).catch(()=>{const e2=$('#err');if(e2)e2.textContent='That image can’t be read. Please choose another.'});
 });
 
-document.addEventListener('change',e=>{if(e.target.id!=='story-file')return;const f=e.target.files?.[0];if(!f)return;storyFile=f;const p=$('#story-preview');if(p){const u=URL.createObjectURL(f);p.innerHTML=f.type.startsWith('video/')?'<video src="'+u+'" muted controls playsinline style="width:100%;max-height:220px"></video>':'<img src="'+u+'" alt="Story preview" style="width:100%;max-height:220px;object-fit:contain">'}});\n/* saving: accounts, posts and everything else survive a reload */
+document.addEventListener('change',e=>{if(e.target.id!=='story-file')return;const f=e.target.files?.[0];if(!f)return;storyFile=f;const p=$('#story-preview');if(p){const u=URL.createObjectURL(f);p.innerHTML=f.type.startsWith('video/')?'<video src="'+u+'" muted controls playsinline style="width:100%;max-height:220px"></video>':'<img src="'+u+'" alt="Story preview" style="width:100%;max-height:220px;object-fit:contain">'}});
+/* saving: accounts, posts and everything else survive a reload */
 const STATE_KEY='vantoqe-prototype-state';
 let BOOTED=false,LATE=false,SAVE_T=null,WARNED=false;
 const DB={
