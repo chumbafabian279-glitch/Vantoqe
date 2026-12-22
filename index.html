@@ -865,7 +865,7 @@ function relayPill(r){
   return '<span class="pill mint">Open to anyone</span>';
 }
 function relayCard(r){
-  const lt=lastTurn(r),prev=r.kind==='words'?`<div class="textcard" style="background:var(--plum);color:#F6F1EA;font-size:14px;padding:12px;line-height:1.15">${esc(lt.text)}</div>`:(lt.img?`<img src="${lt.img}" alt="">`:art(lt.art));
+  const lt=lastTurn(r),prev=r.kind==='words'?`<div class="textcard" style="background:${lt.cardImg?'#fff':(lt.cardColor||'var(--plum)')};${lt.cardImg?`background-image:url('${lt.cardImg}');background-size:cover;background-position:center;`:''}color:${lt.cardColor==='#FFFFFF'?'#292333':'#F6F1EA'};font-size:14px;padding:12px;line-height:1.15">${esc(lt.text)}</div>`:(lt.img?`<img src="${lt.img}" alt="">`:art(lt.art));
   return `<button class="card ch" data-act="openRelay" data-id="${r.id}" data-lp="piece" data-k="relay" data-copy="${esc(r.title)}"${isOwner('relay',r)?' data-lp-own="1"':''}><span class="cv">${prev}</span><span><span class="row wrap" style="gap:6px">${relayPill(r)}</span><h3>${esc(r.title)}</h3><span class="sub">${r.turns.length} of ${r.max} turns · ${authors(r).slice(0,3).map(x=>'@'+x).join(', ')}</span></span></button>`;
 }
 function vRelays(){
@@ -1911,13 +1911,17 @@ const ACT={
   $('#r-kind').value=d.id;$('#blk-words').style.display=d.id==='words'?'':'none';$('#blk-image').style.display=d.id==='image'?'':'none';
   document.querySelectorAll('#modal [data-act=relayKind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===d.id)));
  },
+ relayColor(d){
+  const el=$('#r-color');if(el)el.value=d.id;
+  document.querySelectorAll('#modal [data-act=relayColor]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===d.id)));
+ },
  startRelay(){
   S.file=null;S.fileUrl=null;
   openModal(`<h2>Start a piece</h2><div class="gap mt">
   <div class="field"><label for="r-title">Title</label><input id="r-title" maxlength="50" placeholder="Name the piece"></div>
   <div class="seg" role="group" aria-label="Kind of piece"><button data-act="relayKind" data-id="words" aria-pressed="true">Words</button><button data-act="relayKind" data-id="image" aria-pressed="false">Images</button></div>
   <input type="hidden" id="r-kind" value="words">
-  <div id="blk-words" class="field"><label for="r-text">Your opening line</label><textarea id="r-text" maxlength="120" style="min-height:90px"></textarea></div>
+  <div id="blk-words" class="gap"><div class="field"><label for="r-text">Your opening line</label><textarea id="r-text" maxlength="120" style="min-height:90px"></textarea></div><div class="field"><label>Flashcard background</label><div class="sub">Choose a photo or a colour.</div>${drop()}<div class="row wrap mt" style="gap:8px">${['#FFFFFF','#2A2142','#E1503A','#F5CB5C','#3E7FD0','#6CC4A1','#D9B6E8'].map((v,i)=>`<button type="button" class="swatch" data-act="relayColor" data-id="${v}" aria-label="Choose colour ${i+1}" aria-pressed="${i===0?'true':'false'}" style="width:34px;height:34px;border-radius:50%;border:2px solid var(--line);background:${v}"></button>`).join('')}</div><input type="hidden" id="r-color" value="#FFFFFF"></div></div>
   <div id="blk-image" style="display:none" class="gap">${drop()}<div class="field"><label for="r-note">Note (optional)</label><input id="r-note" maxlength="80"></div></div>
   <div class="field"><label for="r-max">Turns in the piece</label><select id="r-max">${[3,4,5,6,7,8].map(n=>`<option ${n===5?'selected':''}>${n}</option>`).join('')}</select></div>
   <div class="field"><label for="r-pass">Pass the next turn to</label><select id="r-pass"><option value="">Anyone</option>${PPL.filter(q=>q.h!==ME.h).map(q=>`<option value="${q.h}">${esc(q.n)}</option>`).join('')}</select></div>
@@ -1927,7 +1931,7 @@ const ACT={
   const e=$('#err'),title=$('#r-title').value.trim(),kind=$('#r-kind').value,max=+$('#r-max').value,pass=$('#r-pass').value;
   if(title.length<3){e.textContent='Give the piece a title.';return}
   const t={id:'t'+Date.now(),by:ME.h,at:fmt(new Date())};
-  if(kind==='words'){const x=$('#r-text').value.trim();if(x.length<3){e.textContent='Write your opening line.';return}t.text=x}
+  if(kind==='words'){const x=$('#r-text').value.trim();if(x.length<3){e.textContent='Write your opening line.';return}t.text=x;if(S.fileUrl)t.cardImg=S.fileUrl;t.cardColor=$('#r-color')?.value||'#FFFFFF'}
   else{if(!S.fileUrl){e.textContent='Choose an image to start with.';return}t.img=S.fileUrl;t.note=$('#r-note').value.trim()}
   const r={id:'r'+Date.now(),title,kind,max,by:ME.h,passTo:pass||null,done:false,turns:[t]};
   S.relays.unshift(r);
