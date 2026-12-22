@@ -681,9 +681,7 @@ function vSettings(){
   <div class="card pcard mt">
    <div class="row" style="align-items:center;gap:10px"><span class="ico">${ic('mail',20)}</span><span class="wt"><b>Email recovery</b><span class="sub">${cloudUser?.email_confirmed_at?'Verified':cloudUser?.new_email?'Verification pending':cloudUser?.email?'Current email not verified':'No recovery email added'}</span></span></div>
    <div class="field mt"><label for="recovery-email">Recovery email address</label><input id="recovery-email" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com" value="${esc(cloudUser?.new_email||cloudUser?.email||'')}"></div>
-   ${cloudUser?.email_confirmed_at?'<button class="btn block" disabled>Email already verified</button>':'<button class="btn block" data-act="sendRecoveryEmail">Send email verification code</button>'}
-   <div class="field mt"><label for="recovery-email-code">Email verification code</label><input id="recovery-email-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Enter code"></div>
-   <button class="btn ghost block" data-act="verifyRecoveryEmail">Verify email</button>
+   ${cloudUser?.email_confirmed_at?'<p class="hint mt">This email is already verified. You do not need to enter a code, and no new code will be sent for this address.</p><button class="btn block" disabled>Email already verified</button>':'<button class="btn block" data-act="sendRecoveryEmail">Send email verification code</button><div class="field mt"><label for="recovery-email-code">Email verification code</label><input id="recovery-email-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Enter code"></div><button class="btn ghost block" data-act="verifyRecoveryEmail">Verify email</button>'}
   </div>
   <div class="card pcard mt">
    <div class="row" style="align-items:center;gap:10px"><span class="ico">${ic('phone',20)}</span><span class="wt"><b>Phone recovery</b><span class="sub">${cloudUser?.phone_confirmed_at?'Verified':cloudUser?.new_phone?'Verification pending':cloudUser?.phone?'Current phone not verified':'No recovery phone added'}</span></span></div>
