@@ -676,6 +676,23 @@ function vSettings(){
   <button class="btn ghost block mt" data-act="accounts">${ic('users',18)}Switch accounts</button>
   <div class="gap mt" style="gap:10px">${S.accounts.map(a=>{const act=a.id===S.activeId;return `<div class="card pcard row" style="gap:12px;margin:0;padding:14px 16px"><span class="who" style="flex:1">${avatar(act?ME:person(a.h),44)}<span class="wt"><b>${esc(act?ME.n:a.profile.n)}</b><span class="hd"><span class="hl">@${a.h}</span></span></span></span>${act?'<span class="pill mint">Active</span>':`<button class="btn sm ${a.loggedIn?'':'ghost'}" data-act="pickAcct" data-id="${a.id}">Switch</button>`}</div>`}).join('')}</div>
   <button class="btn ghost block mt" data-act="addAccount">${ic('plus',18)}Add another account</button>
+  <h2 class="sec mt2" style="font-size:22px">Recovery options</h2>
+  <p class="sub">Add a private email address or phone number so you can receive a verification code if you forget your password. These details are not shown on your public profile.</p>
+  <div class="card pcard mt">
+   <div class="row" style="align-items:center;gap:10px"><span class="ico">${ic('mail',20)}</span><span class="wt"><b>Email recovery</b><span class="sub">${cloudUser?.email_confirmed_at?'Verified':cloudUser?.new_email?'Verification pending':cloudUser?.email?'Current email not verified':'No recovery email added'}</span></span></div>
+   <div class="field mt"><label for="recovery-email">Recovery email address</label><input id="recovery-email" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com" value="${esc(cloudUser?.new_email||cloudUser?.email||'')}"></div>
+   <button class="btn block" data-act="sendRecoveryEmail">Send email verification code</button>
+   <div class="field mt"><label for="recovery-email-code">Email verification code</label><input id="recovery-email-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Enter code"></div>
+   <button class="btn ghost block" data-act="verifyRecoveryEmail">Verify email</button>
+  </div>
+  <div class="card pcard mt">
+   <div class="row" style="align-items:center;gap:10px"><span class="ico">${ic('phone',20)}</span><span class="wt"><b>Phone recovery</b><span class="sub">${cloudUser?.phone_confirmed_at?'Verified':cloudUser?.new_phone?'Verification pending':cloudUser?.phone?'Current phone not verified':'No recovery phone added'}</span></span></div>
+   <div class="field mt"><label for="recovery-phone">Phone number (include country code)</label><input id="recovery-phone" type="tel" maxlength="20" autocomplete="tel" placeholder="+2547XXXXXXXX" value="${esc(cloudUser?.new_phone||cloudUser?.phone||'')}"></div>
+   <button class="btn block" data-act="sendRecoveryPhone">Send SMS verification code</button>
+   <div class="field mt"><label for="recovery-phone-code">SMS verification code</label><input id="recovery-phone-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Enter code"></div>
+   <button class="btn ghost block" data-act="verifyRecoveryPhone">Verify phone</button>
+   <p class="hint mt">SMS verification works only when an SMS provider is enabled and configured for this Supabase project.</p>
+  </div>
   <h2 class="sec mt2" style="font-size:22px">Creator tools</h2>
   <button class="card switch mt" role="switch" aria-checked="${S.admin}" data-act="toggleAdmin"><span><b>Admin view</b><br><span class="sub">Prototype switch to try the Challenge admin tools.</span></span><span class="tg"></span></button>
   <button class="btn ghost block mt2" data-act="logout" style="color:var(--err)">Log out of @${ME.h}</button>
@@ -1991,6 +2008,36 @@ const ACT={
   else{S.auth={mode:'in',prefill:a.h,adding:!!(S.auth&&S.auth.adding)||!!S.activeId};render();setTimeout(()=>{const f=$('#a-pass');if(f)f.focus()},0)}
  },
  switchAcc(d){ACT.pickAcct(d)},
+ async sendRecoveryEmail(){
+  const email=$('#recovery-email')?.value.trim().toLowerCase();
+  if(!sb||!cloudUser){toast('Sign in to manage recovery options.');return}
+  if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast('Enter a valid email address.');return}
+  const {error}=await sb.auth.updateUser({email});
+  if(error){toast('Could not send email code: '+error.message);return}
+  toast('Verification code sent. Check your email.');
+ },
+ async verifyRecoveryEmail(){
+  const email=$('#recovery-email')?.value.trim().toLowerCase(),token=$('#recovery-email-code')?.value.trim();
+  if(!email||!token){toast('Enter the email and verification code.');return}
+  const {data,error}=await sb.auth.verifyOtp({email,token,type:'email_change'});
+  if(error){toast('Email verification failed: '+error.message);return}
+  cloudUser=data.user||cloudUser;render();toast('Recovery email verified.');
+ },
+ async sendRecoveryPhone(){
+  const phone=$('#recovery-phone')?.value.trim();
+  if(!sb||!cloudUser){toast('Sign in to manage recovery options.');return}
+  if(!/^\+[1-9]\d{7,14}$/.test(phone||'')){toast('Enter the phone number in international format, e.g. +2547XXXXXXXX.');return}
+  const {error}=await sb.auth.updateUser({phone});
+  if(error){toast('Could not send SMS code: '+error.message);return}
+  toast('SMS verification requested. Check your phone.');
+ },
+ async verifyRecoveryPhone(){
+  const phone=$('#recovery-phone')?.value.trim(),token=$('#recovery-phone-code')?.value.trim();
+  if(!phone||!token){toast('Enter the phone number and SMS code.');return}
+  const {data,error}=await sb.auth.verifyOtp({phone,token,type:'phone_change'});
+  if(error){toast('Phone verification failed: '+error.message);return}
+  cloudUser=data.user||cloudUser;render();toast('Recovery phone verified.');
+ },
  async signIn(){
   const e=$('#err'),u=$('#a-user')?.value.trim().toLowerCase().replace(/^@/,''),pw=$('#a-pass')?.value;
   if(!/^[a-z0-9_]{3,30}$/.test(u)){e.textContent='Enter your creator username.';return}
