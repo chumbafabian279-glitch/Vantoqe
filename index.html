@@ -694,7 +694,7 @@ function postCard(p){
   <div class="ph"><button class="who" data-act="creator" data-id="${c.h}">${avatar(c,46)}<span class="wt"><b>${nm(c)}</b><span class="hd"><span class="hl">@${c.h}</span> · ${esc(p.date)}</span></span></button>${tag}</div>
   <div class="media">${media(p)}</div>
   <div class="acts">
-   <button class="act" data-act="like" data-id="${p.id}" aria-pressed="${liked}" aria-label="Like">${ic('heart')}${p.likes+(liked?1:0)}</button>
+   <button class="act" data-act="like" data-id="${p.id}" aria-pressed="${liked}" aria-label="Like">${ic('heart')}${p.likes}</button>
    <button class="act" data-act="toggleC" data-id="${p.id}" aria-pressed="${open}" aria-label="Comments">${ic('comment')}${p.cm.length}</button>
    <button class="act" data-act="sharePost" data-id="${p.id}" aria-label="Share post">${ic('share',22)}</button>
    <button class="act end" data-act="save" data-id="${p.id}" aria-pressed="${saved}" aria-label="Save">${ic('bookmark')}</button>
@@ -1011,7 +1011,7 @@ function profileShorts(p){const l=S.shorts.filter(s=>s.by===p.h);return l.length
 function shortActs(s){
   const liked=S.liked.has(s.id),saved=S.saved.has(s.id),own=!!S.activeId&&s.by===ME.h;
   const b=(act,icn,label,on,aria)=>`<button class="svb ${on?'on':''}" data-act="${act}" data-id="${s.id}" aria-label="${aria}"${on!==null?` aria-pressed="${on}"`:''}><span class="svc">${ic(icn,26)}</span><span>${label}</span></button>`;
-  return b('svLike','heart',s.likes+(liked?1:0),liked,'Like')+b('svComments','comment',s.cm.length,null,'Comments')+b('svSave','bookmark','Save',saved,'Save')+b('svShare','share','Share',null,'Share')+b('svMute',SV.muted?'mute':'volume',SV.muted?'Sound off':'Sound on',null,'Toggle sound')+'';
+  return b('svLike','heart',s.likes,liked,'Like')+b('svComments','comment',s.cm.length,null,'Comments')+b('svSave','bookmark','Save',saved,'Save')+b('svShare','share','Share',null,'Share')+b('svMute',SV.muted?'mute':'volume',SV.muted?'Sound off':'Sound on',null,'Toggle sound')+'';
 }
 function shortSlide(s){
   const c=person(s.by)||{h:s.by,n:s.by},own=!!S.activeId&&s.by===ME.h,fol=S.following.has(s.by);
@@ -1306,7 +1306,32 @@ async function finishCloudSignIn(user,meta={}){
  if(!a){a={id:user.id,h:profile.username,loggedIn:true,profile:{n:profile.display_name,bio:profile.bio||'',sp:profile.creative_categories||['Creator'],link:profile.website||'',img:null},data:freshData()};S.accounts=[a];}
  a.h=profile.username;a.profile.n=profile.display_name;a.profile.bio=profile.bio||'';a.profile.sp=profile.creative_categories||['Creator'];a.loggedIn=true;
  if(!a.data)a.data=freshData();
- activate(a);scheduleCloudSave();toast('Welcome to Vantoqe, '+a.profile.n.split(' ')[0]);
+ await refreshCloudReactions();activate(a);scheduleCloudSave();toast('Welcome to Vantoqe, '+a.profile.n.split(' ')[0]);
+}
+async function refreshCloudReactions(){
+ if(!sb)return;
+ const postIds=S.posts.map(x=>String(x.id)),shortIds=S.shorts.map(x=>String(x.id));
+ const ids=[...new Set([...postIds,...shortIds])];
+ if(!ids.length)return;
+ const {data,error}=await sb.from('content_reactions').select('content_type,content_id,user_id').in('content_id',ids);
+ if(error){console.warn('Could not load shared reactions',error.message);return}
+ const rows=data||[],own=new Set(rows.filter(r=>cloudUser&&r.user_id===cloudUser.id).map(r=>r.content_type+':'+r.content_id));
+ S.liked=new Set([...own].map(k=>k.slice(k.indexOf(':')+1)));
+ for(const p of S.posts)p.likes=rows.filter(r=>r.content_type==='post'&&r.content_id===String(p.id)).length;
+ for(const s of S.shorts)s.likes=rows.filter(r=>r.content_type==='short'&&r.content_id===String(s.id)).length;
+}
+async function toggleCloudReaction(type,id){
+ if(!cloudUser||!sb){toast('Log in to like this content.');return}
+ const key=String(id),wasLiked=S.liked.has(key);
+ const query=sb.from('content_reactions').delete().eq('content_type',type).eq('content_id',key).eq('user_id',cloudUser.id);
+ const result=wasLiked?await query:await sb.from('content_reactions').insert({content_type:type,content_id:key,user_id:cloudUser.id});
+ if(result.error){toast('Could not save your like. Please try again.');console.warn('Reaction save failed',result.error.message);return}
+ await refreshCloudReactions();
+ if(!wasLiked){
+  if(type==='post'){const p=S.posts.find(x=>String(x.id)===key);if(p&&p.by!==ME.h)notifyAcct(p.by,ME.n+' liked “'+(p.title||'your post')+'”.')}
+  if(type==='short'){const s=S.shorts.find(x=>String(x.id)===key);if(s&&s.by!==ME.h)notifyAcct(s.by,ME.n+' liked your short.')}
+ }
+ if(type==='short')refreshShort(key);else render();
 }
 function applyCloudState(o){
  if(!o||o.sig!==SEED_SIG)return;
@@ -1337,7 +1362,7 @@ const ACT={
  back(){if(S.stack.length){const r=S.stack.pop();S.route=r;render();window.scrollTo(0,0)}else go({name:'home'})},
  creator(d){if(!person(d.id)){toast('This account is no longer available.');return}go(d.id===ME.h?{name:'profile'}:{name:'creator',id:d.id},true)},
  follow(d){const on=!S.following.has(d.id);on?S.following.add(d.id):S.following.delete(d.id);if(on)notifyAcct(d.id,`${ME.n} started following you.`);toast(on?'Following '+person(d.id).n:'Unfollowed');render()},
- like(d){const on=!S.liked.has(d.id);on?S.liked.add(d.id):S.liked.delete(d.id);if(on){const q=S.posts.find(x=>x.id===d.id);if(q&&q.by!==ME.h)notifyAcct(q.by,`${ME.n} liked “${q.title||'your post'}”.`)}render()},
+ async like(d){await toggleCloudReaction('post',d.id)}, 
  save(d){S.saved.has(d.id)?(S.saved.delete(d.id),toast('Removed from saved')):(S.saved.add(d.id),toast('Saved'));render()},
  toggleC(d){S.openC.has(d.id)?S.openC.delete(d.id):S.openC.add(d.id);render()},
  addComment(d){const i=$('#cm-'+d.id),t=i.value.trim();if(!t)return toast('Write a comment first.');const q=S.posts.find(p=>p.id===d.id);q.cm.push({id:'c'+Date.now()+Math.random().toString(36).slice(2,5),h:ME.h,t});if(q.by!==ME.h)notifyAcct(q.by,`${ME.n} commented on “${q.title||'your post'}”.`);render()},
@@ -1361,7 +1386,7 @@ const ACT={
  closeShorts(){closeShorts()},
  svToggle(d,b){const v=b.parentElement.querySelector('video');if(v.paused){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});b.parentElement.classList.remove('paused')}else{v.pause();b.parentElement.classList.add('paused')}},
  svMute(){SV.muted=!SV.muted;document.querySelectorAll('#shorts video').forEach(v=>v.muted=SV.muted);refreshAllShorts()},
- svLike(d){const on=!S.liked.has(d.id);on?S.liked.add(d.id):S.liked.delete(d.id);const s=S.shorts.find(x=>x.id===d.id);if(on&&s&&s.by!==ME.h)notifyAcct(s.by,`${ME.n} liked your short.`);refreshShort(d.id)},
+ async svLike(d){await toggleCloudReaction('short',d.id)}, 
  svSave(d){const on=!S.saved.has(d.id);on?S.saved.add(d.id):S.saved.delete(d.id);toast(on?'Saved':'Removed from saved');refreshShort(d.id)},
  svFollow(d){const on=!S.following.has(d.id);on?S.following.add(d.id):S.following.delete(d.id);if(on)notifyAcct(d.id,`${ME.n} started following you.`);document.querySelectorAll(`#shorts .svfol[data-id="${d.id}"]`).forEach(b=>b.textContent=on?'Following':'Follow')},
  svShare(d){const s=S.shorts.find(x=>x.id===d.id);if(s)shareShort(s)},
