@@ -265,7 +265,7 @@ function avatar(p,s=46){
   return `<span class="av" style="width:${s}px;height:${s}px">${art(p.av)}</span>`;
 }
 const nm=p=>esc(p.n)+(p.v?badge:'');
-function commentAuthor(h,action='creator'){const p=person(h)||{h,n:h};return `<button class="cmt-author" data-act="${action}" data-id="${esc(h)}">${avatar(p,24)}<span>@${esc(h)}</span></button>`}
+function commentAuthor(h,action='creator'){const p=person(h)||{h,n:h};return `<button class="cmt-author" style="display:inline-flex;align-items:center;gap:6px;vertical-align:middle;border:0;background:none;padding:0;color:inherit;font:inherit" data-act="${action}" data-id="${esc(h)}">${avatar(p,24)}<span>@${esc(h)}</span></button>`}
 
 const ICON=document.querySelector('link[rel="icon"]').href;
 /* chrome */
