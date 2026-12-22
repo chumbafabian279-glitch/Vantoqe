@@ -283,3 +283,25 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .cmt{display:grid;gap:2px}.cmact{display:flex;gap:14px}.cmact button{min-height:32px;font-weight:700;font-size:14px;color:var(--mut)}
 .bub{text-align:left}button.bub{cursor:pointer;font:inherit}
 .proto{font-size:13px;color:var(--mut);text-align:center;padding:26px 0 0}
+
+/* Vantoqe loading screen: the app icon gently moves toward and away from the viewer */
+#vantoqe-loading{
+  position:fixed;inset:0;z-index:9999;display:grid;place-items:center;
+  background:var(--bg,#F8F5F0);perspective:900px;
+  opacity:1;visibility:visible;transition:opacity .24s ease,visibility .24s ease;
+}
+#vantoqe-loading img{
+  display:block;width:clamp(88px,24vw,116px);height:clamp(88px,24vw,116px);
+  object-fit:contain;border-radius:26%;transform-style:preserve-3d;
+  animation:vantoqeIconWave 1.35s ease-in-out infinite;
+  filter:drop-shadow(0 12px 12px rgba(42,33,66,.2));
+}
+#vantoqe-loading.is-leaving{opacity:0;visibility:hidden;pointer-events:none}
+@keyframes vantoqeIconWave{
+  0%,100%{transform:translateY(5px) scale(.88) rotateX(-5deg) rotateY(-9deg)}
+  50%{transform:translateY(-5px) scale(1.08) rotateX(5deg) rotateY(9deg)}
+}
+@media(prefers-reduced-motion:reduce){
+  #vantoqe-loading img{animation:none;transform:none}
+  #vantoqe-loading{transition:none}
+}
