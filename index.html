@@ -1483,6 +1483,13 @@ async function beginOAuth(provider){
  const {error}=await sb.auth.signInWithOAuth({provider,options:{redirectTo:location.origin+location.pathname}});
  if(error){const e=$('#err');if(e)e.textContent=error.message;}
 }
+async function uploadDataUrlToBucket(bucket,dataUrl,ext='jpg',contentType='image/jpeg'){
+ if(!cloudUser||!sb||!dataUrl||!dataUrl.startsWith('data:'))throw new Error('Please sign in and choose the file again.');
+ const blob=await (await fetch(dataUrl)).blob(),path=cloudUser.id+'/'+crypto.randomUUID()+'.'+ext;
+ const up=await sb.storage.from(bucket).upload(path,blob,{contentType,upsert:false});if(up.error)throw up.error;
+ const {data}=sb.storage.from(bucket).getPublicUrl(path);if(!data?.publicUrl)throw new Error('Could not create the media URL.');
+ return {path,url:data.publicUrl};
+}
 async function finishCloudSignIn(user,meta={}){
  if(!user)return;
  cloudUser=user;
@@ -1500,9 +1507,11 @@ async function finishCloudSignIn(user,meta={}){
  }
  let {data:cloud}=await sb.from('user_app_state').select('state').eq('user_id',user.id).maybeSingle();
  if(cloud?.state){try{const o=typeof cloud.state==='string'?JSON.parse(cloud.state):cloud.state;applyCloudState(o);}catch(err){console.warn('Could not restore cloud state',err)}}
+ const avatarPath=profile.avatar_path||null;
+ const avatarUrl=avatarPath?sb.storage.from('vantoqe-avatars').getPublicUrl(avatarPath).data.publicUrl:null;
  let a=S.accounts.find(x=>x.id===user.id);
  if(!a){a={id:user.id,h:profile.username,loggedIn:true,profile:{n:profile.display_name,bio:profile.bio||'',sp:profile.creative_categories||['Creator'],link:profile.website||'',img:null},data:freshData()};S.accounts=[a];}
- a.h=profile.username;a.profile.n=profile.display_name;a.profile.bio=profile.bio||'';a.profile.sp=profile.creative_categories||['Creator'];a.loggedIn=true;
+ a.h=profile.username;a.profile.n=profile.display_name;a.profile.bio=profile.bio||'';a.profile.sp=profile.creative_categories||['Creator'];a.profile.link=profile.website||'';a.profile.img=avatarUrl;a.profile.avatarPath=avatarPath;a.loggedIn=true;
  if(!a.data)a.data=freshData();
  await refreshCloudReactions();await loadCloudStories();activate(a);scheduleCloudSave();toast('Welcome to Vantoqe, '+a.profile.n.split(' ')[0]);
 }
@@ -1586,14 +1595,22 @@ const ACT={
  storyAudience(d){storyAudienceModal(d.id)},
  storyAudienceSave(d){saveStoryAudience(d.id)},
  storyDelete(d){deleteCloudStory(d.id)},
- publish(){
+ async publish(){
   const t=$('#p-title').value.trim(),cap=$('#p-cap').value.trim(),cat=$('#p-cat').value,e=$('#err');
   if(t.length<2){e.textContent='Add a title.';return}
   if(!S.fileUrl&&cat!=='Creative writing'){e.textContent='Choose an image, or switch the category to Creative writing.';return}
   if(!S.fileUrl&&!cap){e.textContent='Write your piece in the caption box.';return}
-  const p={id:'p'+Date.now(),by:ME.h,cat,title:t,cap:S.fileUrl?cap:'',tags:[],likes:0,date:fmt(new Date()),cm:[],feat:0};
-  if(S.fileUrl)p.img=S.fileUrl;else{p.text=cap;p.bg='#3F2B63'}
-  S.posts.unshift(p);S.fileUrl=null;closeModal();toast('Published');go({name:'home'});
+  if(!cloudUser||!sb){e.textContent='Sign in to publish and save your work to Vantoqe cloud storage.';return}
+  const b=$('#modal [data-act="publish"]');b.disabled=true;b.textContent='Saving…';
+  try{
+   const p={id:crypto.randomUUID(),by:ME.h,cat,title:t,cap:S.fileUrl?cap:'',tags:[],likes:0,date:fmt(new Date()),cm:[],feat:0};
+   let mediaPath=null;
+   if(S.fileUrl){const saved=await uploadDataUrlToBucket('vantoqe-posts',S.fileUrl,'jpg','image/jpeg');p.img=saved.url;mediaPath=saved.path}
+   else{p.text=cap;p.bg='#3F2B63'}
+   const row=await sb.from('posts').insert({id:p.id,author_id:cloudUser.id,category:cat,title:t,caption:p.cap||'',body:p.text||null,media_path:mediaPath,media_type:mediaPath?'image':null,tags:[],visibility:'public',status:'published'}).select('id').single();
+   if(row.error)throw row.error;
+   S.posts.unshift(p);S.fileUrl=null;closeModal();toast('Published and saved to Vantoqe.');go({name:'home'});await saveCloudNow();
+  }catch(err){console.error('Post save failed',err);if($('#err'))$('#err').textContent='Could not save your post: '+(err.message||'Please try again.');if(b){b.disabled=false;b.textContent='Publish'}}
  },
  callsTab(d){S.callsTab=d.id;render()},
  openShorts(d){openShorts(d&&d.id)},
@@ -2172,11 +2189,23 @@ const ACT={
   <div class="field"><label for="e-link">Website</label><input id="e-link" value="${esc(ME.link)}" placeholder="yourname.com"></div>
   <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveProfile">Save changes</button></div>`);
  },
- saveProfile(){
+ async saveProfile(){
   const n=$('#e-name').value.trim();if(n.length<2){$('#err').textContent='Add a display name.';return}
-  if(S.fileUrl)ME.img=S.fileUrl;else if(S.rmPhoto)ME.img=null;
-  ME.n=n;ME.bio=$('#e-bio').value.trim();ME.sp=$('#e-sp').value.split(',').map(x=>x.trim()).filter(Boolean);if(!ME.sp.length)ME.sp=['Creator'];ME.link=$('#e-link').value.trim();
-  closeModal();toast('Saved');render();
+  if(!cloudUser||!sb){$('#err').textContent='Sign in to save profile changes to the cloud.';return}
+  const b=$('#modal [data-act="saveProfile"]');b.disabled=true;b.textContent='Saving…';const oldPath=ME.avatarPath||null;
+  try{
+   let nextPath=oldPath,nextUrl=ME.img||null;
+   if(S.fileUrl){const saved=await uploadDataUrlToBucket('vantoqe-avatars',S.fileUrl,'jpg','image/jpeg');nextPath=saved.path;nextUrl=saved.url}
+   if(S.rmPhoto){nextPath=null;nextUrl=null}
+   const bio=$('#e-bio').value.trim(),sp=$('#e-sp').value.split(',').map(x=>x.trim()).filter(Boolean);if(!sp.length)sp.push('Creator');
+   const link=$('#e-link').value.trim();
+   const {error}=await sb.from('profiles').update({display_name:n,bio,creative_categories:sp,website:link,avatar_path:nextPath,updated_at:new Date().toISOString()}).eq('id',cloudUser.id);
+   if(error)throw error;
+   ME.img=nextUrl;ME.avatarPath=nextPath;ME.n=n;ME.bio=bio;ME.sp=sp;ME.link=link;
+   const a=S.accounts.find(x=>x.id===cloudUser.id);if(a)a.profile={...a.profile,n,bio,sp,link,img:nextUrl,avatarPath:nextPath};
+   if(oldPath&&oldPath!==nextPath)await sb.storage.from('vantoqe-avatars').remove([oldPath]);
+   S.fileUrl=null;S.rmPhoto=false;closeModal();render();await saveCloudNow();toast('Profile saved to the cloud.');
+  }catch(err){console.error('Profile save failed',err);$('#err').textContent='Could not save profile: '+(err.message||'Please try again.');if(b){b.disabled=false;b.textContent='Save changes'}}
  },
  people(d){peopleModal(d.id,d.kind)},
  pfollow(d){const on=!S.following.has(d.id);on?S.following.add(d.id):S.following.delete(d.id);if(on)notifyAcct(d.id,`${ME.n} started following you.`);peopleModal(d.h,d.kind);render()},
