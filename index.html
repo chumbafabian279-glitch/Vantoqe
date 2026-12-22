@@ -674,7 +674,7 @@ function vSettings(){
   <button class="card th mt" data-act="savedPage">${ic('bookmark',22)}<span class="wt"><b>Saved posts</b><span class="hd">${[...S.posts,...S.relays,...S.shared,...S.projects].filter(x=>S.saved.has(x.id)).length} saved</span></span></button>
   <h2 class="sec mt2" style="font-size:22px">Accounts</h2>
   <button class="btn ghost block mt" data-act="accounts">${ic('users',18)}Switch accounts</button>
-  <div class="gap mt" style="gap:10px">${S.accounts.map(a=>{const act=a.id===S.activeId;return `<div class="card pcard row" style="gap:12px;margin:0;padding:14px 16px"><span class="who" style="flex:1">${avatar(act?ME:person(a.h),44)}<span class="wt"><b>${esc(act?ME.n:a.profile.n)}</b><span class="hd"><span class="hl">@${a.h}</span></span></span></span>${act?'<span class="pill mint">Active</span>':`<button class="btn sm ${a.loggedIn?'':'ghost'}" data-act="${a.loggedIn?'switchAcc':'pickAcct'}" data-id="${a.id}">${a.loggedIn?'Switch':'Log in'}</button>`}</div>`}).join('')}</div>
+  <div class="gap mt" style="gap:10px">${S.accounts.map(a=>{const act=a.id===S.activeId;return `<div class="card pcard row" style="gap:12px;margin:0;padding:14px 16px"><span class="who" style="flex:1">${avatar(act?ME:person(a.h),44)}<span class="wt"><b>${esc(act?ME.n:a.profile.n)}</b><span class="hd"><span class="hl">@${a.h}</span></span></span></span>${act?'<span class="pill mint">Active</span>':`<button class="btn sm ${a.loggedIn?'':'ghost'}" data-act="pickAcct" data-id="${a.id}">Switch</button>`}</div>`}).join('')}</div>
   <button class="btn ghost block mt" data-act="addAccount">${ic('plus',18)}Add another account</button>
   <h2 class="sec mt2" style="font-size:22px">Creator tools</h2>
   <button class="card switch mt" role="switch" aria-checked="${S.admin}" data-act="toggleAdmin"><span><b>Admin view</b><br><span class="sub">Prototype switch to try the Challenge admin tools.</span></span><span class="tg"></span></button>
@@ -683,7 +683,7 @@ function vSettings(){
 }
 function accountsModal(){
   openModal(`<h2>Accounts</h2><p class="sub" style="margin-bottom:14px">Switch between accounts on this device.</p>
-  <div class="gap" style="gap:8px">${S.accounts.map(a=>{const act=a.id===S.activeId;return `<div class="row" style="gap:10px"><span class="who" style="flex:1">${avatar(act?ME:person(a.h),46)}<span class="wt"><b>${esc(act?ME.n:a.profile.n)}</b><span class="hd"><span class="hl">@${a.h}</span></span></span></span>${act?'<span class="pill mint">Active</span>':`<button class="btn sm ${a.loggedIn?'':'ghost'}" data-act="${a.loggedIn?'switchAcc':'pickAcct'}" data-id="${a.id}">${a.loggedIn?'Switch':'Log in'}</button>`}</div>`}).join('')}</div>
+  <div class="gap" style="gap:8px">${S.accounts.map(a=>{const act=a.id===S.activeId;return `<div class="row" style="gap:10px"><span class="who" style="flex:1">${avatar(act?ME:person(a.h),46)}<span class="wt"><b>${esc(act?ME.n:a.profile.n)}</b><span class="hd"><span class="hl">@${a.h}</span></span></span></span>${act?'<span class="pill mint">Active</span>':`<button class="btn sm ${a.loggedIn?'':'ghost'}" data-act="pickAcct" data-id="${a.id}">Switch</button>`}</div>`}).join('')}</div>
   <div class="gap mt2" style="gap:10px"><button class="btn ghost block" data-act="addAccount">${ic('plus',18)}Add another account</button><button class="btn ghost block" data-act="logout">Log out of @${ME.h}</button></div>`);
 }
 
@@ -1990,7 +1990,7 @@ const ACT={
   if(a.loggedIn){activate(a);toast('Switched to @'+a.h)}
   else{S.auth={mode:'in',prefill:a.h,adding:!!(S.auth&&S.auth.adding)||!!S.activeId};render();setTimeout(()=>{const f=$('#a-pass');if(f)f.focus()},0)}
  },
- switchAcc(d){closeModal();const a=S.accounts.find(x=>x.id===d.id);if(a&&a.id!==S.activeId){activate(a);toast('Switched to @'+a.h)}},
+ switchAcc(d){ACT.pickAcct(d)},
  async signIn(){
   const e=$('#err'),u=$('#a-user')?.value.trim().toLowerCase().replace(/^@/,''),pw=$('#a-pass')?.value;
   if(!/^[a-z0-9_]{3,30}$/.test(u)){e.textContent='Enter your creator username.';return}
