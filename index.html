@@ -787,9 +787,7 @@ function postCard(p){
 }
 function vHome(){
   const list=S.posts.filter(p=>S.filter==='All work'||p.cat===S.filter).sort((a,b)=>{const k=p=>p.by===ME.h?0:S.following.has(p.by)?1:2;return k(a)-k(b)});
-  return `<h1 class="hero">A little more <em>signal.</em><br>A lot less scroll.</h1>
-  
-  ${storiesRail()}
+  return `  ${storiesRail()}
   ${shortsRail()}
   <hr class="rule" style="margin-top:20px">
   <div class="row between" style="align-items:flex-start"><div><h2 class="sec">Your orbit</h2></div>
