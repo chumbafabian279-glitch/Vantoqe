@@ -2072,7 +2072,7 @@ const ACT={
 const lastTap=new WeakMap();
 document.addEventListener('pointerup',e=>{
   const target=e.target.closest('.post .media, #shorts .sv');
-  if(!target||e.target.closest('button,a,input,textarea,select'))return;
+  if(!target||e.target.closest('button:not(.svtap),a,input,textarea,select'))return;
   const now=Date.now(),prev=lastTap.get(target)||0;
   lastTap.set(target,now);
   if(now-prev<330){
@@ -2087,7 +2087,7 @@ document.addEventListener('pointerup',e=>{
 const speedHold={timer:null,video:null,section:null};
 function clearSpeedHold(){if(speedHold.timer)clearTimeout(speedHold.timer);speedHold.timer=null;if(speedHold.video){speedHold.video.playbackRate=1;speedHold.video=null}speedHold.section?.classList.remove('speed2x');speedHold.section=null}
 document.addEventListener('pointerdown',e=>{
-  const slide=e.target.closest('#shorts .sv');if(!slide||e.target.closest('button'))return;
+  const slide=e.target.closest('#shorts .sv');if(!slide||e.target.closest('button:not(.svtap)'))return;
   const r=slide.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
   if(y>.24||!(x<.28||x>.72))return;
   clearSpeedHold();const v=slide.querySelector('video');if(!v)return;
