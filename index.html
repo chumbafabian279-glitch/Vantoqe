@@ -647,11 +647,11 @@ function vAuth(){
   
   <div class="seg" role="group" aria-label="Log in or create account"><button data-act="authMode" data-id="in" aria-pressed="${!up}">Log in</button><button data-act="authMode" data-id="up" aria-pressed="${up}">Create account</button></div>
   <div class="gap mt2">
-   ${up?`<div class="field"><label for="a-name">Name</label><input id="a-name" maxlength="40" autocomplete="name"></div><div class="field"><label for="a-user">Creator username</label><input id="a-user" maxlength="30" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc(a.prefill||'')}"></div>`:''}
-   <div class="field"><label for="a-email">Email address</label><input id="a-email" type="email" maxlength="254" autocomplete="email" autocapitalize="none" placeholder="you@example.com"></div>
+   ${up?`<div class="field"><label for="a-name">Name</label><input id="a-name" maxlength="40" autocomplete="name"></div>`:''}
+   <div class="field"><label for="a-user">Creator username</label><input id="a-user" maxlength="30" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc(a.prefill||'')}"></div>
    <div class="field"><label for="a-pass">Password</label><input id="a-pass" type="password" autocomplete="${up?'new-password':'current-password'}" data-enter="${up?'signUp':'signIn'}">${up?'<span class="hint">At least 8 characters.</span>':''}</div>
    <p class="err" id="err" role="alert"></p>
-   <button class="btn block lift" data-act="${up?'signUp':'signIn'}">${up?'Create account with email':'Continue with email'}</button>
+   <button class="btn block lift" data-act="${up?'signUp':'signIn'}">${up?'Create account':'Log in'}</button>
    <div style="display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--mut);font-size:12px"><span style="height:1px;background:var(--line);flex:1"></span>OR CONTINUE WITH<span style="height:1px;background:var(--line);flex:1"></span></div>
    <button class="btn block" style="border:1px solid var(--line);background:var(--card);margin-bottom:9px" data-act="oauthGoogle">Continue with Google</button>
    <button class="btn block" style="border:1px solid var(--line);background:var(--card)" data-act="oauthApple">Continue with Apple</button>
@@ -1966,24 +1966,27 @@ const ACT={
  },
  switchAcc(d){closeModal();const a=S.accounts.find(x=>x.id===d.id);if(a&&a.id!==S.activeId){activate(a);toast('Switched to @'+a.h)}},
  async signIn(){
-  const e=$('#err'),email=$('#a-email')?.value.trim().toLowerCase(),pw=$('#a-pass')?.value;
-  if(!email||!email.includes('@')){e.textContent='Enter a valid email address.';return}
+  const e=$('#err'),u=$('#a-user')?.value.trim().toLowerCase().replace(/^@/,''),pw=$('#a-pass')?.value;
+  if(!/^[a-z0-9_]{3,30}$/.test(u)){e.textContent='Enter your creator username.';return}
   if(!pw){e.textContent='Enter your password.';return}
   if(!sb){e.textContent='Authentication is unavailable. Please reload and try again.';return}
-  const {data,error}=await sb.auth.signInWithPassword({email,password:pw});
-  if(error){e.textContent=error.message;return} await finishCloudSignIn(data.user);
+  const {data,error}=await sb.functions.invoke('vantoqe-auth',{body:{action:'login',username:u,password:pw}});
+  if(error||!data?.session?.access_token||!data?.session?.refresh_token){e.textContent=data?.error||error?.message||'Username or password is incorrect.';return}
+  const {data:sessionData,error:sessionError}=await sb.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});
+  if(sessionError){e.textContent='Login could not be completed. Please try again.';return}
+  await finishCloudSignIn(sessionData.user||data.user);
  },
  async signUp(){
-  const e=$('#err'),n=$('#a-name')?.value.trim(),u=$('#a-user')?.value.trim().toLowerCase().replace(/^@/,''),email=$('#a-email')?.value.trim().toLowerCase(),pw=$('#a-pass')?.value;
-  if(n.length<2){e.textContent='Add your name.';return}
+  const e=$('#err'),n=$('#a-name')?.value.trim(),u=$('#a-user')?.value.trim().toLowerCase().replace(/^@/,''),pw=$('#a-pass')?.value;
+  if(!n||n.length<2){e.textContent='Add your name.';return}
   if(!/^[a-z0-9_]{3,30}$/.test(u)){e.textContent='Usernames are 3 to 30 letters, numbers or underscores.';return}
-  if(!email||!email.includes('@')){e.textContent='Enter a valid email address.';return}
-  if(pw.length<8){e.textContent='Choose a password of at least 8 characters.';return}
+  if(!pw||pw.length<8){e.textContent='Choose a password of at least 8 characters.';return}
   if(!sb){e.textContent='Authentication is unavailable. Please reload and try again.';return}
-  const {data,error}=await sb.auth.signUp({email,password:pw,options:{data:{username:u,display_name:n},emailRedirectTo:location.origin}});
-  if(error){e.textContent=error.message;return}
-  if(data.session){await finishCloudSignIn(data.user,{username:u,display_name:n});}
-  else{e.textContent='Check your email for the confirmation link, then return here to log in.';}
+  const {data,error}=await sb.functions.invoke('vantoqe-auth',{body:{action:'signup',username:u,password:pw,display_name:n}});
+  if(error||!data?.session?.access_token||!data?.session?.refresh_token){e.textContent=data?.error||error?.message||'Account creation could not be completed. Please try again.';return}
+  const {data:sessionData,error:sessionError}=await sb.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});
+  if(sessionError){e.textContent='Your account was created, but login could not be completed. Please log in with your username and password.';return}
+  await finishCloudSignIn(sessionData.user||data.user,{username:u,display_name:n});
  },
  async oauthGoogle(){await beginOAuth('google')},
  async oauthApple(){await beginOAuth('apple')},
