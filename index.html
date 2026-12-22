@@ -422,6 +422,7 @@ const IC={
 chev:'<path d="m9 6 6 6-6 6"/>',
 copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
 camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/>',
+mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/>',
 book:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M9 8h6M9 12h6"/>',
 music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
 shapes:'<rect x="3" y="3" width="8" height="8" rx="1.500"/><circle cx="17" cy="7" r="4"/><path d="m12 21-4-7h8z"/>',
@@ -1413,7 +1414,7 @@ function vThread(h){
   <div class="chat-compose">
    <input id="msg-photo" class="vh" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose a photo">
    <label class="chat-tool" for="msg-photo" aria-label="Send a photo" title="Photo">${ic('image',21)}</label>
-   <button class="chat-tool" data-act="toggleVoice" data-id="${h}" aria-label="Record a voice note" title="Voice note">${ic('volume',21)}</button>
+   <button class="chat-tool" data-act="toggleVoice" data-id="${h}" aria-label="Record a voice note" title="Voice note">${ic('mic',21)}</button>
    <input id="msg" data-enter="sendMsg" data-id="${h}" placeholder="Message..." aria-label="Write a message" maxlength="500">
    <button class="btn sm chat-send" data-act="sendMsg" data-id="${h}" aria-label="Send message">${ic('send',18)}</button>
   </div></div>`;
