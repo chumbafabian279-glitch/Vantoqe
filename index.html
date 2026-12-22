@@ -362,14 +362,21 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 /* Vantoqe loading screen */
 #app-loader{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:var(--bg,#F6F1EA);opacity:1;visibility:visible;transition:opacity .28s ease,visibility .28s ease}
 #app-loader.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
-#app-loader img{display:block;width:88px;height:88px;object-fit:contain;border-radius:22px;transform-style:preserve-3d;backface-visibility:hidden;filter:drop-shadow(0 14px 20px rgba(42,33,66,.2));animation:vantoqe-wave 1.35s cubic-bezier(.45,.05,.55,.95) infinite;will-change:transform,filter}
-@keyframes vantoqe-wave{0%,100%{transform:perspective(650px) translate3d(0,5px,-10px) scale(.84) rotateX(-9deg) rotateY(-16deg)}25%{transform:perspective(650px) translate3d(0,-3px,12px) scale(1.04) rotateX(5deg) rotateY(8deg)}50%{transform:perspective(650px) translate3d(0,-7px,30px) scale(1.16) rotateX(10deg) rotateY(16deg)}75%{transform:perspective(650px) translate3d(0,-2px,10px) scale(1.03) rotateX(3deg) rotateY(-7deg)}}
-@media(prefers-reduced-motion:reduce){#app-loader img{animation:none}}
+#app-loader .loader-mark{position:relative;width:132px;height:132px;display:grid;place-items:center}
+#app-loader img{position:relative;z-index:1;display:block;width:76px;height:76px;object-fit:contain;border-radius:20px;filter:drop-shadow(0 10px 16px rgba(42,33,66,.2));animation:vantoqe-icon-pulse 1.5s ease-in-out infinite;will-change:transform}
+#app-loader .loader-orbit{position:absolute;inset:0;border-radius:50%;animation:vantoqe-orbit 1.15s linear infinite;will-change:transform}
+#app-loader .loader-orbit i{position:absolute;display:block;width:9px;height:9px;border-radius:50%;background:var(--accent,#7257D9);box-shadow:0 2px 8px rgba(42,33,66,.18)}
+#app-loader .loader-orbit i:nth-child(1){top:3px;left:calc(50% - 4.5px)}
+#app-loader .loader-orbit i:nth-child(2){right:8px;bottom:18px;width:7px;height:7px;opacity:.78}
+#app-loader .loader-orbit i:nth-child(3){left:8px;bottom:18px;width:6px;height:6px;opacity:.58}
+@keyframes vantoqe-orbit{to{transform:rotate(360deg)}}
+@keyframes vantoqe-icon-pulse{0%,100%{transform:scale(.94)}50%{transform:scale(1.04)}}
+@media(prefers-reduced-motion:reduce){#app-loader .loader-orbit,#app-loader img{animation:none}}
 
 </style>
 </head>
 <body>
-<div id="app-loader" role="status" aria-label="Loading Vantoqe"><img id="app-loader-icon" alt="Vantoqe"></div>
+<div id="app-loader" role="status" aria-label="Loading Vantoqe"><div class="loader-mark"><img id="app-loader-icon" alt="Vantoqe"><span class="loader-orbit" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
 <script>document.getElementById('app-loader-icon').src=document.querySelector('link[rel="icon"]').href;</script>
 <div id="app">
   <header class="top" id="top"></header>
