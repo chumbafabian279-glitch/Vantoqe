@@ -679,9 +679,12 @@ function vSettings(){
   <h2 class="sec mt2" style="font-size:22px">Recovery options</h2>
   <p class="sub">Add a private email address or phone number so you can receive a verification code if you forget your password. These details are not shown on your public profile.</p>
   <div class="card pcard mt">
-   <div class="row" style="align-items:center;gap:10px"><span class="ico">${ic('mail',20)}</span><span class="wt"><b>Email recovery</b><span class="sub">${cloudUser?.email_confirmed_at?'Verified':cloudUser?.new_email?'Verification pending':cloudUser?.email?'Current email not verified':'No recovery email added'}</span></span></div>
+   <div class="row" style="align-items:center;gap:10px"><span class="ico">${ic('mail',20)}</span><span class="wt"><b>Email recovery</b><span class="sub">${cloudUser?.email_confirmed_at?'Current account email verified':cloudUser?.new_email?'New email verification pending':cloudUser?.email?'Current email not verified':'No recovery email added'}</span></span></div>
    <div class="field mt"><label for="recovery-email">Recovery email address</label><input id="recovery-email" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com" value="${esc(cloudUser?.new_email||cloudUser?.email||'')}"></div>
-   ${cloudUser?.email_confirmed_at?'<p class="hint mt">This email is already verified. You do not need to enter a code, and no new code will be sent for this address.</p><button class="btn block" disabled>Email already verified</button>':'<button class="btn block" data-act="sendRecoveryEmail">Send email verification code</button><div class="field mt"><label for="recovery-email-code">Email verification code</label><input id="recovery-email-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Enter code"></div><button class="btn ghost block" data-act="verifyRecoveryEmail">Verify email</button>'}
+   <p class="hint mt">You can enter a different email address here. A code is needed to verify the new address.</p>
+   <button class="btn block" data-act="sendRecoveryEmail">Send email verification code</button>
+   <div class="field mt"><label for="recovery-email-code">Email verification code</label><input id="recovery-email-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Enter code"></div>
+   <button class="btn ghost block" data-act="verifyRecoveryEmail">Verify email</button>
   </div>
   <div class="card pcard mt">
    <div class="row" style="align-items:center;gap:10px"><span class="ico">${ic('phone',20)}</span><span class="wt"><b>Phone recovery</b><span class="sub">${cloudUser?.phone_confirmed_at?'Verified':cloudUser?.new_phone?'Verification pending':cloudUser?.phone?'Current phone not verified':'No recovery phone added'}</span></span></div>
@@ -2010,9 +2013,12 @@ const ACT={
   const email=$('#recovery-email')?.value.trim().toLowerCase();
   if(!sb||!cloudUser){toast('Sign in to manage recovery options.');return}
   if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast('Enter a valid email address.');return}
+  if(cloudUser.email_confirmed_at && email===String(cloudUser.email||'').toLowerCase()){
+   toast('This email is already verified. Enter a different email address to verify a new one.');return;
+  }
   const {error}=await sb.auth.updateUser({email});
   if(error){toast('Could not send email code: '+error.message);return}
-  toast('Verification code sent. Check your email.');
+  toast('Verification requested for the new email. Check its inbox and spam folder.');
  },
  async verifyRecoveryEmail(){
   const email=$('#recovery-email')?.value.trim().toLowerCase(),token=$('#recovery-email-code')?.value.trim();
