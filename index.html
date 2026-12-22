@@ -1018,7 +1018,7 @@ function vProject(id){
 `;
 }
 function turnBody(t,kind){
-  if(kind==='words')return `<p class="tw">${esc(t.text)}</p>`;
+  if(kind==='words'){const bg=t.cardColor||'#FFFFFF',photo=t.cardImg;return `<div class="textcard" style="min-height:150px;display:flex;align-items:center;justify-content:center;padding:24px;border-radius:18px;background-color:${bg};${photo?`background-image:linear-gradient(rgba(0,0,0,.24),rgba(0,0,0,.24)),url('${photo}');background-size:cover;background-position:center;`:''}color:${bg.toUpperCase()==='#FFFFFF'&&!photo?'#292333':'#FFFFFF'}"><p class="tw" style="color:inherit;margin:0;position:relative;z-index:1">${esc(t.text)}</p></div>`}
   return `<div class="media" style="aspect-ratio:4/3;border-radius:20px">${t.img?`<img src="${t.img}" alt="${esc(t.note||'Turn')}">`:art(t.art,t.note||'Turn')}</div>${t.note?`<p class="sub" style="margin-top:8px">${esc(t.note)}</p>`:''}`;
 }
 const uChip=h=>{const q=person(h);return `<button class="uchip" data-act="creator" data-id="${h}">${q?avatar(q,28):''}<span><span class="at">@</span>${esc(h)}</span></button>`};
