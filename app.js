@@ -265,6 +265,7 @@ function avatar(p,s=46){
   return `<span class="av" style="width:${s}px;height:${s}px">${art(p.av)}</span>`;
 }
 const nm=p=>esc(p.n)+(p.v?badge:'');
+function commentAuthor(h,action='creator'){const p=person(h)||{h,n:h};return `<button class="cmt-author" data-act="${action}" data-id="${esc(h)}">${avatar(p,24)}<span>@${esc(h)}</span></button>`}
 
 const ICON=document.querySelector('link[rel="icon"]').href;
 /* chrome */
@@ -376,7 +377,7 @@ function postCard(p){
   <p class="cap"><b>${esc(p.title||'')}</b>${p.title&&p.cap?' · ':''}${esc(p.cap||'')}</p>
   <p class="tags">${p.tags.map(t=>'#'+esc(t)).join('  ')}</p>
   <p class="visit"><button data-act="creator" data-id="${c.h}">View portfolio</button></p>
-  ${open?`<div class="comments">${p.cm.map(m=>`<div class="cmt" data-lp="comment" data-id="${m.id}" data-pid="${p.id}" data-copy="${esc(m.t)}"${S.activeId&&m.h===ME.h?' data-lp-own="1"':''}><p><button class="ulink" data-act="creator" data-id="${esc(m.h)}">@${esc(m.h)}</button> ${esc(m.t)}${m.edited?' <span class="sub">(edited)</span>':''}</p></div>`).join('')||'<p class="sub">No comments yet. Say something specific about the work.</p>'}
+  ${open?`<div class="comments">${p.cm.map(m=>`<div class="cmt" data-lp="comment" data-id="${m.id}" data-pid="${p.id}" data-copy="${esc(m.t)}"${S.activeId&&m.h===ME.h?' data-lp-own="1"':''}><p>${commentAuthor(m.h)} ${esc(m.t)}${m.edited?' <span class="sub">(edited)</span>':''}</p></div>`).join('')||'<p class="sub">No comments yet. Say something specific about the work.</p>'}
    ${!S.activeId?'<button class="btn ghost block" data-act="addComment">Sign in to comment</button>':`<div class="inline"><input id="cm-${p.id}" data-enter="addComment" data-id="${p.id}" placeholder="Add a comment" aria-label="Add a comment" maxlength="240"><button class="btn sm" data-act="addComment" data-id="${p.id}">Post</button></div>`}</div>`:''}
   </article>`;
 }
@@ -706,7 +707,7 @@ function shareShort(s){
 }
 function shortCommentsModal(id){
   const s=S.shorts.find(x=>x.id===id);if(!s)return;
-  openModal(`<h2>Comments</h2><div class="gap mt" style="gap:10px">${s.cm.length?s.cm.map(m=>`<p data-lp="scomment" data-id="${m.id}" data-pid="${id}" data-copy="${esc(m.t)}"${S.activeId&&m.h===ME.h?' data-lp-own="1"':''}><button class="ulink" data-act="svCreator" data-id="${esc(m.h)}">@${esc(m.h)}</button> ${esc(m.t)}${m.edited?' <span class="sub">(edited)</span>':''}</p>`).join(''):'<p class="sub">No comments yet.</p>'}</div>
+  openModal(`<h2>Comments</h2><div class="gap mt" style="gap:10px">${s.cm.length?s.cm.map(m=>`<p data-lp="scomment" data-id="${m.id}" data-pid="${id}" data-copy="${esc(m.t)}"${S.activeId&&m.h===ME.h?' data-lp-own="1"':''}>${commentAuthor(m.h,'svCreator')} ${esc(m.t)}${m.edited?' <span class="sub">(edited)</span>':''}</p>`).join(''):'<p class="sub">No comments yet.</p>'}</div>
   <div class="mt">${S.activeId?`<div class="inline"><input id="sc-text" data-enter="addShortComment" data-id="${id}" placeholder="Add a comment" aria-label="Add a comment" maxlength="240"><button class="btn sm" data-act="addShortComment" data-id="${id}">Post</button></div>`:'<button class="btn ghost block" data-act="addShortComment">Sign in to comment</button>'}</div>`);
 }
 function relayTeaser(){
@@ -844,7 +845,6 @@ function vProfile(p){
   const works=S.posts.filter(x=>x.by===p.h),cats=[...new Set(works.map(w=>w.cat))];
   const shown=works.filter(w=>S.pfCat==='All'||w.cat===S.pfCat).sort((a,b)=>(b.feat?1:0)-(a.feat?1:0));
   const f=S.following.has(p.h);
-  const wins=p.me?S.badges:[];
   return `${p.me?`<div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="ibtn" data-act="settings" aria-label="Settings" style="width:46px;height:46px;background:var(--card);border:1px solid var(--line);color:var(--ink)">${ic('settings',24)}</button></div>`:`<button class="back" data-act="back">${ic('back',20)}Explore</button>`}
   <div class="card pf mt">${p.me?`<button class="avbtn" data-act="editProfile" aria-label="Change profile photo">${avatar(p,96)}<span class="pen">${ic('pencil',14)}</span></button>`:avatar(p,96)}
    <h2>${nm(p)}</h2><p class="hd mono" style="margin-top:6px;white-space:normal">@${p.h} · ${p.me?'Creator':esc(p.sp.join(', '))}${p.loc?' · '+esc(p.loc):''}</p>
@@ -860,7 +860,7 @@ function vProfile(p){
   ${profileProjects(p)}
   ${profileShared(p)}
   ${profileRelays(p)}
-  ${p.me?`<h2 class="sec mt2">Saved</h2><div class="mt">${savedGrid()}</div><h2 class="sec mt2">Achievements</h2><div class="mt">${wins.length?`<div class="badges">${wins.map(b=>`<span class="pill ${b.t.includes('place')?'gold':'mint'}">${ic('trophy',14)}${esc(b.t)} · ${esc(b.s)}</span>`).join('')}</div>`:`<div class="empty"><h3 style="font-size:22px">No badges yet.</h3><p>Join a challenge to earn your first one.</p><button class="btn ghost" data-act="tab" data-id="calls" data-sub="challenges">See challenges</button></div>`}</div>
+  ${p.me?`<h2 class="sec mt2">Saved</h2><div class="mt">${savedGrid()}</div>
    <h2 class="sec mt2">Collaborations</h2><div class="mt">${S.collabs.length?S.collabs.map(c=>{const o=person(c.h);return `<div class="card th" style="cursor:default" data-lp="collab" data-id="${c.id||''}" data-lp-del="1"><button class="who" data-act="creator" data-id="${o.h}">${avatar(o,44)}<span class="wt"><b>${esc(o.n)}</b><span class="hd">${esc(c.t)}</span></span></button></div>`}).join(''):'<p class="sub">Accepted collaborations will show here.</p>'}</div>
    `:''}`;
 }
