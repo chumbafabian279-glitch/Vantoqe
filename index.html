@@ -699,7 +699,6 @@ function vAuth(){
   </div>
   ${!up&&S.accounts.length?`<h2 class="sec mt2" style="font-size:22px">On this device</h2><div class="mt">${S.accounts.map(x=>`<button class="card th" data-act="pickAcct" data-id="${x.id}">${avatar(x.id===S.activeId?ME:person(x.h),48)}<span class="wt"><b>${esc(x.profile.n)}</b><span class="hd"><span class="hl">@${x.h}</span></span></span><span class="pill ${x.loggedIn?'mint':''}" style="margin-left:auto">${x.loggedIn?'Continue':'Log in'}</span></button>`).join('')}</div>`:''}
   <p class="mt2" style="text-align:center"><button class="btn ghost" data-act="authCancel">${S.activeId?'Cancel':'Keep browsing'}</button></p>
-  <p class="mt2" style="text-align:center"><button class="ulink" data-act="askReset">Reset prototype data</button></p>
 `;
 }
 function vSaved(){
