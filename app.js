@@ -363,22 +363,21 @@ function accountsModal(){
 
 /* home */
 function postCard(p){
-  const c=person(p.by),liked=S.liked.has(p.id),saved=S.saved.has(p.id),open=S.openC.has(p.id);
+  const c=person(p.by),liked=S.liked.has(p.id),saved=S.saved.has(p.id);
   const tag=S.activeId&&!c.me&&!S.following.has(c.h)?`<span class="pill">${c.isNew?'New here':'Worth meeting'}</span>`:'';
   return `<article class="card post" data-lp="post" data-id="${p.id}" data-copy="${esc((p.title?p.title+'. ':'')+(p.text||p.cap||''))}"${c.me?' data-lp-own="1"':''}>
   <div class="ph"><button class="who" data-act="creator" data-id="${c.h}">${avatar(c,46)}<span class="wt"><b>${nm(c)}</b><span class="hd"><span class="hl">@${c.h}</span> · ${esc(p.date)}</span></span></button>${tag}</div>
   <div class="media">${media(p)}</div>
   <div class="acts">
    <button class="act" data-act="like" data-id="${p.id}" aria-pressed="${liked}" aria-label="Like">${ic('heart')}${p.likes+(liked?1:0)}</button>
-   <button class="act" data-act="toggleC" data-id="${p.id}" aria-pressed="${open}" aria-label="Comments">${ic('comment')}${p.cm.length}</button>
+   <button class="act" data-act="toggleC" data-id="${p.id}" aria-label="Comments">${ic('comment')}${p.cm.length}</button>
    <button class="act" data-act="sharePost" data-id="${p.id}" aria-label="Share post">${ic('share',22)}</button>
    <button class="act end" data-act="save" data-id="${p.id}" aria-pressed="${saved}" aria-label="Save">${ic('bookmark')}</button>
   </div>
   <p class="cap"><b>${esc(p.title||'')}</b>${p.title&&p.cap?' · ':''}${esc(p.cap||'')}</p>
   <p class="tags">${p.tags.map(t=>'#'+esc(t)).join('  ')}</p>
   <p class="visit"><button data-act="creator" data-id="${c.h}">View portfolio</button></p>
-  ${open?`<div class="comments">${p.cm.map(m=>`<div class="cmt" data-lp="comment" data-id="${m.id}" data-pid="${p.id}" data-copy="${esc(m.t)}"${S.activeId&&m.h===ME.h?' data-lp-own="1"':''}><p>${commentAuthor(m.h)} ${esc(m.t)}${m.edited?' <span class="sub">(edited)</span>':''}</p></div>`).join('')||'<p class="sub">No comments yet. Say something specific about the work.</p>'}
-   ${!S.activeId?'<button class="btn ghost block" data-act="addComment">Sign in to comment</button>':`<div class="inline"><input id="cm-${p.id}" data-enter="addComment" data-id="${p.id}" placeholder="Add a comment" aria-label="Add a comment" maxlength="240"><button class="btn sm" data-act="addComment" data-id="${p.id}">Post</button></div>`}</div>`:''}
+
   </article>`;
 }
 function vHome(){
@@ -705,10 +704,25 @@ function shareShort(s){
   else if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(()=>toast('Link copied'),()=>toast('Your link: '+url));
   else toast('Your link: '+url);
 }
+function commentsMarkup(items,id,kind){
+  return items.length?items.map(m=>kind==='short'
+    ?`<div class="comment-item" data-lp="scomment" data-id="${m.id}" data-pid="${id}" data-copy="${esc(m.t)}"${S.activeId&&m.h===ME.h?' data-lp-own="1"':''}>${commentAuthor(m.h,'svCreator')} <span>${esc(m.t)}${m.edited?' <small class="sub">(edited)</small>':''}</span></div>`
+    :`<div class="comment-item" data-lp="comment" data-id="${m.id}" data-pid="${id}" data-copy="${esc(m.t)}"${S.activeId&&m.h===ME.h?' data-lp-own="1"':''}>${commentAuthor(m.h)} <span>${esc(m.t)}${m.edited?' <small class="sub">(edited)</small>':''}</span></div>`).join('')
+    :'<p class="sub">No comments yet. Be the first to join the conversation.</p>';
+}
+function postCommentsModal(id){
+  const p=S.posts.find(x=>x.id===id);if(!p)return;
+  openModal(`<div class="comment-head"><h2>Comments</h2><span class="mono sub">${p.cm.length}</span></div>
+  <div class="comment-list" id="comment-list">${commentsMarkup(p.cm,id,'post')}</div>
+  <div class="comment-compose">${S.activeId?`<div class="inline"><input id="cm-text" data-enter="addComment" data-id="${id}" placeholder="Add a comment…" aria-label="Add a comment" maxlength="240"><button class="btn sm" data-act="addComment" data-id="${id}">Post</button></div>`:'<button class="btn ghost block" data-act="addComment">Sign in to comment</button>'}</div>`);
+  $('#modal').classList.add('comments-mode');
+}
 function shortCommentsModal(id){
   const s=S.shorts.find(x=>x.id===id);if(!s)return;
-  openModal(`<h2>Comments</h2><div class="gap mt" style="gap:10px">${s.cm.length?s.cm.map(m=>`<p data-lp="scomment" data-id="${m.id}" data-pid="${id}" data-copy="${esc(m.t)}"${S.activeId&&m.h===ME.h?' data-lp-own="1"':''}>${commentAuthor(m.h,'svCreator')} ${esc(m.t)}${m.edited?' <span class="sub">(edited)</span>':''}</p>`).join(''):'<p class="sub">No comments yet.</p>'}</div>
-  <div class="mt">${S.activeId?`<div class="inline"><input id="sc-text" data-enter="addShortComment" data-id="${id}" placeholder="Add a comment" aria-label="Add a comment" maxlength="240"><button class="btn sm" data-act="addShortComment" data-id="${id}">Post</button></div>`:'<button class="btn ghost block" data-act="addShortComment">Sign in to comment</button>'}</div>`);
+  openModal(`<div class="comment-head"><h2>Comments</h2><span class="mono sub">${s.cm.length}</span></div>
+  <div class="comment-list" id="comment-list">${commentsMarkup(s.cm,id,'short')}</div>
+  <div class="comment-compose">${S.activeId?`<div class="inline"><input id="sc-text" data-enter="addShortComment" data-id="${id}" placeholder="Add a comment…" aria-label="Add a comment" maxlength="240"><button class="btn sm" data-act="addShortComment" data-id="${id}">Post</button></div>`:'<button class="btn ghost block" data-act="addShortComment">Sign in to comment</button>'}</div>`);
+  $('#modal').classList.add('comments-mode');
 }
 function relayTeaser(){
   const mine=S.relays.find(r=>canAdd(r)&&r.passTo===ME.h),open=S.relays.filter(r=>!r.done);
@@ -903,8 +917,8 @@ const ACT={
  follow(d){const on=!S.following.has(d.id);on?S.following.add(d.id):S.following.delete(d.id);if(on)notifyAcct(d.id,`${ME.n} started following you.`);toast(on?'Following '+person(d.id).n:'Unfollowed');render()},
  like(d){const on=!S.liked.has(d.id);on?S.liked.add(d.id):S.liked.delete(d.id);if(on){const q=S.posts.find(x=>x.id===d.id);if(q&&q.by!==ME.h)notifyAcct(q.by,`${ME.n} liked “${q.title||'your post'}”.`)}render()},
  save(d){S.saved.has(d.id)?(S.saved.delete(d.id),toast('Removed from saved')):(S.saved.add(d.id),toast('Saved'));render()},
- toggleC(d){S.openC.has(d.id)?S.openC.delete(d.id):S.openC.add(d.id);render()},
- addComment(d){const i=$('#cm-'+d.id),t=i.value.trim();if(!t)return toast('Write a comment first.');const q=S.posts.find(p=>p.id===d.id);q.cm.push({id:'c'+Date.now()+Math.random().toString(36).slice(2,5),h:ME.h,t});if(q.by!==ME.h)notifyAcct(q.by,`${ME.n} commented on “${q.title||'your post'}”.`);render()},
+ toggleC(d){postCommentsModal(d.id)},
+ addComment(d){const i=$('#cm-text'),t=i?i.value.trim():'';if(!t)return toast('Write a comment first.');const q=S.posts.find(p=>p.id===d.id);if(!q)return;q.cm.push({id:'c'+Date.now()+Math.random().toString(36).slice(2,5),h:ME.h,t});if(q.by!==ME.h)notifyAcct(q.by,`${ME.n} commented on “${q.title||'your post'}”.`);postCommentsModal(d.id);const list=$('#comment-list');if(list)list.scrollTop=list.scrollHeight;const btn=document.querySelector(`[data-act="toggleC"][data-id="${d.id}"]`);if(btn)btn.innerHTML=ic('comment')+q.cm.length;},
  filterToggle(){S.filterOpen=!S.filterOpen;render()},
  setFilter(d){S.filter=d.id;S.filterOpen=false;render()},
  setCat(d){S.cat=d.id;render()},
@@ -933,8 +947,8 @@ const ACT={
  svComments(d){shortCommentsModal(d.id)},
  addShortComment(d){
   const i=$('#sc-text'),t=i?i.value.trim():'';if(!t)return toast('Write a comment first.');
-  const s=S.shorts.find(x=>x.id===d.id);s.cm.push({id:'vc'+Date.now(),h:ME.h,t});if(s.by!==ME.h)notifyAcct(s.by,`${ME.n} commented on your short.`);
-  shortCommentsModal(d.id);refreshShort(d.id);
+  const s=S.shorts.find(x=>x.id===d.id);if(!s)return;s.cm.push({id:'vc'+Date.now(),h:ME.h,t});if(s.by!==ME.h)notifyAcct(s.by,`${ME.n} commented on your short.`);
+  shortCommentsModal(d.id);const list=$('#comment-list');if(list)list.scrollTop=list.scrollHeight;refreshShort(d.id);
  },
  svDelete(d){openModal(`<h2>Delete this short?</h2><p class="sub" style="margin-bottom:18px">It will be removed for everyone. This can’t be undone.</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="svDoDelete" data-id="${esc(d.id)}">Delete</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`)},
  svDoDelete(d){
