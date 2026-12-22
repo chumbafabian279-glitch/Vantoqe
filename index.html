@@ -55,10 +55,14 @@ input,textarea,select{font:inherit;color:inherit}
 .finished{font-family:var(--serif);font-size:26px;line-height:1.35;color:#F6F1EA}
 .ch .cv .textcard,.ch .cv img{width:100%;height:100%;object-fit:cover;display:block}
 
-.stories-rail{margin:18px 0 4px;padding:16px 14px 14px;background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:0 8px 22px rgba(42,33,66,.055)}
-.story-orbits{display:flex;gap:17px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}
+.stories-rail{margin:22px 0 8px;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none}
+.story-orbits{display:flex;align-items:center;gap:22px;overflow-x:auto;padding:10px 4px 14px;scrollbar-width:none}
 .story-orbits::-webkit-scrollbar{display:none}
-.story-orbit{flex:0 0 72px;display:grid;justify-items:center;gap:7px;text-align:center;min-width:0}
+.story-orbit{flex:0 0 72px;display:grid;justify-items:center;gap:7px;text-align:center;min-width:0;animation:storyFloat 4.2s ease-in-out infinite}
+.story-orbit:nth-child(2n){animation-delay:-1.4s}
+.story-orbit:nth-child(3n){animation-delay:-2.8s}
+@keyframes storyFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@media(prefers-reduced-motion:reduce){.story-orbit{animation:none}}
 .story-orbit .story-sphere{position:relative;width:68px;height:68px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 28% 22%,#fff 0 5%,#f7e9d7 16%,#d9c9ed 48%,#5b467f 82%,#2a2142 100%);box-shadow:inset -7px -9px 14px rgba(30,20,48,.35),inset 4px 5px 10px rgba(255,255,255,.75),0 7px 13px rgba(42,33,66,.2);isolation:isolate}
 .story-orbit .story-sphere:before{content:'';position:absolute;inset:5px 17px auto 10px;height:17px;border-radius:50%;background:linear-gradient(100deg,rgba(255,255,255,.85),rgba(255,255,255,.04));filter:blur(1px);transform:rotate(-28deg);z-index:2;pointer-events:none}
 .story-orbit .story-sphere:after{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(ellipse at 72% 78%,rgba(20,12,36,.34),transparent 55%);z-index:2;pointer-events:none}
