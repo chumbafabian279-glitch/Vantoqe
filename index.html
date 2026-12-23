@@ -707,7 +707,7 @@ function renderInner(){
   if(r.name==='home')h=vHome();
   else if(r.name==='explore')h=vExplore();
   else if(r.name==='calls')h=vCalls();
-  else if(r.name==='challenge')h=vChallenge(r.id);
+  else if(r.name==='challenge'){go({name:'calls'},false);h=vCalls();}
   else if(r.name==='activity')h=vActivity();
   else if(r.name==='messages')h=vMessages();
   else if(r.name==='thread')h=vThread(r.id);
@@ -1252,8 +1252,8 @@ function vCalls(){
   return `${S.activeId?`<div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="ibtn circ" data-act="tab" data-id="studio" aria-label="Edit your posts">${ic('pencil',21)}</button></div>`:''}
   <h1 class="h1" style="margin-top:10px">Make something together.</h1>
   
-  <div class="seg" role="group" aria-label="Calls and projects"><button data-act="callsTab" data-id="open">Open calls</button><button data-act="callsTab" data-id="relays">Relays</button></div>
-  <div class="mt2">${S.callsTab==='open'?vOpen():S.callsTab==='relays'?vRelays():vChallenges()}</div>`;
+  <div class="seg" role="group" aria-label="Calls and projects"><button data-act="callsTab" data-id="open" aria-pressed="${S.callsTab==='open'}">Open calls</button><button data-act="callsTab" data-id="relays" aria-pressed="${S.callsTab==='relays'}">Relays</button></div>
+  <div class="mt2">${S.callsTab==='relays'?vRelays():vOpen()}</div>`;
 }
 const PAYC={Paid:'gold',Unpaid:'lav',Volunteer:'mint'};
 function vOpen(){
@@ -1472,8 +1472,8 @@ function vProfile(p){
   ${profileProjects(p)}
   ${profileShared(p)}
   ${profileRelays(p)}
-  ${p.me?`<h2 class="sec mt2">Saved</h2><div class="mt">${savedGrid()}</div><h2 class="sec mt2">Achievements</h2><div class="mt">${wins.length?`<div class="badges">${wins.map(b=>`<span class="pill ${b.t.includes('place')?'gold':'mint'}">${ic('trophy',14)}${esc(b.t)} · ${esc(b.s)}</span>`).join('')}</div>`:`<div class="empty"><h3 style="font-size:22px">No badges yet.</h3><p>Join a challenge to earn your first one.</p><button class="btn ghost" data-act="tab" data-id="calls" data-sub="challenges">See challenges</button></div>`}</div>
-   <h2 class="sec mt2">Collaborations</h2><div class="mt">${S.collabs.length?S.collabs.map(c=>{const o=person(c.h);return `<div class="card th" style="cursor:default" data-lp="collab" data-id="${c.id||''}" data-lp-del="1"><button class="who" data-act="creator" data-id="${o.h}">${avatar(o,44)}<span class="wt"><b>${esc(o.n)}</b><span class="hd">${esc(c.t)}</span></span></button></div>`}).join(''):'<p class="sub">Accepted collaborations will show here.</p>'}</div>
+  ${p.me?`<h2 class="sec mt2">Saved</h2><div class="mt">${savedGrid()}</div>
+   <h2 class="sec mt2">Collaborations</h2>`;<div class="mt">${S.collabs.length?S.collabs.map(c=>{const o=person(c.h);return `<div class="card th" style="cursor:default" data-lp="collab" data-id="${c.id||''}" data-lp-del="1"><button class="who" data-act="creator" data-id="${o.h}">${avatar(o,44)}<span class="wt"><b>${esc(o.n)}</b><span class="hd">${esc(c.t)}</span></span></button></div>`}).join(''):'<p class="sub">Accepted collaborations will show here.</p>'}</div>
    `:''}`;
 }
 
