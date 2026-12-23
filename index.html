@@ -1211,14 +1211,14 @@ function vRelay(id){
   <h2 class="sec mt2" style="font-size:22px">The chain</h2><div class="mt">${chain}</div>${modPanel('relay',r)}`;
 }
 /* long-press menu */
-const LPT={piece:'Piece',relay:'Piece',layer:'Addition',shared:'Shared post',post:'Post',comment:'Comment',msg:'Message',entry:'Entry',turn:'Turn',role:'Your part',project:'Project',call:'Call',note:'Notification',invite:'Request',collab:'Collaboration',work:'Work',short:'Short',scomment:'Comment'};
+const LPT={communityComment:'Comment',piece:'Piece',relay:'Piece',layer:'Addition',shared:'Shared post',post:'Post',comment:'Comment',msg:'Message',entry:'Entry',turn:'Turn',role:'Your part',project:'Project',call:'Call',note:'Notification',invite:'Request',collab:'Collaboration',work:'Work',short:'Short',scomment:'Comment'};
 function lpOptions(d){
   const O=[],own=!!d.lpOwn,copy=d.copy||'';
   const add=(l,i,a,dd,danger)=>O.push({l,i,a,d:dd||{},danger});
   const cp=()=>{if(copy)add('Copy text','copy','lpCopy',{t:copy})};
   switch(d.lp){
    case 'post':add(S.saved.has(d.id)?'Unsave':'Save','bookmark','save',{id:d.id});add('Share','share','sharePost',{id:d.id});cp();if(own){add('Edit','pencil','editPost',{id:d.id});add('Delete','trash','askDel',{kind:'post',id:d.id},1)}break;
-   case 'comment':cp();if(own){add('Edit','pencil','editComment',{id:d.id,pid:d.pid});add('Delete','trash','askDel',{kind:'comment',id:d.id,pid:d.pid},1)}break;
+   case 'comment':cp();if(own){add('Edit','pencil','editComment',{id:d.id,pid:d.pid});add('Delete','trash','askDel',{kind:'comment',id:d.id,pid:d.pid},1)}break;\n   case 'communityComment':cp();if(own){add('Edit','pencil','editCommunityComment',{id:d.id,type:d.type,contentId:d.contentId});add('Delete','trash','deleteCommunityComment',{id:d.id,type:d.type,contentId:d.contentId},1)}break;
    case 'msg':cp();if(own){add('Edit','pencil','msgMenu',{id:d.id,h:d.h});add('Delete','trash','askDel',{kind:'message',id:d.id,pid:d.h},1)}break;
    case 'entry':cp();if(d.lpEdit)add('Edit entry','pencil','join',{id:d.ch});if(d.lpDel)add('Delete','trash','askDel',{kind:'entry',id:d.id},1);break;
    case 'turn':cp();if(d.lpEdit)add('Edit my turn','pencil','editTurn',{id:d.id,pid:d.pid});if(d.lpSugg&&!d.lpMysugg)add('Suggest an edit','pencil','suggestEdit',{id:d.id,pid:d.pid});if(d.lpMysugg)add('Withdraw my suggestion','trash','withdrawSugg',{id:d.id,pid:d.pid},1);if(d.lpDel)add('Delete my turn','trash','askDel',{kind:'turn',id:d.id,pid:d.pid},1);if(d.lpMod){add('Edit their turn','pencil','editTurn',{id:d.id,pid:d.pid});add('Delete their turn','trash','askDel',{kind:'turn',id:d.id,pid:d.pid},1);if(d.by)add('Restrict @'+d.by+' from adding','x','restrictAdd',{k:'relay',id:d.pid,h:d.by},1)}break;
@@ -1688,8 +1688,9 @@ async function loadCommentLikes(rows,type,prefix){
 }
 function commentRowHtml(row,idx,kind){
  const handle=row.h||row.username||'creator',p=row.profile||person(handle)||{h:handle,n:row.n||handle,img:null};
- const ref=String(row.id||idx),key=kind+':'+ref,type=kind.startsWith('community:')?'community':'post',state=commentLikeState[key]||{count:Number(row.likes||0),liked:false},liked=state.liked,count=state.count,replyCount=(commentReplyCache[type+':'+ref]||[]).length;
- return '<div class="comment-item-wrap" data-comment-row="'+esc(key)+'"><div class="comment-item">'+avatar(p,38)+'<span class="cmt-author"><b>'+esc(row.n||p.n||handle)+'</b><span class="comment-text">'+esc(row.t||row.body||'')+'</span><span class="comment-meta">Just now · <button class="comment-reply-trigger" data-act="commentReply" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" data-key="'+esc(key)+'">Reply</button></span></span><button class="comment-heart" data-act="commentHeart" data-key="'+esc(key)+'" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" aria-pressed="'+liked+'" aria-label="Like comment">'+ic('heart',18)+'<small>'+count+'</small></button></div><button class="comment-replies-link" data-act="commentReply" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" data-key="'+esc(key)+'">'+(replyCount?replyCount+' replies':'Reply')+'</button></div>';
+ const ref=String(row.id||idx),key=kind+':'+ref,type=kind.startsWith('community:')?'community':'post',state=commentLikeState[key]||{count:Number(row.likes||0),liked:false},liked=state.liked,count=state.count,replyCount=(commentReplyCache[type+':'+ref]||[]).length,community=type==='community',own=community?!!cloudUser&&row.user_id===cloudUser.id:!!S.activeId&&handle===ME.h;
+ const lpAttrs=community?' data-lp="communityComment" data-id="'+esc(ref)+'" data-type="'+esc(kind.split(':')[1]||'')+'" data-content-id="'+esc(kind.split(':').slice(2).join(':'))+'" data-copy="'+esc(row.body||row.t||'')+'"'+(own?' data-lp-own="1"':''):'';
+ return '<div class="comment-item-wrap" data-comment-row="'+esc(key)+'"><div class="comment-item"'+lpAttrs+'>'+avatar(p,38)+'<span class="cmt-author"><b>'+esc(row.n||p.n||handle)+'</b><span class="comment-text">'+esc(row.t||row.body||'')+'</span><span class="comment-meta">Just now · <button class="comment-reply-trigger" data-act="commentReply" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" data-key="'+esc(key)+'">Reply</button></span></span><button class="comment-heart" data-act="commentHeart" data-key="'+esc(key)+'" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" aria-pressed="'+liked+'" aria-label="Like comment">'+ic('heart',18)+'<small>'+count+'</small></button></div><button class="comment-replies-link" data-act="commentReply" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" data-key="'+esc(key)+'">'+(replyCount?replyCount+' replies':'Reply')+'</button></div>';
 }
 function syncPostCommentCount(id,count){
  const p=S.posts.find(x=>String(x.id)===String(id));if(p){p.cm=Array.from({length:count},(_,i)=>p.cm?.[i]||{});}
@@ -1854,6 +1855,26 @@ const ACT={
 async communityLike(d){await communityToggle(d.type,d.id,'like')},
 async communityRepost(d){await communityToggle(d.type,d.id,'repost')},
 communityComment(d){showCommunityComments(d.type,d.id)},
+editCommunityComment(d){
+ const row=communityRows.find(x=>String(x.id)===String(d.id)&&x.user_id===cloudUser?.id);if(!row)return;
+ openModal('<h2>Edit comment</h2><div class="gap mt"><textarea id="community-comment-edit" maxlength="1000" style="min-height:110px">'+esc(row.body||'')+'</textarea><button class="btn block" data-act="saveCommunityComment" data-id="'+esc(d.id)+'">Save changes</button></div>');
+},
+async saveCommunityComment(d){
+ const body=$('#community-comment-edit')?.value.trim();if(!body)return toast('Write a comment first.');
+ const q=await sb.from('community_interactions').update({body:body.slice(0,1000)}).eq('id',d.id).eq('user_id',cloudUser.id).select().single();
+ if(q.error)return toast('Could not update comment: '+q.error.message);
+ const i=communityRows.findIndex(x=>String(x.id)===String(d.id));if(i>=0)communityRows[i]=q.data;
+ const row=q.data;closeModal();await showCommunityComments(row.content_type,row.content_id);toast('Comment updated');
+},
+deleteCommunityComment(d){
+ openModal('<h2>Delete comment?</h2><p class="sub">This comment will be removed. This cannot be undone.</p><div class="gap mt"><button class="btn block" data-act="confirmDeleteCommunityComment" data-id="'+esc(d.id)+'">Delete comment</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>');
+},
+async confirmDeleteCommunityComment(d){
+ const row=communityRows.find(x=>String(x.id)===String(d.id)&&x.user_id===cloudUser?.id);if(!row)return;
+ const q=await sb.from('community_interactions').delete().eq('id',d.id).eq('user_id',cloudUser.id);
+ if(q.error)return toast('Could not delete comment: '+q.error.message);
+ communityRows=communityRows.filter(x=>String(x.id)!==String(d.id));const type=row.content_type,id=row.content_id;closeModal();syncCommunityCommentCount(type,id,communityRows.filter(x=>x.content_type===type&&x.content_id===id&&x.action_type==='comment').length);await showCommunityComments(type,id);toast('Comment deleted');
+},
 async communityCommentAdd(d){
  if(!cloudUser||!sb){toast('Sign in to comment.');return}
  const input=$('#community-comment-input'),body=input?.value.trim();if(!body)return toast('Write a comment first.');
