@@ -2209,7 +2209,7 @@ const ACT={
    ME.img=nextUrl;ME.avatarPath=nextPath;ME.n=n;ME.bio=bio;ME.sp=sp;ME.link=link;
    const a=S.accounts.find(x=>x.id===cloudUser.id);if(a)a.profile={...a.profile,n,bio,sp,link,img:nextUrl,avatarPath:nextPath};
    if(oldPath&&oldPath!==nextPath)await sb.storage.from('vantoqe-avatars').remove([oldPath]);
-   S.fileUrl=null;S.rmPhoto=false;closeModal();render();await saveCloudNow();toast('Profile saved to the cloud.');
+   S.fileUrl=null;S.rmPhoto=false;closeModal();render();await saveCloudNow();toast('Saved');
   }catch(err){console.error('Profile save failed',err);$('#err').textContent='Could not save profile: '+(err.message||'Please try again.');if(b){b.disabled=false;b.textContent='Save changes'}}
  },
  people(d){peopleModal(d.id,d.kind)},
