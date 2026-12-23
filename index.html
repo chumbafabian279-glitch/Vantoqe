@@ -1057,7 +1057,7 @@ function relayCard(r){
   return `<div class="card ch community-card"><button class="community-open" data-act="openRelay" data-id="${r.id}" data-lp="piece" data-k="relay" data-copy="${esc(r.title)}"${isOwner('relay',r)?' data-lp-own="1"':''}><span class="cv">${prev}</span><span><span class="row wrap" style="gap:6px">${relayPill(r)}</span><h3>${esc(r.title)}</h3><span class="sub">${r.turns.length} of ${r.max} turns · ${authors(r).slice(0,3).map(x=>'@'+x).join(', ')}</span></span></button>${communityBar('relay',r.id,r.title)}</div>`;
 }
 function vRelays(){
-  const vis=S.relays.filter(r=>pVisible('relay',r)),mine=vis.filter(r=>canAdd(r)&&r.passTo===ME.h),open=vis.filter(r=>!r.done&&!r.cancelled&&!mine.includes(r)),fin=vis.filter(r=>r.done&&!r.cancelled),cx=vis.filter(r=>r.cancelled);
+  const vis=S.relays.filter(r=>pVisible('relay',r)),mine=vis.filter(r=>!r.done&&!r.cancelled&&r.passTo===ME.h),open=vis.filter(r=>!r.done&&!r.cancelled&&!mine.includes(r)),fin=vis.filter(r=>r.done&&!r.cancelled),cx=vis.filter(r=>r.cancelled);
   return `<button class="btn lift block" data-act="startRelay">${ic('plus',20)}Start a piece</button><button class="btn ghost block mt" data-act="startProject">${ic('users',20)}Start a collab project</button><button class="btn ghost block mt" data-act="startShared">${ic('image',20)}Start a shared post</button>${sharedSections()}${projectSections()}
   ${mine.length?`<h2 class="sec mt2">Passed to you</h2>${mine.map(relayCard).join('')}`:''}
   ${open.length?`<h2 class="sec mt2">Waiting for a turn</h2>${open.map(relayCard).join('')}`:''}
@@ -1217,6 +1217,8 @@ function vRelay(id){
   if(!r.done){
     if(r.cancelled)cta=`<div class="banner">${ic('x',20)}This piece was cancelled by the person who started it.</div>`;
     else if(S.activeId&&isBlocked(r))cta=`<div class="banner">${ic('x',20)}The person who started this piece has restricted you from adding.</div>`;
+    else if(r.cloud&&r.passTo===ME.h&&r.invitationStatus==='pending')cta=`<div class="card pcard mt" style="padding:14px"><b>You’ve been passed this piece</b><p class="sub mt">Review the creation, then choose whether to continue.</p><div class="row mt" style="gap:8px"><button class="btn lift" data-act="acceptRelay" data-id="${r.id}">Accept</button><button class="btn ghost" data-act="declineRelay" data-id="${r.id}">Decline</button></div></div>`;
+    else if(r.cloud&&r.invitationStatus==='declined'&&isO)cta=`<div class="banner">The invited creator declined. The piece is safe and can be passed again.</div><button class="btn lift block mt" data-act="reassignRelay" data-id="${r.id}">Choose another creator</button>`;
     else if(canAdd(r)||!S.activeId)cta=`<button class="btn lift block" data-act="addTurn" data-id="${r.id}">Add your turn</button>`;
     else if(lastTurn(r).by===ME.h)cta=`<div class="banner">${ic('users',20)}Waiting for the next creator</div>`;
     else if(r.passTo)cta=`<div class="banner">${ic('users',20)}Waiting for @${esc(r.passTo)}</div>`;
@@ -2309,6 +2311,13 @@ async createRelay(){
 },
 async acceptRelay(d){const q=await sb.rpc('respond_to_relay',{p_relay_id:d.id,p_response:'accepted'});if(q.error)return toast(q.error.message);await loadCloudRelays();toast('Invitation accepted');render()},
 async declineRelay(d){if(!confirm('Decline this invitation?'))return;const q=await sb.rpc('respond_to_relay',{p_relay_id:d.id,p_response:'declined'});if(q.error)return toast(q.error.message);await loadCloudRelays();toast('Invitation declined');render()},
+reassignRelay(d){
+ const r=RL(d.id);if(!r||!isOwner('relay',r))return;
+ openModal(`<h2>Pass the piece again</h2><p class="sub">The previous invitation was declined. Your piece and its contributions are preserved.</p><div class="field mt"><label for="rr-pass">Choose another creator</label><select id="rr-pass"><option value="">Anyone can continue</option>${PPL.filter(q=>q.h!==ME.h).map(q=>`<option value="${q.h}">${esc(q.n)} (@${esc(q.h)})</option>`).join('')}</select></div><p class="err" id="err"></p><button class="btn block lift" data-act="confirmReassign" data-id="${r.id}">Pass it on</button>`);
+},
+async confirmReassign(d){
+ const e=$('#err');try{const handle=$('#rr-pass')?.value||'',next=handle?await relayUserId(handle):null;const q=await sb.rpc('pass_relay',{p_relay_id:d.id,p_next_user:next,p_complete:false});if(q.error)throw q.error;closeModal();await loadCloudRelays();toast('Piece passed on');render()}catch(err){if(e)e.textContent=err.message||'Could not pass the piece again.'}
+},
 addTurn(d){
  const r=RL(d.id);if(!r||!canAdd(r))return;S.file=null;S.fileUrl=null;
  const history=r.turns.map((t,i)=>`<div class="mt"><b>Contribution ${i+1} · @${esc(t.by)}</b>${turnBody(t,r.kind)}</div>`).join('');
