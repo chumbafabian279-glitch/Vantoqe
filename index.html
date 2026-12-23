@@ -435,7 +435,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 @keyframes vantoqe-icon-pulse{0%,100%{transform:scale(.94)}50%{transform:scale(1.04)}}
 @media(prefers-reduced-motion:reduce){#app-loader .loader-orbit,#app-loader img{animation:none}}
 
-/* Open Calls and recent projects: peekable horizontal card carousel */
+/* Open Calls and recent projects: restore the previous full-card horizontal layout */
 .call-feature-rail{
  display:flex!important;
  flex-direction:row!important;
@@ -447,40 +447,31 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
  overflow-x:auto!important;
  overflow-y:hidden!important;
  overscroll-behavior-x:contain;
+ overscroll-behavior-y:auto;
  -webkit-overflow-scrolling:touch;
  scroll-snap-type:x mandatory!important;
  scroll-behavior:smooth;
  scrollbar-width:none;
  touch-action:pan-y pinch-zoom!important;
- padding:10px 12px 16px;
+ padding:10px 2px 16px;
 }
 .call-feature-rail::-webkit-scrollbar{display:none}
 .call-feature-rail>.call-card,
 .call-feature-rail>.community-card{
  box-sizing:border-box!important;
  display:block!important;
- flex:0 0 86%!important;
- width:86%!important;
- min-width:86%!important;
- max-width:360px!important;
+ flex:0 0 100%!important;
+ width:100%!important;
+ min-width:100%!important;
+ max-width:100%!important;
  margin:0!important;
  scroll-snap-align:start!important;
  scroll-snap-stop:always!important;
 }
 .call-feature-rail.call-inline-rail>.call-card{
- flex:0 0 86%!important;
- width:86%!important;
- min-width:86%!important;
- max-width:360px!important;
-}
-@media(min-width:700px){
- .call-feature-rail>.call-card,
- .call-feature-rail>.community-card,
- .call-feature-rail.call-inline-rail>.call-card{
-  flex-basis:340px!important;
-  width:340px!important;
-  min-width:340px!important;
- }
+ flex:0 0 100%!important;
+ width:100%!important;
+ min-width:100%!important;
 }
 .call-card{border-radius:22px;overflow:hidden}
 .call-card .who{color:inherit;text-align:left}
