@@ -504,7 +504,7 @@ const PAL=[['#F6E4B6','#E1503A','#3F2B63'],['#D9D0EA','#2336B8','#2A2142'],['#CF
 const CATART={'Photography':'sun','Digital art':'waves','Painting & drawing':'arch','Creative writing':'type','Graphic design':'grid','Other':'portrait'};
 
 const S={
-  route:{name:'home'},stack:[],
+  route:{name:'home'},stack:[],privacy:{account:'Public',messages:'Everyone',profile:'Everyone',activity:true},
   filter:'All work',filterOpen:false,liked:new Set(),saved:new Set(),openC:new Set(),
   following:new Set(['mayaokafor','kofimensah']),q:'',cat:'All',callsTab:'open',pay:'All',chTab:'entries',
   admin:false,myVotes:new Set(),badges:[],collabs:[],responded:new Set(),file:null,fileUrl:null,pfCat:'All',
@@ -714,6 +714,7 @@ function renderInner(){
   else if(r.name==='creator')h=vProfile(person(r.id));
   else if(r.name==='profile')h=vProfile(ME);
   else if(r.name==='settings')h=vSettings();
+  else if(r.name==='privacy')h=vPrivacy();
   else if(r.name==='saved')h=vSaved();
   else if(r.name==='relay')h=vRelay(r.id);
   else if(r.name==='project')h=vProject(r.id);
@@ -762,6 +763,8 @@ function vSettings(){
   <h1 class="h1" style="margin-top:12px">Settings.</h1>
   <div class="card pcard row" style="gap:14px;margin-top:0">${avatar(ME,56)}<span class="wt" style="flex:1"><b style="font-size:18px">${esc(ME.n)}</b><span class="hd"><span class="hl">@${ME.h}</span></span></span><button class="btn sm ghost" data-act="editProfile">Edit profile</button></div>
   <button class="card th mt" data-act="savedPage">${ic('bookmark',22)}<span class="wt"><b>Saved posts</b><span class="hd">${[...S.posts,...S.relays,...S.shared,...S.projects].filter(x=>S.saved.has(x.id)).length} saved</span></span></button>
+  <h2 class="sec mt2" style="font-size:22px">Privacy</h2>
+  <button class="card th mt" data-act="privacyPage">${ic('shield',22)}<span class="wt"><b>Privacy</b><span class="hd">Account visibility, messages and activity</span></span>${ic('chevron-right',18)}</button>
   <h2 class="sec mt2" style="font-size:22px">Accounts</h2>
   <button class="btn ghost block mt" data-act="accounts">${ic('users',18)}Switch accounts</button>
   <div class="gap mt" style="gap:10px">${S.accounts.map(a=>{const act=a.id===S.activeId;return `<div class="card pcard row" style="gap:12px;margin:0;padding:14px 16px"><span class="who" style="flex:1">${avatar(act?ME:person(a.h),44)}<span class="wt"><b>${esc(act?ME.n:a.profile.n)}</b><span class="hd"><span class="hl">@${a.h}</span></span></span></span>${act?'<span class="pill mint">Active</span>':`<button class="btn sm ${a.loggedIn?'':'ghost'}" data-act="pickAcct" data-id="${a.id}">Switch</button>`}</div>`}).join('')}</div>
@@ -780,6 +783,19 @@ function vSettings(){
   <h2 class="sec mt2" style="font-size:22px">Creator tools</h2>
   <button class="btn ghost block mt2" data-act="logout" style="color:var(--err)">Log out of @${ME.h}</button>`;
 }
+
+function vPrivacy(){
+ const p=S.privacy||(S.privacy={account:'Public',messages:'Everyone',profile:'Everyone',activity:true});
+ const choice=(key,vals)=>`<div class="seg mt" style="display:grid;grid-template-columns:repeat(${vals.length},1fr);gap:6px">${vals.map(v=>`<button class="chip" data-act="privacySet" data-key="${key}" data-id="${v}" aria-pressed="${(key==='activity'?(p[key]?'On':'Off'):p[key])===v}">${v}</button>`).join('')}</div>`;
+ return `<button class="back" data-act="back">${ic('back',20)}Settings</button>
+ <h1 class="h1" style="margin-top:12px">Privacy.</h1>
+ <p class="sub">Choose who can see and contact you on Vantoqe.</p>
+ <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('lock',22)}</span><span class="wt"><b>Account privacy</b><span class="sub">A private account lets you approve who follows you.</span></span></div>${choice('account',['Public','Private'])}</div>
+ <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('message-circle',22)}</span><span class="wt"><b>Who can message you?</b><span class="sub">Choose who can start a conversation with you.</span></span></div>${choice('messages',['Everyone','Followers only'])}</div>
+ <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('user-round',22)}</span><span class="wt"><b>Who can see your profile?</b><span class="sub">Control who can view your profile and portfolio.</span></span></div>${choice('profile',['Everyone','Followers only'])}</div>
+ <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('activity',22)}</span><span class="wt"><b>Activity status</b><span class="sub">Let others know when you're active.</span></span></div>${choice('activity',['On','Off'])}</div>`;
+}
+
 function accountsModal(){
   openModal(`<h2>Accounts</h2><p class="sub" style="margin-bottom:14px">Switch between accounts on this device.</p>
   <div class="gap" style="gap:8px">${S.accounts.map(a=>{const act=a.id===S.activeId;return `<div class="row" style="gap:10px"><span class="who" style="flex:1">${avatar(act?ME:person(a.h),46)}<span class="wt"><b>${esc(act?ME.n:a.profile.n)}</b><span class="hd"><span class="hl">@${a.h}</span></span></span></span>${act?'<span class="pill mint">Active</span>':`<button class="btn sm ${a.loggedIn?'':'ghost'}" data-act="pickAcct" data-id="${a.id}">Switch</button>`}</div>`}).join('')}</div>
@@ -1572,6 +1588,8 @@ function scheduleCloudSave(){if(!cloudUser)return;clearTimeout(cloudTimer);cloud
 sb?.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_IN'&&session?.user&&!cloudUser){setTimeout(()=>finishCloudSignIn(session.user),0)}if(event==='SIGNED_OUT'){cloudUser=null}});
 const ACT={
  tab(d){if(d.sub)S.callsTab=d.sub;go({name:d.id})},
+ privacyPage(){go({name:'privacy'},true)},
+ privacySet(d){const key=d.key;if(!['account','messages','profile','activity'].includes(key))return;S.privacy=S.privacy||{account:'Public',messages:'Everyone',profile:'Everyone',activity:true};S.privacy[key]=key==='activity'?d.id==='On':d.id;render();toast('Saved')},
  back(){if(S.stack.length){const r=S.stack.pop();S.route=r;render();window.scrollTo(0,0)}else go({name:'home'})},
  creator(d){if(!person(d.id)){toast('This account is no longer available.');return}go(d.id===ME.h?{name:'profile'}:{name:'creator',id:d.id},true)},
  follow(d){const on=!S.following.has(d.id);on?S.following.add(d.id):S.following.delete(d.id);if(on)notifyAcct(d.id,`${ME.n} started following you.`);toast(on?'Following '+person(d.id).n:'Unfollowed');render()},
