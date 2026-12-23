@@ -400,6 +400,27 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 #modal.comments-mode .comment-reply-form{display:flex;gap:8px;align-items:center;padding:6px 0 10px 48px}
 #modal.comments-mode .comment-reply-form input{flex:1;min-width:0;padding:10px 13px;font-size:12px}
 #modal.comments-mode .comment-send.reply-send{width:38px;height:38px;min-width:38px}
+/* Threaded comments: lock the page, scroll only the panel, keep composer fixed */
+#modal.comments-mode .scrim{position:fixed;inset:0;touch-action:none}
+#modal.comments-mode .sheet{touch-action:pan-y;overscroll-behavior:contain}
+#modal.comments-mode .comment-list,#modal.comments-mode .thread-list{overscroll-behavior:contain;touch-action:pan-y;min-height:0}
+#modal.comments-mode .thread-head{display:flex;align-items:center;gap:12px;flex:none;padding:0 42px 14px 0;border-bottom:1px solid #eee}
+#modal.comments-mode .thread-head>div{display:grid;gap:3px}
+#modal.comments-mode .thread-head b{font-size:16px}
+#modal.comments-mode .thread-head small{font-size:11px;color:#888}
+#modal.comments-mode .thread-back{width:42px;height:42px;min-width:42px;border-radius:50%;display:grid;place-items:center;background:#f4f4f5;color:#24212a}
+#modal.comments-mode .thread-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:16px;padding:16px 2px}
+#modal.comments-mode .thread-root{padding:12px 14px;border-radius:14px;background:#f6f5f4;font-size:13px}
+#modal.comments-mode .thread-root p{margin:5px 0 0;line-height:1.45}
+#modal.comments-mode .thread-reply{display:flex;align-items:flex-start;gap:10px;font-size:13px}
+#modal.comments-mode .thread-reply .av{flex:none;width:34px!important;height:34px!important}
+#modal.comments-mode .thread-reply>div{min-width:0;display:grid;gap:4px}
+#modal.comments-mode .thread-reply p{margin:0;color:#444;line-height:1.45;overflow-wrap:anywhere}
+#modal.comments-mode .comment-replies-link{display:block;margin:3px 0 0 48px;text-align:left;color:#8b8790;font-size:11px;min-height:28px}
+#modal.comments-mode .thread-compose{flex:none;position:relative;bottom:auto;background:#fff;padding-bottom:env(safe-area-inset-bottom)}
+#modal.comments-mode .comment-compose{position:relative;flex:none}
+#modal.comments-mode .comment-compose input{min-width:0}
+#modal.comments-mode .comment-item .av{flex:none}
 /* Vantoqe loading screen */
 #app-loader{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:var(--bg,#F6F1EA);opacity:1;visibility:visible;transition:opacity .28s ease,visibility .28s ease}
 #app-loader.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
@@ -1601,34 +1622,44 @@ function vProfile(p){
 /* modals */
 const commentLikeState=window.__vantoqeCommentLikes||(window.__vantoqeCommentLikes={});
 const commentReplyCache=window.__vantoqeCommentReplies||(window.__vantoqeCommentReplies={});
+const commentProfileCache=window.__vantoqeCommentProfiles||(window.__vantoqeCommentProfiles={});
+let activeCommentThread=null;
 async function loadCommentReplies(rows,type,prefix){
  const refs=rows.map((r,i)=>String(r.id||i));if(!refs.length||!sb)return;
  const {data,error}=await sb.from('comment_replies').select('id,parent_comment_ref,user_id,body,created_at').eq('parent_comment_type',type).in('parent_comment_ref',refs).order('created_at',{ascending:true});
  if(error){console.warn('Replies load failed',error.message);return}
- const all=data||[],ids=[...new Set(all.map(x=>x.user_id))];let pm=new Map();
- if(ids.length){const q=await sb.from('profiles').select('id,username').in('id',ids);pm=new Map((q.data||[]).map(x=>[x.id,x.username||'creator']))}
- refs.forEach(ref=>{commentReplyCache[type+':'+ref]=all.filter(x=>x.parent_comment_ref===ref).map(x=>({...x,username:pm.get(x.user_id)||'creator'}))});
- rows.forEach((r,i)=>{const key=prefix+':'+String(r.id||i),el=document.querySelector('[data-comment-row="'+CSS.escape(key)+'"] .comment-replies');if(el)el.innerHTML=commentRepliesHtml(type,String(r.id||i))});
+ const all=data||[],ids=[...new Set(all.map(x=>x.user_id))];
+ if(ids.length){const q=await sb.from('profiles').select('id,username,display_name,avatar_url').in('id',ids);(q.data||[]).forEach(p=>commentProfileCache[p.id]={h:p.username||'creator',n:p.display_name||p.username||'Creator',img:p.avatar_url||null})}
+ refs.forEach(ref=>{commentReplyCache[type+':'+ref]=all.filter(x=>x.parent_comment_ref===ref).map(x=>({...x,...(commentProfileCache[x.user_id]||{h:'creator',n:'Creator',img:null})}))});
+ rows.forEach((r,i)=>{const key=prefix+':'+String(r.id||i),el=document.querySelector('[data-comment-row="'+CSS.escape(key)+'"] .comment-replies-link');if(el){const n=(commentReplyCache[type+':'+String(r.id||i)]||[]).length;el.textContent=n?n+' replies':'Reply'}});
 }
-function commentRepliesHtml(type,ref){return (commentReplyCache[type+':'+ref]||[]).map(r=>'<div class="comment-reply"><b>@'+esc(r.username)+'</b> '+esc(r.body)+'</div>').join('')}
+function commentRepliesHtml(type,ref){return (commentReplyCache[type+':'+ref]||[]).map(r=>'<div class="thread-reply">'+avatar(r,34)+'<div><b>'+esc(r.n||r.username||'Creator')+'</b><p>'+esc(r.body)+'</p></div></div>').join('')}
 function openCommentReply(d){
  if(!cloudUser){toast('Sign in to reply.');return}
- const row=document.querySelector('[data-comment-row="'+CSS.escape(d.key)+'"]');if(!row)return;
- if(row.querySelector('.comment-reply-form')){row.querySelector('.comment-reply-form').remove();return}
- const form=document.createElement('div');form.className='comment-reply-form';
- form.innerHTML='<input maxlength="1000" placeholder="Write a reply…" aria-label="Write a reply"><button class="comment-send reply-send" data-act="commentReplySend" data-type="'+d.type+'" data-comment-ref="'+esc(d.commentRef)+'" data-key="'+esc(d.key)+'" aria-label="Send reply">'+ic('send',17)+'</button>';
- row.appendChild(form);form.querySelector('input').focus();
+ const rootRow=document.querySelector('[data-comment-row="'+CSS.escape(d.key)+'"] .comment-item');
+ if(!rootRow)return;
+ const rootText=rootRow.querySelector('.comment-text')?.textContent||'';
+ const rootName=rootRow.querySelector('.cmt-author b')?.textContent||'Creator';
+ const cacheKey=d.type+':'+String(d.commentRef),replies=commentReplyCache[cacheKey]||[];
+ activeCommentThread={...d,rootText,rootName};
+ openModal('<div class="thread-head"><button class="thread-back" data-act="commentThreadBack" aria-label="Back to comments">'+ic('arrow-left',20)+'</button><div><b>Replies</b><small>'+replies.length+' replies</small></div></div><div class="thread-list" id="comment-thread-list"><div class="thread-root"><b>'+esc(rootName)+'</b><p>'+esc(rootText)+'</p></div>'+commentRepliesHtml(d.type,String(d.commentRef))+'</div>'+(cloudUser?'<div class="comment-compose thread-compose"><div class="inline"><input id="comment-thread-input" maxlength="1000" placeholder="Write a reply…" aria-label="Write a reply"><button class="comment-send" data-act="commentReplySend" data-type="'+d.type+'" data-comment-ref="'+esc(d.commentRef)+'" data-key="'+esc(d.key)+'" aria-label="Send reply">'+ic('send',19)+'</button></div></div>':''));
+ $('#modal').classList.add('comments-mode','thread-mode');
 }
 async function sendCommentReply(d){
  if(!cloudUser||!sb){toast('Sign in to reply.');return}
- const row=document.querySelector('[data-comment-row="'+CSS.escape(d.key)+'"]'),body=row?.querySelector('.comment-reply-form input')?.value.trim();if(!body)return toast('Write a reply first.');
+ const body=$('#comment-thread-input')?.value.trim();if(!body)return toast('Write a reply first.');
+ const button=$('#modal [data-act="commentReplySend"]');if(button)button.disabled=true;
  const q=await sb.from('comment_replies').insert({parent_comment_ref:String(d.commentRef),parent_comment_type:d.type,user_id:cloudUser.id,body:body.slice(0,1000)}).select('id,parent_comment_ref,user_id,body,created_at').single();
- if(q.error){toast('Could not send reply: '+q.error.message);return}
- const p=await sb.from('profiles').select('username').eq('id',cloudUser.id).maybeSingle(),k=d.type+':'+String(d.commentRef);
- commentReplyCache[k]=commentReplyCache[k]||[];commentReplyCache[k].push({...q.data,username:p.data?.username||'you'});
- const el=row?.querySelector('.comment-replies');if(el)el.innerHTML=commentRepliesHtml(d.type,String(d.commentRef));
- row?.querySelector('.comment-reply-form')?.remove();toast('Reply posted');
+ if(q.error){if(button)button.disabled=false;toast('Could not send reply: '+q.error.message);return}
+ const p=await sb.from('profiles').select('id,username,display_name,avatar_url').eq('id',cloudUser.id).maybeSingle();
+ const profile=p.data?{h:p.data.username||'you',n:p.data.display_name||p.data.username||'You',img:p.data.avatar_url||null}:{h:'you',n:'You',img:null};
+ commentProfileCache[cloudUser.id]=profile;
+ const k=d.type+':'+String(d.commentRef);commentReplyCache[k]=commentReplyCache[k]||[];commentReplyCache[k].push({...q.data,...profile});
+ if(activeCommentThread){activeCommentThread={...activeCommentThread};const list=$('#comment-thread-list');if(list)list.innerHTML='<div class="thread-root"><b>'+esc(activeCommentThread.rootName)+'</b><p>'+esc(activeCommentThread.rootText)+'</p></div>'+commentRepliesHtml(d.type,String(d.commentRef));const small=$('#modal .thread-head small');if(small)small.textContent=commentReplyCache[k].length+' replies'}
+ const row=document.querySelector('[data-comment-row="'+CSS.escape(d.key)+'"] .comment-replies-link');if(row)row.textContent=commentReplyCache[k].length+' replies';
+ const input=$('#comment-thread-input');if(input)input.value='';toast('Reply posted');
 }
+function returnToCommentPanel(){const t=activeCommentThread;if(!t)return;activeCommentThread=null;if(t.type==='post'){const id=t.key.split(':')[1];showPostComments(id)}else{const bits=t.key.split(':');showCommunityComments(bits[1],bits.slice(2,-1).join(':')||t.contentId)}}
 
 async function loadCommentLikes(rows,type,prefix){
  const refs=rows.map((r,i)=>String(r.id||i));if(!refs.length)return;
@@ -1639,26 +1670,28 @@ async function loadCommentLikes(rows,type,prefix){
  rows.forEach((r,i)=>{const key=prefix+':'+String(r.id||i),btn=list.querySelector('[data-key="'+CSS.escape(key)+'"]');if(!btn)return;const state=commentLikeState[key]||{count:0,liked:false};btn.setAttribute('aria-pressed',String(state.liked));const n=btn.querySelector('small');if(n)n.textContent=state.count});
 }
 function commentRowHtml(row,idx,kind){
- const p=person(row.h||row.user_id||'')||person(''),handle=row.h||row.username||'creator';
- const ref=String(row.id||idx),key=kind+':'+ref,type=kind.startsWith('community:')?'community':'post',state=commentLikeState[key]||{count:Number(row.likes||0),liked:false},liked=state.liked,count=state.count;
- return '<div class="comment-item-wrap" data-comment-row="'+esc(key)+'"><div class="comment-item">'+avatar(p,38)+'<span class="cmt-author"><b>'+esc(row.n||p?.n||handle)+'</b><span class="comment-text">'+esc(row.t||row.body||'')+'</span><span class="comment-meta">Just now · <button class="comment-reply-trigger" data-act="commentReply" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" data-key="'+esc(key)+'">Reply</button></span></span><button class="comment-heart" data-act="commentHeart" data-key="'+esc(key)+'" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" aria-pressed="'+liked+'" aria-label="Like comment">'+ic('heart',18)+'<small>'+count+'</small></button></div><div class="comment-replies">'+commentRepliesHtml(type,ref)+'</div></div>';
+ const handle=row.h||row.username||'creator',p=row.profile||person(handle)||{h:handle,n:row.n||handle,img:null};
+ const ref=String(row.id||idx),key=kind+':'+ref,type=kind.startsWith('community:')?'community':'post',state=commentLikeState[key]||{count:Number(row.likes||0),liked:false},liked=state.liked,count=state.count,replyCount=(commentReplyCache[type+':'+ref]||[]).length;
+ return '<div class="comment-item-wrap" data-comment-row="'+esc(key)+'"><div class="comment-item">'+avatar(p,38)+'<span class="cmt-author"><b>'+esc(row.n||p.n||handle)+'</b><span class="comment-text">'+esc(row.t||row.body||'')+'</span><span class="comment-meta">Just now · <button class="comment-reply-trigger" data-act="commentReply" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" data-key="'+esc(key)+'">Reply</button></span></span><button class="comment-heart" data-act="commentHeart" data-key="'+esc(key)+'" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" aria-pressed="'+liked+'" aria-label="Like comment">'+ic('heart',18)+'<small>'+count+'</small></button></div><button class="comment-replies-link" data-act="commentReply" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" data-key="'+esc(key)+'">'+(replyCount?replyCount+' replies':'Reply')+'</button></div>';
 }
-function showPostComments(id){
+async function showPostComments(id){
  const post=S.posts.find(x=>String(x.id)===String(id));if(!post)return;
- const rows=post.cm||[];
- openModal('<div class="comment-head"><h2>Comments</h2><span class="comment-count">'+rows.length+'</span></div><div class="comment-list" id="post-comment-list">'+(rows.map((x,i)=>commentRowHtml(x,i,'post:'+id)).join('')||'<div class="comment-empty">Be the first to comment.</div>')+'</div>'+(S.activeId?'<div class="comment-compose"><div class="inline"><input id="post-comment-input" maxlength="240" placeholder="Add a comment…" aria-label="Add a comment"><button class="comment-send" data-act="addComment" data-id="'+esc(id)+'" aria-label="Post comment">'+ic('send',19)+'</button></div></div>':'<div class="comment-compose"><p class="sub">Sign in to join the conversation.</p></div>'));
+ let rows=[];
+ if(sb){const q=await sb.from('post_comments').select('id,post_id,user_id,body,created_at').eq('post_id',String(id)).order('created_at',{ascending:true});if(q.error){toast('Could not load comments: '+q.error.message);return}rows=q.data||[];const ids=[...new Set(rows.map(x=>x.user_id))];if(ids.length){const p=await sb.from('profiles').select('id,username,display_name,avatar_url').in('id',ids);(p.data||[]).forEach(x=>commentProfileCache[x.id]={h:x.username||'creator',n:x.display_name||x.username||'Creator',img:x.avatar_url||null})}}
+ const mapped=rows.map(x=>({...x,h:commentProfileCache[x.user_id]?.h||'creator',n:commentProfileCache[x.user_id]?.n||'Creator',profile:commentProfileCache[x.user_id]||null}));
+ openModal('<div class="comment-head"><h2>Comments</h2><span class="comment-count">'+rows.length+'</span></div><div class="comment-list" id="post-comment-list">'+(mapped.map((x,i)=>commentRowHtml(x,i,'post:'+id)).join('')||'<div class="comment-empty">Be the first to comment.</div>')+'</div>'+(cloudUser?'<div class="comment-compose"><div class="inline"><input id="post-comment-input" maxlength="1000" placeholder="Add a comment…" aria-label="Add a comment"><button class="comment-send" data-act="addComment" data-id="'+esc(id)+'" aria-label="Post comment">'+ic('send',19)+'</button></div></div>':'<div class="comment-compose"><p class="sub">Sign in to join the conversation.</p></div>'));
  $('#modal').classList.add('comments-mode');
  if(sb&&cloudUser)loadCommentLikes(rows,'post','post:'+id);
  if(sb)loadCommentReplies(rows,'post','post:'+id);
 }
-function showCommunityComments(type,id){
+async function showCommunityComments(type,id){
  const rows=communityRows.filter(x=>x.content_type===type&&x.content_id===String(id)&&x.action_type==='comment').sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
- const profiles=rows.map(x=>person(x.user_id)||{h:'creator',n:'Creator'});
- openModal('<div class="comment-head"><h2>Comments</h2><span class="comment-count">'+rows.length+'</span></div><div class="comment-list" id="community-comment-list">'+(rows.map((x,i)=>commentRowHtml({id:x.id,user_id:x.user_id,n:profiles[i]?.n||'Creator',h:profiles[i]?.h||'creator',body:x.body},i,'community:'+type+':'+id)).join('')||'<div class="comment-empty">Be the first to comment.</div>')+'</div>'+(cloudUser?'<div class="comment-compose"><div class="inline"><input id="community-comment-input" maxlength="1000" placeholder="Add a comment…" aria-label="Add a comment"><button class="comment-send" data-act="communityCommentAdd" data-type="'+type+'" data-id="'+esc(id)+'" aria-label="Post comment">'+ic('send',19)+'</button></div></div>':'<div class="comment-compose"><p class="sub">Sign in to join the conversation.</p></div>'));
+ const ids=[...new Set(rows.map(x=>x.user_id))];if(ids.length&&sb){const p=await sb.from('profiles').select('id,username,display_name,avatar_url').in('id',ids);(p.data||[]).forEach(x=>commentProfileCache[x.id]={h:x.username||'creator',n:x.display_name||x.username||'Creator',img:x.avatar_url||null})}
+ const mapped=rows.map(x=>({...x,h:commentProfileCache[x.user_id]?.h||'creator',n:commentProfileCache[x.user_id]?.n||'Creator',profile:commentProfileCache[x.user_id]||null}));
+ openModal('<div class="comment-head"><h2>Comments</h2><span class="comment-count">'+rows.length+'</span></div><div class="comment-list" id="community-comment-list">'+(mapped.map((x,i)=>commentRowHtml(x,i,'community:'+type+':'+id)).join('')||'<div class="comment-empty">Be the first to comment.</div>')+'</div>'+(cloudUser?'<div class="comment-compose"><div class="inline"><input id="community-comment-input" maxlength="1000" placeholder="Add a comment…" aria-label="Add a comment"><button class="comment-send" data-act="communityCommentAdd" data-type="'+type+'" data-id="'+esc(id)+'" aria-label="Post comment">'+ic('send',19)+'</button></div></div>':'<div class="comment-compose"><p class="sub">Sign in to join the conversation.</p></div>'));
  $('#modal').classList.add('comments-mode');
  if(sb&&cloudUser)loadCommentLikes(rows,'community','community:'+type+':'+id);
  if(sb)loadCommentReplies(rows,'community','community:'+type+':'+id);
- if(rows.length){const ids=[...new Set(rows.map(x=>x.user_id))];sb.from('profiles').select('id,username,display_name,avatar_url').in('id',ids).then(({data})=>{if(!$('#modal').classList.contains('comments-mode'))return;const map=new Map((data||[]).map(p=>[p.id,p]));const list=$('#community-comment-list');if(list)list.innerHTML=rows.map((x,i)=>{const p=map.get(x.user_id)||{};return commentRowHtml({id:x.id,user_id:x.user_id,h:p.username||'creator',n:p.display_name||p.username||'Creator',body:x.body},i,'community:'+type+':'+id)}).join('')})}
 }
 function openModal(html){
   const m=$('#modal');m.innerHTML=`<div class="scrim" data-act="closeModal"></div><div class="sheet" role="dialog" aria-modal="true"><button class="ibtn x" data-act="closeModal" aria-label="Close">${ic('x',22)}</button>${html}</div>`;
@@ -1798,15 +1831,16 @@ async communityCommentAdd(d){
  if(!cloudUser||!sb){toast('Sign in to comment.');return}
  const input=$('#community-comment-input'),body=input?.value.trim();if(!body)return toast('Write a comment first.');
  const r=await sb.from('community_interactions').insert({content_type:d.type,content_id:String(d.id),user_id:cloudUser.id,action_type:'comment',body:body.slice(0,1000)}).select().single();
- if(r.error){toast('Could not post your comment: '+r.error.message);return}communityRows.push(r.data);showCommunityComments(d.type,d.id);toast('Comment posted');
+ if(r.error){toast('Could not post your comment: '+r.error.message);return}communityRows.push(r.data);await showCommunityComments(d.type,d.id);toast('Comment posted');
 },
 commentReply(d){openCommentReply(d)},
+commentThreadBack(){returnToCommentPanel()},
 async commentReplySend(d){await sendCommentReply(d)},
 async commentHeart(d){if(!cloudUser||!sb){toast('Sign in to like a comment.');return}const key=d.key,ref=String(d.commentRef),state=commentLikeState[key]||{count:0,liked:false};if(state.liked){const r=await sb.from('comment_likes').delete().eq('comment_type',d.type).eq('comment_ref',ref).eq('user_id',cloudUser.id);if(r.error){toast('Could not remove your like.');return}commentLikeState[key]={count:Math.max(0,state.count-1),liked:false}}else{const r=await sb.from('comment_likes').insert({comment_type:d.type,comment_ref:ref,user_id:cloudUser.id});if(r.error&&r.error.code!=='23505'){toast('Could not like this comment: '+r.error.message);return}commentLikeState[key]={count:state.count+(r.error?0:1),liked:true}}const b=document.querySelector('[data-key="'+CSS.escape(key)+'"]');if(b){b.setAttribute('aria-pressed',String(commentLikeState[key].liked));const n=b.querySelector('small');if(n)n.textContent=commentLikeState[key].count}},
 communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.title||'A project on Vantoqe')+' — discover it on Vantoqe.';if(navigator.share){navigator.share({title:d.title||'Vantoqe',text,url}).catch(()=>{});return}if(navigator.clipboard?.writeText)navigator.clipboard.writeText(text+' '+url).then(()=>toast('Link copied'),()=>toast('Could not copy link'));else toast(url)}, 
  save(d){S.saved.has(d.id)?(S.saved.delete(d.id),toast('Removed from saved')):(S.saved.add(d.id),toast('Saved'));render()},
  toggleC(d){showPostComments(d.id)},
- addComment(d){const i=$('#post-comment-input')||$('#cm-'+d.id),t=i?.value.trim();if(!t)return toast('Write a comment first.');const q=S.posts.find(p=>String(p.id)===String(d.id));if(!q)return;q.cm=q.cm||[];q.cm.push({id:'c'+Date.now()+Math.random().toString(36).slice(2,5),h:ME.h,t});if(q.by!==ME.h)notifyAcct(q.by,`${ME.n} commented on “${q.title||'your post'}”.`);showPostComments(d.id)},
+ async addComment(d){if(!cloudUser||!sb){toast('Sign in to comment.');return}const input=$('#post-comment-input'),body=input?.value.trim();if(!body)return toast('Write a comment first.');const b=$('#modal [data-act="addComment"]');if(b)b.disabled=true;const q=await sb.from('post_comments').insert({post_id:String(d.id),user_id:cloudUser.id,body:body.slice(0,1000)}).select('id').single();if(q.error){if(b)b.disabled=false;toast('Could not post comment: '+q.error.message);return}await showPostComments(d.id);toast('Comment posted')},
  filterToggle(){S.filterOpen=!S.filterOpen;render()},
  setFilter(d){S.filter=d.id;S.filterOpen=false;render()},
  setCat(d){S.cat=d.id;render()},
