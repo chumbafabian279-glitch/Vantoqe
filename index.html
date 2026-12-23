@@ -435,35 +435,42 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 @keyframes vantoqe-icon-pulse{0%,100%{transform:scale(.94)}50%{transform:scale(1.04)}}
 @media(prefers-reduced-motion:reduce){#app-loader .loader-orbit,#app-loader img{animation:none}}
 
-/* Open Calls and recent projects: vertical stacked cards */
+/* Open Calls and recent projects: true horizontal swipe rail */
 .call-feature-rail{
  display:flex!important;
- flex-direction:column!important;
+ flex-direction:row!important;
  flex-wrap:nowrap!important;
- align-items:stretch;
- gap:14px;
- width:100%;
- max-width:100%;
- overflow:visible!important;
- overflow-x:visible!important;
- overflow-y:visible!important;
- padding:10px 2px 16px;
- touch-action:pan-y!important;
+ align-items:stretch!important;
+ gap:14px!important;
+ width:100%!important;
+ max-width:100%!important;
+ overflow-x:auto!important;
+ overflow-y:hidden!important;
+ padding:10px 2px 16px!important;
+ touch-action:pan-x pan-y!important;
+ -webkit-overflow-scrolling:touch!important;
+ scroll-snap-type:x mandatory!important;
+ scroll-padding-inline:2px!important;
+ overscroll-behavior-x:contain!important;
+ scrollbar-width:none!important;
 }
+.call-feature-rail::-webkit-scrollbar{display:none!important}
 .call-feature-rail>.call-card,
 .call-feature-rail>.community-card{
  box-sizing:border-box!important;
  display:block!important;
- flex:0 0 auto!important;
+ flex:0 0 100%!important;
  width:100%!important;
- min-width:0!important;
+ min-width:100%!important;
  max-width:100%!important;
  margin:0!important;
+ scroll-snap-align:start!important;
+ scroll-snap-stop:always!important;
 }
 .call-feature-rail.call-inline-rail>.call-card{
- flex:0 0 auto!important;
+ flex:0 0 100%!important;
  width:100%!important;
- min-width:0!important;
+ min-width:100%!important;
  max-width:100%!important;
 }
 .call-card{border-radius:22px;overflow:hidden}
@@ -471,13 +478,13 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .call-card .btn{min-height:42px}
 .community-card{display:block}
 
-/* Compact community actions: like, comment and share together; repost directly below */
+/* Keep Like, Comment and Share close together in one compact row */
 .community-actions{
- display:grid!important;
- grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ display:flex!important;
+ flex-wrap:wrap!important;
  align-items:center!important;
- column-gap:8px!important;
- row-gap:6px!important;
+ justify-content:flex-start!important;
+ gap:8px 22px!important;
  border-top:1px solid var(--line);
  margin-top:12px;
  padding:12px 0 2px;
@@ -487,12 +494,13 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
  align-items:center!important;
  justify-content:flex-start!important;
  gap:6px!important;
+ flex:0 0 auto!important;
  min-width:0!important;
  white-space:nowrap!important;
 }
 .community-actions>.act:nth-child(4){
- grid-column:1!important;
- grid-row:2!important;
+ flex-basis:100%!important;
+ margin-top:8px!important;
 }
 </style>
 </head>
