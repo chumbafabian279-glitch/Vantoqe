@@ -470,6 +470,30 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .call-card .who{color:inherit;text-align:left}
 .call-card .btn{min-height:42px}
 .community-card{display:block}
+
+/* Community actions follow the reference: like, comment and share on row one; repost below */
+.community-actions{
+ display:grid!important;
+ grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ align-items:center!important;
+ column-gap:12px!important;
+ row-gap:22px!important;
+ border-top:1px solid var(--line);
+ margin-top:12px;
+ padding:14px 0 4px;
+}
+.community-actions>.act{
+ display:inline-flex!important;
+ align-items:center!important;
+ justify-content:flex-start!important;
+ gap:6px!important;
+ min-width:0!important;
+ white-space:nowrap!important;
+}
+.community-actions>.act:nth-child(4){
+ grid-column:1!important;
+ grid-row:2!important;
+}
 </style>
 </head>
 <body>
