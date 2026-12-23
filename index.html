@@ -865,8 +865,8 @@ function postCard(p){
 }
 function vHome(){
   const list=S.posts.filter(p=>S.filter==='All work'||p.cat===S.filter).sort((a,b)=>{const k=p=>p.by===ME.h?0:S.following.has(p.by)?1:2;return k(a)-k(b)});
-  const mixed=[];list.forEach((p,i)=>{mixed.push(postCard(p));if((i+1)%3===0){const call=S.opps[Math.floor(i/3)%Math.max(1,S.opps.length)];if(call)mixed.push(callCard(call));}});
-  if(list.length&&S.opps.length&&list.length%3!==0)mixed.push(callCard(S.opps[0]));
+  const mixed=[];let callsRailAdded=false;list.forEach((p,i)=>{mixed.push(postCard(p));if((i+1)%3===0&&!callsRailAdded&&S.opps.length){mixed.push('<div class="call-feature-rail call-inline-rail" aria-label="More open calls">'+S.opps.map(o=>callCard(o)).join('')+'</div>');callsRailAdded=true;}});
+  if(list.length&&S.opps.length&&!callsRailAdded)mixed.push('<div class="call-feature-rail call-inline-rail" aria-label="More open calls">'+S.opps.map(o=>callCard(o)).join('')+'</div>');
   return `  ${storiesRail()}
   ${featuredCalls()}
   ${shortsRail()}
