@@ -343,6 +343,44 @@ function go(route,push){
   render();window.scrollTo(0,0);
 }
 
+/* Horizontal page swiping: one deliberate left/right gesture changes one main page. */
+const PAGE_SWIPES=['home','explore','calls','activity','messages','profile'];
+let pageSwipeStart=null,pageSwipeLocked=false;
+function pageSwipeAllowed(target){
+  if(S.auth||$('#modal')?.classList.contains('on')||SV.on)return false;
+  if(!PAGE_SWIPES.includes(S.route.name))return false;
+  if(target.closest('input,textarea,select,button,a,[contenteditable="true"],video,audio,.svfeed,.carousel,.hscroll,.horizontal-scroll,[data-no-page-swipe]'))return false;
+  return true;
+}
+function pageSwipeStartAt(e){
+  if(!pageSwipeAllowed(e.target))return;
+  const t=e.touches[0];pageSwipeStart={x:t.clientX,y:t.clientY};pageSwipeLocked=false;
+}
+function pageSwipeMove(e){
+  if(!pageSwipeStart)return;
+  const t=e.touches[0],dx=t.clientX-pageSwipeStart.x,dy=t.clientY-pageSwipeStart.y;
+  if(!pageSwipeLocked&&Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.25)pageSwipeLocked=true;
+  if(pageSwipeLocked)e.preventDefault();
+}
+function pageSwipeEnd(e){
+  if(!pageSwipeStart)return;
+  const t=e.changedTouches[0],dx=t.clientX-pageSwipeStart.x,dy=t.clientY-pageSwipeStart.y;
+  pageSwipeStart=null;
+  if(!pageSwipeLocked||Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.35)return;
+  const current=PAGE_SWIPES.indexOf(S.route.name),next=current+(dx<0?1:-1);
+  if(next<0||next>=PAGE_SWIPES.length)return;
+  const view=$('#view');
+  view.classList.remove('swipe-next','swipe-prev');
+  void view.offsetWidth;
+  view.classList.add(dx<0?'swipe-next':'swipe-prev');
+  go({name:PAGE_SWIPES[next]});
+  setTimeout(()=>view.classList.remove('swipe-next','swipe-prev'),320);
+}
+document.addEventListener('touchstart',pageSwipeStartAt,{passive:true});
+document.addEventListener('touchmove',pageSwipeMove,{passive:false});
+document.addEventListener('touchend',pageSwipeEnd,{passive:true});
+document.addEventListener('touchcancel',()=>{pageSwipeStart=null;pageSwipeLocked=false},{passive:true});
+
 /* log in / create account */
 function vAuth(){
   const a=S.auth,up=a.mode==='up';
