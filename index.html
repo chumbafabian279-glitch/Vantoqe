@@ -634,7 +634,8 @@ const PPL=[
 {h:'sadebello',n:'Sade Bello',sp:['Portraits'],cat:'Photography',bio:'New here. Portraits of people at work in Lagos markets.',f:212,loc:'Lagos',isNew:1,link:'',av:{k:'portrait',c:['#D9D0EA','#E1503A','#2A2142']}},
 {h:'nanaamoah',n:'Nana Amoah',sp:['Flash fiction'],cat:'Creative writing',bio:'Very short stories about very ordinary days.',f:88,loc:'Kumasi',isNew:1,link:'',av:{k:'type',c:['#F5CB5C','#3F2B63','#2A2142'],t:'N'}}
 ];
-const person=h=>(S.activeId&&h===ME.h)?ME:PPL.find(p=>p.h===h);
+const cloudActivityPeople=new Map();
+const person=h=>(S.activeId&&h===ME.h)?ME:(cloudActivityPeople.get(h)||PPL.find(p=>p.h===h));
 const CATS=['Photography','Digital art','Painting & drawing','Creative writing','Graphic design','Objects & craft'];
 const PAL=[['#F6E4B6','#E1503A','#3F2B63'],['#D9D0EA','#2336B8','#2A2142'],['#CFE6D8','#F5CB5C','#3F2B63'],['#F4C9BA','#7A4B8C','#2A2142']];
 const CATART={'Photography':'sun','Digital art':'waves','Painting & drawing':'arch','Creative writing':'type','Graphic design':'grid','Other':'portrait'};
@@ -1520,7 +1521,7 @@ function vChallenge(id){
 /* activity + messages */
 function noteKind(n){
   const t=(n.text||'').toLowerCase(),type=n.notificationType||'';
-  if(type==='collaboration_request'||n.pending||/invited you to collaborate|collaboration request|photo and poem/.test(t))return {i:'users',k:'mint',g:'req'};
+  if(type==='collaboration_request'||type==='collaboration_response'||n.pending||/invited you to collaborate|collaboration request|photo and poem/.test(t))return {i:'users',k:'mint',g:'req'};
   if(type==='message'||/message/.test(t))return {i:'mail',k:'mint',g:'msg'};
   if(type==='follow'||/following you/.test(t))return {i:'users',k:'coral',g:'ppl'};
   if(type==='like'||/liked/.test(t))return {i:'heart',k:'coral',g:'ppl'};
@@ -1594,7 +1595,7 @@ function vNotification(id){
  const n=S.notes.find(x=>String(x.id)===String(id));if(!n)return '<button class="back" data-act="back">Back</button><p class="sub mt">This activity is no longer available.</p>';
  const q=n.from&&person(n.from),d=S.activityDetail,collab=n.targetType==='collaboration_request'||!!n.pending,pending=n.targetType==='collaboration_request'?!!d&&d.status==='pending':!!n.pending;
  const actor=q?`<div class="row mt" style="gap:12px;align-items:center">${avatar(q,58)}<div><b>${esc(q.n)}</b><p class="sub">@${esc(q.h)}</p></div></div>`:'';
- const detail=collab?`<div class="card pcard mt" style="padding:16px"><span class="pill ${pending?'gold':(d?.status==='accepted'||n.status==='Accepted')?'mint':'lav'}">${esc(d?.status||n.status||'Pending')}</span><h2 class="sec mt">Collaboration request</h2><p class="mt">${esc(d?.message||n.text||'You have been invited to collaborate.')}</p>${d?.title?`<p class="sub mt">${esc(d.title)}</p>`:''}${pending?(n.targetType==='collaboration_request'?`<div class="row mt" style="gap:8px"><button class="btn lift" data-act="respondCollabRequest" data-id="${esc(d.id)}" data-v="accept">Accept</button><button class="btn ghost" data-act="respondCollabRequest" data-id="${esc(d.id)}" data-v="decline">Decline</button></div>`:`<div class="row mt" style="gap:8px"><button class="btn lift" data-act="collab" data-id="${esc(n.id)}" data-v="accept">Accept</button><button class="btn ghost" data-act="collab" data-id="${esc(n.id)}" data-v="decline">Decline</button></div>`):''}</div>`:`<div class="card pcard mt" style="padding:16px"><p>${esc(n.text)}</p><p class="sub mt">${n.targetType==='relay'?'Open the shared piece to see its latest update.':n.targetType==='post'?'Open the related post and conversation.':n.targetType==='thread'?'Open your conversation.':'View the related creator or activity.'}</p>${n.targetType==='relay'||n.targetType==='post'||n.targetType==='thread'||n.targetType==='profile'?`<button class="btn lift block mt" data-act="openActivityTarget" data-id="${esc(n.id)}">Open related item</button>`:''}</div>`;
+ const detail=collab?`<div class="card pcard mt" style="padding:16px"><span class="pill ${pending?'gold':(d?.status==='accepted'||n.status==='Accepted')?'mint':'lav'}">${esc(d?.status||n.status||'Pending')}</span><h2 class="sec mt">Collaboration request</h2><p class="mt">${esc(d?.message||n.text||'You have been invited to collaborate.')}</p>${d?.title?`<p class="sub mt">${esc(d.title)}</p>`:''}${pending?(n.targetType==='collaboration_request'?`<div class="row mt" style="gap:8px"><button class="btn lift" data-act="respondCollabRequest" data-id="${esc(d.id)}" data-v="accept">Accept</button><button class="btn ghost" data-act="respondCollabRequest" data-id="${esc(d.id)}" data-v="decline">Decline</button></div>`:`<div class="row mt" style="gap:8px"><button class="btn lift" data-act="collab" data-id="${esc(n.id)}" data-v="accept">Accept</button><button class="btn ghost" data-act="collab" data-id="${esc(n.id)}" data-v="decline">Decline</button></div>`):''}</div>`:`<div class="card pcard mt" style="padding:16px"><p>${esc(n.text)}</p><p class="sub mt">${n.targetType==='relay'?'Open the shared piece to see its latest update.':n.targetType==='post'?'Open the related post and conversation.':n.targetType==='thread'?'Open your conversation.':'View the related creator or activity.'}</p>${n.targetType||n.go?`<button class="btn lift block mt" data-act="openActivityTarget" data-id="${esc(n.id)}">Open related item</button>`:''}</div>`;
  return `<button class="back" data-act="back">${ic('back',20)}Activity</button><h1 class="h1 mt">Activity details</h1>${actor}<p class="sub mt">${esc(n.ago==='now'?'Just now':n.ago+' ago')}</p>${detail}`;
 }
 function vMessages(){
@@ -1823,7 +1824,9 @@ async function loadCloudRelayNotifications(){
  if(!sb||!cloudUser)return;
  const q=await sb.from('notifications').select('id,actor_id,message,target_id,target_type,notification_type,is_read,created_at').eq('recipient_id',cloudUser.id).order('created_at',{ascending:false}).limit(100);
  if(q.error){console.warn('Could not load activity notifications',q.error.message);return}
- const actors=[...new Set((q.data||[]).map(x=>x.actor_id).filter(Boolean))],p=actors.length?await sb.from('profiles').select('id,username,display_name').in('id',actors):{data:[]},handles=new Map((p.data||[]).map(x=>[x.id,x.username]));
+ const actors=[...new Set((q.data||[]).map(x=>x.actor_id).filter(Boolean))],p=actors.length?await sb.from('profiles').select('id,username,display_name,avatar_path,creative_categories,bio,website').in('id',actors):{data:[]};
+ const handles=new Map((p.data||[]).map(x=>[x.id,x.username]));
+ (p.data||[]).forEach(profile=>{const img=profile.avatar_path?sb.storage.from('vantoqe-avatars').getPublicUrl(profile.avatar_path).data.publicUrl:null;cloudActivityPeople.set(profile.username,{h:profile.username,n:profile.display_name||profile.username,sp:profile.creative_categories||['Creator'],bio:profile.bio||'',link:profile.website||'',img,f:0})});
  S.notes=S.notes.filter(n=>!cloudRelayNotificationIds.has(n.id));
  const ago=x=>{const m=Math.max(0,Math.floor((Date.now()-new Date(x).getTime())/60000));return m<1?'now':m<60?m+'m':m<1440?Math.floor(m/60)+'h':Math.floor(m/1440)+'d'};
  const mapped=(q.data||[]).map(x=>({id:x.id,t:'info',notificationType:x.notification_type,targetType:x.target_type,targetId:x.target_id,text:x.message,from:handles.get(x.actor_id)||null,go:{name:'notification',id:x.id},unread:x.is_read?0:1,ago:ago(x.created_at)}));
@@ -1926,7 +1929,7 @@ function scheduleCloudSave(){if(!cloudUser)return;clearTimeout(cloudTimer);cloud
 sb?.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_IN'&&session?.user&&!cloudUser){setTimeout(()=>finishCloudSignIn(session.user),0)}if(event==='SIGNED_OUT'){cloudUser=null}});
 const ACT={
  recoveryPage(){S.stack.push(S.route);S.route={name:'recovery'};render();window.scrollTo(0,0)},
- tab(d){if(d.sub)S.callsTab=d.sub;go({name:d.id})},
+ async tab(d){if(d.sub)S.callsTab=d.sub;if(d.id==='activity'&&cloudUser)await loadCloudRelayNotifications();go({name:d.id})},
  privacyPage(){go({name:'privacy'},true)},
  privacySet(d){const key=d.key;if(!['account','messages','profile','activity'].includes(key))return;S.privacy=S.privacy||{account:'Public',messages:'Everyone',profile:'Everyone',activity:true};S.privacy[key]=key==='activity'?d.id==='On':d.id;render();toast('Saved')},
  back(){if(S.stack.length){const r=S.stack.pop();S.route=r;render();window.scrollTo(0,0)}else go({name:'home'})},
@@ -2299,7 +2302,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   Object.assign(o,{title:t,kind:$('#ec-k').value,pay:$('#ec-p').value,where:w,desc:ds,theme:$('#ec-theme').value});closeModal();toast('Saved');render();
  },
  goRelays(){S.callsTab='relays';go({name:'calls'})},
- openActivityTarget(d){const n=S.notes.find(x=>String(x.id)===String(d.id));if(!n)return;const t=n.targetType,id=n.targetId;if(t==='relay')go({name:'relay',id},true);else if(t==='project')go({name:'project',id},true);else if(t==='shared')go({name:'shared',id},true);else if(t==='profile'&&n.from)ACT.creator({id:n.from});else if(t==='thread'&&n.from)ACT.startThread({id:n.from});else if(t==='post'){const p=S.posts.find(x=>String(x.id)===String(id));if(p)ACT.viewWork({id:p.id});else toast('That post is not available in this feed yet.');}else if(t==='short')ACT.openShorts({id});else toast('The related item is not available yet.')},
+ openActivityTarget(d){const n=S.notes.find(x=>String(x.id)===String(d.id));if(!n)return;const t=n.targetType,id=n.targetId;if(t==='relay')go({name:'relay',id},true);else if(t==='project')go({name:'project',id},true);else if(t==='shared')go({name:'shared',id},true);else if(t==='profile'&&n.from)ACT.creator({id:n.from});else if(t==='thread'&&n.from)ACT.startThread({id:n.from});else if(t==='post'){const p=S.posts.find(x=>String(x.id)===String(id));if(p)ACT.viewWork({id:p.id});else toast('That post is not available in this feed yet.');}else if(t==='short')ACT.openShorts({id});else if(n.go)go(Object.assign({},n.go),true);else toast('The related item is not available yet.')},
  openRelay(d){go({name:'relay',id:d.id},true)},
  relayKind(d){
   $('#r-kind').value=d.id;$('#blk-words').style.display=d.id==='words'?'':'none';$('#blk-image').style.display=d.id==='image'?'':'none';
@@ -2591,7 +2594,7 @@ editTurn(d){
   else if(k==='message'){const t=S.threads.find(x=>x.h===pid);if(t)t.msgs=t.msgs.filter(m=>m.id!==id);const a=acctOf(pid);if(a){const th=a.data.threads.find(x=>x.h===ME.h);if(th)th.msgs=th.msgs.filter(m=>m.id!==id)}}
   closeModal();toast(k==='request'?'Request withdrawn':k==='note'?'Removed':'Deleted');render();
  },
- async goNote(d){const n=S.notes.find(x=>String(x.id)===String(d.id));if(!n)return;if(cloudUser&&sb&&n.targetType){await sb.from('notifications').update({is_read:true}).eq('id',d.id).eq('recipient_id',cloudUser.id);n.unread=0;}if(!n.targetType&&n.go&&!n.pending){go(Object.assign({},n.go),true);return;}S.activityDetail=null;if(n.targetType==='collaboration_request'&&n.targetId&&sb){const q=await sb.from('collaboration_requests').select('*').eq('id',n.targetId).maybeSingle();if(q.data)S.activityDetail=q.data;}go({name:'notification',id:d.id},true)},
+ async goNote(d){const n=S.notes.find(x=>String(x.id)===String(d.id));if(!n)return;if(cloudUser&&sb&&n.targetType){await sb.from('notifications').update({is_read:true}).eq('id',d.id).eq('recipient_id',cloudUser.id);n.unread=0;}n.unread=0;S.activityDetail=null;if(n.targetType==='collaboration_request'&&n.targetId&&sb){const q=await sb.from('collaboration_requests').select('*').eq('id',n.targetId).maybeSingle();if(q.data)S.activityDetail=q.data;}go({name:'notification',id:d.id},true)},
  async respondCollabRequest(d){if(!cloudUser||!sb)return;const status=d.v==='accept'?'accepted':'declined';const q=await sb.from('collaboration_requests').update({status,updated_at:new Date().toISOString()}).eq('id',d.id).eq('recipient_id',cloudUser.id).eq('status','pending').select('id,sender_id,title').maybeSingle();if(q.error)return toast('Could not update request: '+q.error.message);if(!q.data)return toast('This request is no longer pending.');const msg=ME.n+' '+(status==='accepted'?'accepted':'declined')+' your collaboration request.';await sb.from('notifications').insert({recipient_id:q.data.sender_id,actor_id:cloudUser.id,notification_type:'collaboration_response',message:msg,target_type:'profile',target_id:cloudUser.id});if(S.activityDetail)S.activityDetail.status=status;const n=S.notes.find(x=>String(x.id)===String(S.route.id));if(n){n.pending=false;n.status=status==='accepted'?'Accepted':'Declined';}toast(status==='accepted'?'Collaboration accepted':'Request declined');render()},
  msgPeopleTab(d){S.msgPeopleTab=d.id;render()},
  toggleVoice(d){toggleMessageVoice(d.id)},
