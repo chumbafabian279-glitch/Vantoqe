@@ -2817,6 +2817,72 @@ setTimeout(hide,12000);
 })();
 </script>
 
+<style id="mobile-keyboard-visibility">
+:root{--vantoqe-vv-top:0px;--vantoqe-vv-height:100dvh}
+#modal.keyboard-open{top:var(--vantoqe-vv-top);bottom:auto;height:var(--vantoqe-vv-height);min-height:0}
+#modal.keyboard-open .sheet:not(.keyboard-sheet){top:8px;bottom:auto;max-height:calc(var(--vantoqe-vv-height) - 16px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#modal.comments-mode.keyboard-open .sheet{top:auto;bottom:0;height:min(70%,560px);min-height:0;max-height:calc(var(--vantoqe-vv-height) - 8px);padding-bottom:calc(12px + env(safe-area-inset-bottom));overflow:hidden}
+#modal.comments-mode.keyboard-open .comment-list{min-height:0}
+#modal.comments-mode.keyboard-open .comment-compose{flex:none;position:relative;z-index:2;padding-bottom:2px}
+html.vantoqe-keyboard-open body{overscroll-behavior-y:contain}
+input:focus,textarea:focus,select:focus{-webkit-user-select:text;user-select:text}
+</style>
+<script id="mobile-keyboard-visibility-script">
+(()=>{
+ const root=document.documentElement,modal=document.getElementById('modal');
+ const vv=window.visualViewport;
+ let focusTimer=0,resizeTimer=0;
+ const editable=el=>el&&el.matches&&el.matches('input:not([type=hidden]),textarea,select,[contenteditable="true"]');
+ function viewport(){
+   const h=vv?vv.height:window.innerHeight;
+   const top=vv?vv.offsetTop:0;
+   root.style.setProperty('--vantoqe-vv-height',Math.max(180,h)+'px');
+   root.style.setProperty('--vantoqe-vv-top',Math.max(0,top)+'px');
+   const active=editable(document.activeElement);
+   const open=!!active&&window.innerHeight-h>110;
+   root.classList.toggle('vantoqe-keyboard-open',open);
+   if(modal)modal.classList.toggle('keyboard-open',open);
+   if(open)keepFocusedFieldVisible();
+ }
+ function keepFocusedFieldVisible(){
+   const el=document.activeElement;if(!editable(el))return;
+   const rect=el.getBoundingClientRect();
+   const top=vv?vv.offsetTop:0;
+   const bottom=top+(vv?vv.height:window.innerHeight);
+   const margin=18;
+   if(rect.bottom>bottom-margin||rect.top<top+margin){
+     const sheet=el.closest('#modal .sheet');
+     const scroller=sheet||el.closest('.comment-list')||el;
+     if(sheet){
+       const delta=rect.bottom-(bottom-margin);
+       if(delta>0)sheet.scrollTop+=delta;
+       else if(rect.top<top+margin)sheet.scrollTop-=top+margin-rect.top;
+     }else{
+       el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});
+     }
+   }
+ }
+ document.addEventListener('focusin',e=>{
+   if(!editable(e.target))return;
+   clearTimeout(focusTimer);
+   focusTimer=setTimeout(()=>{viewport();keepFocusedFieldVisible()},220);
+ });
+ document.addEventListener('focusout',()=>{
+   clearTimeout(focusTimer);
+   focusTimer=setTimeout(()=>{
+     if(!editable(document.activeElement)){
+       root.classList.remove('vantoqe-keyboard-open');
+       if(modal)modal.classList.remove('keyboard-open');
+     }
+   },180);
+ });
+ if(vv){vv.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(viewport,40)});vv.addEventListener('scroll',viewport)}
+ window.addEventListener('resize',viewport);
+ window.addEventListener('orientationchange',()=>setTimeout(viewport,250));
+ viewport();
+})();
+</script>
+
 
 
 </body>
