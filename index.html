@@ -789,7 +789,7 @@ const isBlocked=p=>!!S.activeId&&!!p&&(p.blocked||[]).includes(ME.h);
 const pParts=(k,p)=>k==='relay'?authors(p):k==='shared'?shPeople(p):pjPeople(p);
 const pVisible=(k,p)=>!p.cancelled||(!!S.activeId&&(isOwner(k,p)||pParts(k,p).includes(ME.h)));
 const CANCEL_PILL='<span class="pill lav">Cancelled</span>';
-const canAdd=r=>!!S.activeId&&!r.done&&!r.cancelled&&!isBlocked(r)&&lastTurn(r).by!==ME.h&&(!r.passTo||r.passTo===ME.h);
+const canAdd=r=>!!S.activeId&&!r.done&&!r.cancelled&&r.invitationStatus!=='pending'&&!isBlocked(r)&&lastTurn(r).by!==ME.h&&(!r.passTo||r.passTo===ME.h);
 const authors=r=>[...new Set(r.turns.map(t=>t.by))];
 const CH=id=>S.chs.find(c=>c.id===id);
 const ENT=id=>S.ents.find(e=>e.id===id);
@@ -1800,6 +1800,21 @@ async function uploadDataUrlToBucket(bucket,dataUrl,ext='jpg',contentType='image
  const {data}=sb.storage.from(bucket).getPublicUrl(path);if(!data?.publicUrl)throw new Error('Could not create the media URL.');
  return {path,url:data.publicUrl};
 }
+let cloudRelayIds=new Set();
+async function loadCloudRelays(){
+ if(!sb||!cloudUser)return;
+ const q=await sb.from('relays').select('*').order('created_at',{ascending:false}).limit(200);
+ if(q.error){console.warn('Could not load shared pieces',q.error.message);return}
+ const rows=q.data||[],ids=rows.map(x=>x.id);
+ const tq=ids.length?await sb.from('relay_turns').select('*').in('relay_id',ids).order('created_at',{ascending:true}):{data:[]};
+ if(tq.error){console.warn('Could not load piece contributions',tq.error.message);return}
+ const uids=[...new Set(rows.flatMap(x=>[x.creator_id,x.passed_to]).concat((tq.data||[]).map(x=>x.creator_id)).filter(Boolean))];
+ const pq=uids.length?await sb.from('profiles').select('id,username').in('id',uids):{data:[]},handles=new Map((pq.data||[]).map(x=>[x.id,x.username]));
+ const mapped=rows.map(x=>({id:x.id,title:x.title,kind:x.kind==='images'?'image':x.kind,max:x.max_turns,by:handles.get(x.creator_id)||x.creator_id,passTo:handles.get(x.passed_to)||null,done:!!x.is_complete,cancelled:false,pieceFormat:x.piece_format||'pages',creativeDirection:x.creative_direction||'',invitationStatus:x.invitation_status||'accepted',cloud:true,creatorId:x.creator_id,turns:(tq.data||[]).filter(t=>t.relay_id===x.id).map(t=>({id:t.id,by:handles.get(t.creator_id)||t.creator_id,text:t.body||'',note:t.note||'',img:t.media_path?sb.storage.from('vantoqe-posts').getPublicUrl(t.media_path).data.publicUrl:null,format:t.contribution_format||'page',at:new Date(t.created_at).toLocaleDateString(),content:t.content||{}}))}));
+ S.relays=S.relays.filter(x=>!cloudRelayIds.has(x.id));cloudRelayIds=new Set(mapped.map(x=>x.id));S.relays=[...mapped,...S.relays];
+}
+async function relayUserId(handle){if(!handle)return null;const q=await sb.from('profiles').select('id').eq('username',handle.toLowerCase()).maybeSingle();if(q.error)throw q.error;if(!q.data)throw new Error('That creator could not be found.');return q.data.id}
+async function relayMediaPath(){if(!S.fileUrl)return null;if(!cloudUser||!sb)throw new Error('Sign in to upload media.');return (await uploadDataUrlToBucket('vantoqe-posts',S.fileUrl,'jpg','image/jpeg')).path}
 async function finishCloudSignIn(user,meta={}){
  if(!user)return;
  cloudUser=user;
@@ -1823,7 +1838,7 @@ async function finishCloudSignIn(user,meta={}){
  if(!a){a={id:user.id,h:profile.username,loggedIn:true,profile:{n:profile.display_name,bio:profile.bio||'',sp:profile.creative_categories||['Creator'],link:profile.website||'',img:null},data:freshData()};S.accounts=[a];}
  a.h=profile.username;a.profile.n=profile.display_name;a.profile.bio=profile.bio||'';a.profile.sp=profile.creative_categories||['Creator'];a.profile.link=profile.website||'';a.profile.img=avatarUrl;a.profile.avatarPath=avatarPath;a.loggedIn=true;
  if(!a.data)a.data=freshData();
- await refreshCloudReactions();await loadCloudStories();await loadCommunityInteractions();activate(a);scheduleCloudSave();toast('Welcome to Vantoqe, '+a.profile.n.split(' ')[0]);
+ await refreshCloudReactions();await loadCloudStories();await loadCommunityInteractions();await loadCloudRelays();activate(a);scheduleCloudSave();toast('Welcome to Vantoqe, '+a.profile.n.split(' ')[0]);
 }
 async function refreshCloudReactions(){
  if(!sb)return;
