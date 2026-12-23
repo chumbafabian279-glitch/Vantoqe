@@ -435,43 +435,36 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 @keyframes vantoqe-icon-pulse{0%,100%{transform:scale(.94)}50%{transform:scale(1.04)}}
 @media(prefers-reduced-motion:reduce){#app-loader .loader-orbit,#app-loader img{animation:none}}
 
-/* Open Calls and recent projects: restore the previous full-card horizontal layout */
+/* Open Calls and recent projects: vertical stacked cards */
 .call-feature-rail{
  display:flex!important;
- flex-direction:row!important;
+ flex-direction:column!important;
  flex-wrap:nowrap!important;
  align-items:stretch;
  gap:14px;
  width:100%;
  max-width:100%;
- overflow-x:auto!important;
- overflow-y:hidden!important;
- overscroll-behavior-x:contain;
- overscroll-behavior-y:auto;
- -webkit-overflow-scrolling:touch;
- scroll-snap-type:x mandatory!important;
- scroll-behavior:smooth;
- scrollbar-width:none;
- touch-action:pan-y pinch-zoom!important;
+ overflow:visible!important;
+ overflow-x:visible!important;
+ overflow-y:visible!important;
  padding:10px 2px 16px;
+ touch-action:pan-y!important;
 }
-.call-feature-rail::-webkit-scrollbar{display:none}
 .call-feature-rail>.call-card,
 .call-feature-rail>.community-card{
  box-sizing:border-box!important;
  display:block!important;
- flex:0 0 100%!important;
+ flex:0 0 auto!important;
  width:100%!important;
- min-width:100%!important;
+ min-width:0!important;
  max-width:100%!important;
  margin:0!important;
- scroll-snap-align:start!important;
- scroll-snap-stop:always!important;
 }
 .call-feature-rail.call-inline-rail>.call-card{
- flex:0 0 100%!important;
+ flex:0 0 auto!important;
  width:100%!important;
- min-width:100%!important;
+ min-width:0!important;
+ max-width:100%!important;
 }
 .call-card{border-radius:22px;overflow:hidden}
 .call-card .who{color:inherit;text-align:left}
@@ -2780,32 +2773,7 @@ setTimeout(hide,12000);
 })();
 </script>
 
-<script>
-/* Explicit horizontal touch navigation for Open Calls rails.
-   Vertical gestures remain available to scroll the page. */
-(()=> {
- let active=null;
- document.addEventListener('touchstart',e=>{
-   const rail=e.target.closest?.('.call-feature-rail');
-   if(!rail || e.touches.length!==1){active=null;return;}
-   const t=e.touches[0];
-   active={rail,x:t.clientX,y:t.clientY,left:rail.scrollLeft,axis:null};
- },{passive:true});
- document.addEventListener('touchmove',e=>{
-   if(!active || e.touches.length!==1)return;
-   const t=e.touches[0],dx=t.clientX-active.x,dy=t.clientY-active.y;
-   if(!active.axis && (Math.abs(dx)>8 || Math.abs(dy)>8)){
-     active.axis=Math.abs(dx)>Math.abs(dy)*1.15?'x':'y';
-   }
-   if(active.axis==='x'){
-     if(e.cancelable)e.preventDefault();
-     active.rail.scrollLeft=active.left-dx;
-   }
- },{passive:false});
- document.addEventListener('touchend',()=>{active=null;},{passive:true});
- document.addEventListener('touchcancel',()=>{active=null;},{passive:true});
-})();
-</script>
+
 
 </body>
 </html>
