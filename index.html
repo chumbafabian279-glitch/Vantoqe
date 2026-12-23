@@ -1048,6 +1048,7 @@ function profileRelays(q){const l=S.relays.filter(r=>(pOwner('relay',r)===q.h||r
 function relayPill(r){
   if(r.cancelled)return CANCEL_PILL;
   if(r.done)return '<span class="pill peach">Finished</span>';
+  if(r.invitationStatus==='pending'&&S.activeId&&r.passTo===ME.h)return '<span class="pill gold">Invitation</span>';
   if(S.activeId&&r.passTo===ME.h)return '<span class="pill coral">Your turn</span>';
   if(r.passTo)return `<span class="pill lav">Passed to @${esc(r.passTo)}</span>`;
   return '<span class="pill mint">Open to anyone</span>';
