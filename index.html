@@ -862,7 +862,7 @@ function renderInner(){
 }
 function go(route,push){
   if(!S.activeId&&['activity','messages','thread','profile','settings','saved','studio'].includes(route.name)){promptJoin('see your activity, messages and profile');return}
-  if(S.route.name==='activity')S.notes.forEach(n=>n.unread=0);
+  if(S.route.name==='activity'){S.notes.forEach(n=>n.unread=0);if(cloudUser&&sb)sb.from('notifications').update({is_read:true}).eq('recipient_id',cloudUser.id).eq('target_type','relay').eq('is_read',false).then(()=>{});}
   if(push)S.stack.push(S.route);else S.stack=[];
   S.route=route;S.pfCat='All';S.chTab='entries';
   render();window.scrollTo(0,0);
@@ -1806,6 +1806,21 @@ async function uploadDataUrlToBucket(bucket,dataUrl,ext='jpg',contentType='image
  const {data}=sb.storage.from(bucket).getPublicUrl(path);if(!data?.publicUrl)throw new Error('Could not create the media URL.');
  return {path,url:data.publicUrl};
 }
+let cloudRelayNotificationIds=new Set();
+async function createRelayNotification(recipientId,message,targetId,type='relay_invitation'){
+ if(!sb||!cloudUser||!recipientId||recipientId===cloudUser.id)return;
+ const q=await sb.from('notifications').insert({recipient_id:recipientId,actor_id:cloudUser.id,notification_type:type,message,target_type:'relay',target_id:targetId});
+ if(q.error)console.warn('Relay notification could not be saved',q.error.message);
+}
+async function loadCloudRelayNotifications(){
+ if(!sb||!cloudUser)return;
+ const q=await sb.from('notifications').select('id,actor_id,message,target_id,is_read,created_at').eq('recipient_id',cloudUser.id).eq('target_type','relay').order('created_at',{ascending:false}).limit(50);
+ if(q.error){console.warn('Could not load relay notifications',q.error.message);return}
+ const actors=[...new Set((q.data||[]).map(x=>x.actor_id).filter(Boolean))],p=actors.length?await sb.from('profiles').select('id,username').in('id',actors):{data:[]},handles=new Map((p.data||[]).map(x=>[x.id,x.username]));
+ S.notes=S.notes.filter(n=>!cloudRelayNotificationIds.has(n.id));
+ const mapped=(q.data||[]).map(x=>({id:x.id,t:'info',text:x.message,from:handles.get(x.actor_id)||null,go:x.target_id?{name:'relay',id:x.target_id}:null,unread:x.is_read?0:1,ago:(()=>{const m=Math.max(0,Math.floor((Date.now()-new Date(x.created_at).getTime())/60000));return m<1?'now':m<60?m+'m':m<1440?Math.floor(m/60)+'h':Math.floor(m/1440)+'d'})()}));
+ cloudRelayNotificationIds=new Set(mapped.map(x=>x.id));S.notes=[...mapped,...S.notes];
+}
 let cloudRelayIds=new Set();
 async function loadCloudRelays(){
  if(!sb||!cloudUser)return;
@@ -1844,7 +1859,7 @@ async function finishCloudSignIn(user,meta={}){
  if(!a){a={id:user.id,h:profile.username,loggedIn:true,profile:{n:profile.display_name,bio:profile.bio||'',sp:profile.creative_categories||['Creator'],link:profile.website||'',img:null},data:freshData()};S.accounts=[a];}
  a.h=profile.username;a.profile.n=profile.display_name;a.profile.bio=profile.bio||'';a.profile.sp=profile.creative_categories||['Creator'];a.profile.link=profile.website||'';a.profile.img=avatarUrl;a.profile.avatarPath=avatarPath;a.loggedIn=true;
  if(!a.data)a.data=freshData();
- await refreshCloudReactions();await loadCloudStories();await loadCommunityInteractions();activate(a);await loadCloudRelays();scheduleCloudSave();toast('Welcome to Vantoqe, '+a.profile.n.split(' ')[0]);
+ await refreshCloudReactions();await loadCloudStories();await loadCommunityInteractions();activate(a);await loadCloudRelays();await loadCloudRelayNotifications();scheduleCloudSave();toast('Welcome to Vantoqe, '+a.profile.n.split(' ')[0]);
 }
 async function refreshCloudReactions(){
  if(!sb)return;
@@ -2310,17 +2325,18 @@ async createRelay(){
   const r=await sb.from('relays').insert({id,creator_id:cloudUser.id,title,kind,max_turns:max,passed_to:next,is_complete:false,visibility:'public',piece_format:format,creative_direction:direction,invitation_status:handle?'pending':'accepted'}).select().single();if(r.error)throw r.error;
   const t=await sb.from('relay_turns').insert({relay_id:id,creator_id:cloudUser.id,body:kind==='words'?body:null,media_path:media,note:'',contribution_format:kind==='image'?'canvas':'page',content:{format,kind}}).select().single();
   if(t.error){await sb.from('relays').delete().eq('id',id);throw t.error}
+  if(next)await createRelayNotification(next,`${ME.n} invited you to continue “${title}”.`,id,'relay_invitation');
   S.fileUrl=null;closeModal();await loadCloudRelays();S.callsTab='relays';toast('Piece started');go({name:'relay',id},true);
  }catch(err){if(e)e.textContent=err.message||'Could not start the piece.';if(btn){btn.disabled=false;btn.textContent='Start the piece'}}
 },
 async acceptRelay(d){const q=await sb.rpc('respond_to_relay',{p_relay_id:d.id,p_response:'accepted'});if(q.error)return toast(q.error.message);await loadCloudRelays();toast('Invitation accepted');render()},
-async declineRelay(d){if(!confirm('Decline this invitation?'))return;const q=await sb.rpc('respond_to_relay',{p_relay_id:d.id,p_response:'declined'});if(q.error)return toast(q.error.message);await loadCloudRelays();toast('Invitation declined');render()},
+async declineRelay(d){if(!confirm('Decline this invitation?'))return;const r=RL(d.id),q=await sb.rpc('respond_to_relay',{p_relay_id:d.id,p_response:'declined'});if(q.error)return toast(q.error.message);if(r?.creatorId)await createRelayNotification(r.creatorId,`${ME.n} declined the invitation to continue “${r.title}”.`,r.id,'relay_declined');await loadCloudRelays();toast('Invitation declined');render()},
 reassignRelay(d){
  const r=RL(d.id);if(!r||!isOwner('relay',r))return;
  openModal(`<h2>Pass the piece again</h2><p class="sub">The previous invitation was declined. Your piece and its contributions are preserved.</p><div class="field mt"><label for="rr-pass">Choose another creator</label><select id="rr-pass"><option value="">Anyone can continue</option>${PPL.filter(q=>q.h!==ME.h).map(q=>`<option value="${q.h}">${esc(q.n)} (@${esc(q.h)})</option>`).join('')}</select></div><p class="err" id="err"></p><button class="btn block lift" data-act="confirmReassign" data-id="${r.id}">Pass it on</button>`);
 },
 async confirmReassign(d){
- const e=$('#err');try{const handle=$('#rr-pass')?.value||'',next=handle?await relayUserId(handle):null;const q=await sb.rpc('pass_relay',{p_relay_id:d.id,p_next_user:next,p_complete:false});if(q.error)throw q.error;closeModal();await loadCloudRelays();toast('Piece passed on');render()}catch(err){if(e)e.textContent=err.message||'Could not pass the piece again.'}
+ const e=$('#err');try{const handle=$('#rr-pass')?.value||'',next=handle?await relayUserId(handle):null;const q=await sb.rpc('pass_relay',{p_relay_id:d.id,p_next_user:next,p_complete:false});if(q.error)throw q.error;if(next)await createRelayNotification(next,`${ME.n} invited you to continue “${RL(d.id)?.title||'a piece'}”.`,d.id,'relay_invitation');closeModal();await loadCloudRelays();toast('Piece passed on');render()}catch(err){if(e)e.textContent=err.message||'Could not pass the piece again.'}
 },
 addTurn(d){
  const r=RL(d.id);if(!r||!canAdd(r))return;S.file=null;S.fileUrl=null;
@@ -2341,6 +2357,8 @@ async saveTurn(d){
   const next=handle?await relayUserId(handle):null,media=await relayMediaPath();
   const t=await sb.from('relay_turns').insert({relay_id:r.id,creator_id:cloudUser.id,body:body||null,media_path:media,note:'',contribution_format:format,content:{format,hasText:!!body,hasImage:!!media}}).select().single();if(t.error)throw t.error;
   const q=await sb.rpc('pass_relay',{p_relay_id:r.id,p_next_user:complete?null:next,p_complete:complete});if(q.error){await sb.from('relay_turns').delete().eq('id',t.data.id);throw q.error}
+  if(next)await createRelayNotification(next,`${ME.n} passed you “${r.title}”. It’s your turn.`,r.id,'relay_handoff');
+  if(complete&&r.creatorId)await createRelayNotification(r.creatorId,`“${r.title}” has been released.`,r.id,'relay_released');
   S.fileUrl=null;closeModal();await loadCloudRelays();toast(complete?'Piece released':'Passed on');render();
  }catch(err){if(e)e.textContent=err.message||'Could not save your contribution.';if(btn){btn.disabled=false;btn.textContent=complete?'Save and release':'Save and pass it forward'}}
 },
