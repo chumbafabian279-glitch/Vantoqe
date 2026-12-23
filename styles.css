@@ -305,3 +305,12 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
   #vantoqe-loading img{animation:none;transform:none}
   #vantoqe-loading{transition:none}
 }
+
+
+/* Main pages move horizontally; vertical movement remains content scrolling only. */
+#view{overflow-x:hidden;touch-action:pan-y}
+#view.swipe-next>*{animation:vantoqeSlideInFromRight .26s ease-out both}
+#view.swipe-prev>*{animation:vantoqeSlideInFromLeft .26s ease-out both}
+@keyframes vantoqeSlideInFromRight{from{opacity:.65;transform:translateX(34px)}to{opacity:1;transform:translateX(0)}}
+@keyframes vantoqeSlideInFromLeft{from{opacity:.65;transform:translateX(-34px)}to{opacity:1;transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){#view.swipe-next>*,#view.swipe-prev>*{animation:none}}
