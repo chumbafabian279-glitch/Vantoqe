@@ -1304,11 +1304,24 @@ function vCalls(){
   <div class="mt2">${S.callsTab==='relays'?vRelays():vOpen()}</div>`;
 }
 const PAYC={Paid:'gold',Unpaid:'lav',Volunteer:'mint'};
+function callSearchText(o){
+ const c=person(o.by);
+ return [o.title,o.desc,o.kind,o.pay,o.where,o.category,o.type,c?.n,c?.h,c?.sp?.join(' '),c?.bio].filter(Boolean).join(' ').toLowerCase();
+}
+function callResults(){
+ const q=String(S.callSearch||'').trim().toLowerCase();
+ const terms=q.split(/\\s+/).filter(Boolean);
+ const l=S.opps.filter(o=>(S.pay==='All'||o.pay===S.pay)&&(!terms.length||terms.every(t=>callSearchText(o).includes(t))));
+ return l.length?l.map(o=>callCard(o)).join(''):`<div class="empty"><div class="ico">${ic('search',30)}</div><h3>No matching open calls yet.</h3><p>Try a different role, creator type, location, or describe the problem you want help with.</p><button class="btn ghost" data-act="clearCallSearch">Clear search</button></div>`;
+}
 function vOpen(){
-  const l=S.opps.filter(o=>S.pay==='All'||o.pay===S.pay);
+  const q=String(S.callSearch||'');
   return `<button class="btn lift block" data-act="newCall">${ic('plus',20)}Publish a call</button>
+  <label class="search mt">${ic('search',22)}<input id="call-search" type="search" value="${esc(q)}" placeholder="Search roles, creators, skills or problems" aria-label="Search open calls"></label>
+  <p class="sub mt" style="margin-bottom:8px">Try a search</p>
+  <div class="chips">${['Photographer','Social media content creator','Problem to solve'].map(x=>`<button class="chip" data-act="callSearchSuggest" data-id="${esc(x)}">${esc(x)}</button>`).join('')}</div>
   <div class="chips mt">${['All','Paid','Unpaid','Volunteer'].map(p=>`<button class="chip" data-act="payFilter" data-id="${p}" aria-pressed="${S.pay===p}">${p}</button>`).join('')}</div>
-  ${l.length?l.map(o=>callCard(o)).join(''):`<div class="empty"><div class="ico">${ic('briefcase',30)}</div><h3>No ${S.pay.toLowerCase()} calls yet.</h3><p>Try another filter, or publish the first one.</p></div>`}`;
+  <div id="call-results">${callResults()}</div>`;
 }
 function chCard(c){
   return `<button class="card ch" data-act="openCh" data-id="${c.id}"><span class="cv">${art(c.art)}</span><span><span class="row wrap" style="gap:6px">${stPill(c)}</span><h3>${esc(c.title)}</h3><span class="sub">${esc(c.cat)} · ${entries(c.id).length} entries<br>${when(c)}</span></span></button>`;
@@ -1704,7 +1717,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
    S.posts.unshift(p);S.fileUrl=null;closeModal();toast('Published and saved to Vantoqe.');go({name:'home'});await saveCloudNow();
   }catch(err){console.error('Post save failed',err);if($('#err'))$('#err').textContent='Could not save your post: '+(err.message||'Please try again.');if(b){b.disabled=false;b.textContent='Publish'}}
  },
- callsTab(d){S.callsTab=d.id;render()},
+ callsTab(d){S.callsTab=d.id;render()},\n callSearchSuggest(d){S.callSearch=d.id;render()},\n clearCallSearch(){S.callSearch='';render()},
  openShorts(d){openShorts(d&&d.id)},
  closeShorts(){closeShorts()},
  svToggle(d,b){const v=b.parentElement.querySelector('video');if(v.paused){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});b.parentElement.classList.remove('paused')}else{v.pause();b.parentElement.classList.add('paused')}},
@@ -2445,7 +2458,7 @@ document.addEventListener('pointermove',seekShortFromPointer);
 document.addEventListener('pointerup',e=>{if(activeShortSeek?.pointerId===e.pointerId)activeShortSeek=null});
 document.addEventListener('pointercancel',e=>{if(activeShortSeek?.pointerId===e.pointerId)activeShortSeek=null});
 document.addEventListener('click',e=>{if(LP.fired){LP.fired=false;e.preventDefault();e.stopPropagation();return}const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,f=ACT[a];if(!f)return;e.preventDefault();if(b.dataset.close)closeModal();if(!S.activeId&&GATE[a]){promptJoin(GATE[a]);return}f(b.dataset,b)},true);
-document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;$('#results').innerHTML=exploreResults()}});
+document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;$('#results').innerHTML=exploreResults()}});\ndocument.addEventListener('input',e=>{if(e.target.id==='call-search'){S.callSearch=e.target.value;const r=$('#call-results');if(r)r.innerHTML=callResults()}});
 document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.enter&&!S.activeId&&GATE[e.target.dataset.enter]){e.preventDefault();promptJoin(GATE[e.target.dataset.enter]);return}
   if(e.key==='Escape'){if($('#modal').classList.contains('on'))closeModal();else if(SV.on)closeShorts()}
