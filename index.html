@@ -1717,7 +1717,9 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
    S.posts.unshift(p);S.fileUrl=null;closeModal();toast('Published and saved to Vantoqe.');go({name:'home'});await saveCloudNow();
   }catch(err){console.error('Post save failed',err);if($('#err'))$('#err').textContent='Could not save your post: '+(err.message||'Please try again.');if(b){b.disabled=false;b.textContent='Publish'}}
  },
- callsTab(d){S.callsTab=d.id;render()},\n callSearchSuggest(d){S.callSearch=d.id;render()},\n clearCallSearch(){S.callSearch='';render()},
+ callsTab(d){S.callsTab=d.id;render()},
+ callSearchSuggest(d){S.callSearch=d.id;render()},
+ clearCallSearch(){S.callSearch='';render()},
  openShorts(d){openShorts(d&&d.id)},
  closeShorts(){closeShorts()},
  svToggle(d,b){const v=b.parentElement.querySelector('video');if(v.paused){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});b.parentElement.classList.remove('paused')}else{v.pause();b.parentElement.classList.add('paused')}},
@@ -2458,7 +2460,8 @@ document.addEventListener('pointermove',seekShortFromPointer);
 document.addEventListener('pointerup',e=>{if(activeShortSeek?.pointerId===e.pointerId)activeShortSeek=null});
 document.addEventListener('pointercancel',e=>{if(activeShortSeek?.pointerId===e.pointerId)activeShortSeek=null});
 document.addEventListener('click',e=>{if(LP.fired){LP.fired=false;e.preventDefault();e.stopPropagation();return}const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,f=ACT[a];if(!f)return;e.preventDefault();if(b.dataset.close)closeModal();if(!S.activeId&&GATE[a]){promptJoin(GATE[a]);return}f(b.dataset,b)},true);
-document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;$('#results').innerHTML=exploreResults()}});\ndocument.addEventListener('input',e=>{if(e.target.id==='call-search'){S.callSearch=e.target.value;const r=$('#call-results');if(r)r.innerHTML=callResults()}});
+document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;$('#results').innerHTML=exploreResults()}});
+document.addEventListener('input',e=>{if(e.target.id==='call-search'){S.callSearch=e.target.value;const r=$('#call-results');if(r)r.innerHTML=callResults()}});
 document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.enter&&!S.activeId&&GATE[e.target.dataset.enter]){e.preventDefault();promptJoin(GATE[e.target.dataset.enter]);return}
   if(e.key==='Escape'){if($('#modal').classList.contains('on'))closeModal();else if(SV.on)closeShorts()}
