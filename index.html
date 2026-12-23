@@ -1520,16 +1520,16 @@ function vChallenge(id){
 
 /* activity + messages */
 function noteKind(n){
-  const t=(n.text||'').toLowerCase();
-  if(n.pending||/invited you to collaborate|photo and poem/.test(t))return {i:'users',k:'mint',g:'req'};
-  if(/following you/.test(t))return {i:'users',k:'coral',g:'ppl'};
-  if(/liked/.test(t))return {i:'heart',k:'coral',g:'ppl'};
-  if(/commented/.test(t))return {i:'comment',k:'lav',g:'ppl'};
-  if(/message/.test(t))return {i:'mail',k:'mint',g:'ppl'};
+  const t=(n.text||'').toLowerCase(),type=n.notificationType||'';
+  if(type==='collaboration_request'||n.pending||/invited you to collaborate|collaboration request|photo and poem/.test(t))return {i:'users',k:'mint',g:'req'};
+  if(type==='message'||/message/.test(t))return {i:'mail',k:'mint',g:'msg'};
+  if(type==='follow'||/following you/.test(t))return {i:'users',k:'coral',g:'ppl'};
+  if(type==='like'||/liked/.test(t))return {i:'heart',k:'coral',g:'ppl'};
+  if(type==='comment'||/commented/.test(t))return {i:'comment',k:'lav',g:'ppl'};
   if(/suggest/.test(t))return {i:'pencil',k:'gold',g:'mk'};
   if(/passed you|piece|relay/.test(t))return {i:'play',k:'lav',g:'mk'};
   if(n.t==='challenge'||/challenge|voting|placed|results/.test(t))return {i:'trophy',k:'gold',g:'mk'};
-  if(/role|finished|credits|added to/.test(t))return {i:'star',k:'gold',g:'mk'};
+  if(/role|finished|credits|added to|project/.test(t))return {i:'star',k:'gold',g:'mk'};
   return {i:'bell',k:'lav',g:'mk'};
 }
 function noteText(n){
@@ -1584,7 +1584,7 @@ function vActivity(){
   const u=unread(),f=S.actF||'all';
   const match=n=>f==='all'||(f==='req'&&(n.pending||noteKind(n).g==='req'))||(f!=='req'&&noteKind(n).g===f);
   const list=S.notes.filter(match),fresh=list.filter(n=>n.unread),old=list.filter(n=>!n.unread);
-  const chips=[['all','All'],['req','Requests'],['ppl','People'],['mk','Creations']].map(c=>`<button class="chip" data-act="actFilter" data-id="${c[0]}" aria-pressed="${f===c[0]}">${c[1]}</button>`).join('');
+  const chips=[['all','All'],['req','Requests'],['ppl','People'],['msg','Messages'],['mk','Creations']].map(c=>`<button class="chip" data-act="actFilter" data-id="${c[0]}" aria-pressed="${f===c[0]}">${c[1]}</button>`).join('');
   const sec=(t,l,badge)=>l.length?`<div class="ash"><h2 class="sec" style="font-size:22px">${t}</h2>${badge?`<span class="pill coral">${l.length}</span>`:`<span class="mono sub">${l.length}</span>`}</div>${l.map(noteCard).join('')}`:'';
   const body=!S.notes.length?`<div class="empty mt"><div class="ico">${ic('bell',30)}</div><h3>A little quiet, for now.</h3><p>When someone follows, likes, comments, messages, or answers a collaboration call, you will find it here.</p></div>`:!list.length?`<div class="empty mt"><h3 style="font-size:24px">Nothing here.</h3><p>Try another filter.</p></div>`:sec('New',fresh,1)+sec(fresh.length?'Earlier':'All activity',old,0);
   const sent=S.invites.length?`<div class="ash"><h2 class="sec" style="font-size:22px">Requests you sent</h2><span class="mono sub">${S.invites.length}</span></div>${S.invites.map(i=>{const o=person(i.to);return o?`<article class="an" data-lp="invite" data-id="${i.id}"><button class="anmain" data-act="creator" data-id="${o.h}"><span class="anav">${avatar(o,54)}<span class="anb k-gold">${ic('users',13)}</span></span><span class="antx"><span><b>${esc(o.n)}</b></span><span class="ant">Waiting for a reply</span></span></button><span class="pill gold">Pending</span></article>`:''}).join('')}`:'';
@@ -2300,6 +2300,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   Object.assign(o,{title:t,kind:$('#ec-k').value,pay:$('#ec-p').value,where:w,desc:ds,theme:$('#ec-theme').value});closeModal();toast('Saved');render();
  },
  goRelays(){S.callsTab='relays';go({name:'calls'})},
+ openActivityTarget(d){const n=S.notes.find(x=>String(x.id)===String(d.id));if(!n)return;const t=n.targetType,id=n.targetId;if(t==='relay')go({name:'relay',id},true);else if(t==='project')go({name:'project',id},true);else if(t==='shared')go({name:'shared',id},true);else if(t==='profile'&&n.from)ACT.creator({id:n.from});else if(t==='thread'&&n.from)ACT.startThread({id:n.from});else if(t==='post'){const p=S.posts.find(x=>String(x.id)===String(id));if(p)ACT.viewWork({id:p.id});else toast('That post is not available in this feed yet.');}else if(t==='short')ACT.openShorts({id});else toast('The related item is not available yet.')},
  openRelay(d){go({name:'relay',id:d.id},true)},
  relayKind(d){
   $('#r-kind').value=d.id;$('#blk-words').style.display=d.id==='words'?'':'none';$('#blk-image').style.display=d.id==='image'?'':'none';
