@@ -503,6 +503,26 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
  flex-basis:100%!important;
  margin-top:8px!important;
 }
+
+/* Home community sections: swipe horizontally through each collaboration type */
+.home-swipe-track{
+ display:flex!important;flex-flow:row nowrap!important;align-items:stretch!important;
+ gap:12px!important;overflow-x:auto!important;overflow-y:hidden!important;
+ margin:0 -20px!important;padding:4px 20px 14px!important;
+ -webkit-overflow-scrolling:touch!important;scroll-snap-type:x mandatory!important;
+ overscroll-behavior-x:contain!important;touch-action:pan-x pan-y!important;
+ scrollbar-width:none!important;
+}
+.home-swipe-track::-webkit-scrollbar{display:none!important}
+.home-swipe-track>.community-card{
+ box-sizing:border-box!important;flex:0 0 min(84vw,390px)!important;
+ width:min(84vw,390px)!important;min-width:min(84vw,390px)!important;
+ max-width:min(84vw,390px)!important;margin:0!important;
+ scroll-snap-align:start!important;
+}
+.home-swipe-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 8px}
+.home-swipe-heading .sub{font-size:12px;white-space:nowrap}
+
 </style>
 </head>
 <body>
@@ -964,11 +984,24 @@ function postCard(p){
    ${!S.activeId?'<button class="btn ghost block" data-act="addComment">Sign in to comment</button>':`<div class="inline"><input id="cm-${p.id}" data-enter="addComment" data-id="${p.id}" placeholder="Add a comment" aria-label="Add a comment" maxlength="240"><button class="btn sm" data-act="addComment" data-id="${p.id}">Post</button></div>`}</div>`:''}
   </article>`;
 }
+function homeCommunityRail(title,items,renderCard){
+ if(!items.length)return '';
+ return `<section class="home-community-section"><div class="home-swipe-heading"><h2 class="sec">${title}</h2><span class="sub">Swipe to explore</span></div><div class="home-swipe-track">${items.map(renderCard).join('')}</div></section>`;
+}
+function homeCommunitySections(){
+ const relays=S.relays.filter(x=>pVisible('relay',x)&&!x.cancelled);
+ const projects=S.projects.filter(x=>pVisible('project',x)&&!x.cancelled);
+ const shared=S.shared.filter(x=>pVisible('shared',x)&&!x.cancelled);
+ return homeCommunityRail('Pass the Piece',relays,relayCard)
+  +homeCommunityRail('Collaborated Projects',projects,projectCard)
+  +homeCommunityRail('Shared Posts',shared,sharedCard);
+}
 function vHome(){
   const list=S.posts.filter(p=>S.filter==='All work'||p.cat===S.filter).sort((a,b)=>{const k=p=>p.by===ME.h?0:S.following.has(p.by)?1:2;return k(a)-k(b)});
   const mixed=list.map(postCard);
   return `  ${storiesRail()}
   ${shortsRail()}
+  ${homeCommunitySections()}
   <hr class="rule" style="margin-top:20px">
   <div class="row between" style="align-items:flex-start"><div><h2 class="sec">Your orbit</h2></div>
    <button class="chip" data-act="filterToggle" aria-expanded="${S.filterOpen}">${ic('filter',18)}${esc(S.filter)}</button></div>
