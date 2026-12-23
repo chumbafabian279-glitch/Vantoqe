@@ -455,10 +455,11 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
  scrollbar-width:none!important;
 }
 .call-feature-rail::-webkit-scrollbar{display:none!important}
-.call-feature-rail>.call-card,
-.call-feature-rail>.community-card{
+/* Every direct child is a full-width slide, regardless of card type. */
+.call-feature-rail>*{
  box-sizing:border-box!important;
  display:block!important;
+ position:relative!important;
  flex:0 0 100%!important;
  width:100%!important;
  min-width:100%!important;
@@ -467,7 +468,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
  scroll-snap-align:start!important;
  scroll-snap-stop:always!important;
 }
-.call-feature-rail.call-inline-rail>.call-card{
+.call-feature-rail.call-inline-rail>*{
  flex:0 0 100%!important;
  width:100%!important;
  min-width:100%!important;
@@ -484,7 +485,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
  flex-wrap:wrap!important;
  align-items:center!important;
  justify-content:flex-start!important;
- gap:8px 22px!important;
+ gap:8px 14px!important;
  border-top:1px solid var(--line);
  margin-top:12px;
  padding:12px 0 2px;
