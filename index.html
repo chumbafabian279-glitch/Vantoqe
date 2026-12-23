@@ -943,17 +943,8 @@ function callCard(o,featured=false){
    <div class="row between wrap" style="gap:8px"><button class="who" data-act="creator" data-id="${c.h}">${avatar(c,34)}<span class="wt"><b style="font-size:15px;color:inherit">${esc(c.n)}</b><span class="hd" style="font-size:13px;color:inherit">${esc(o.where)}${o.deadline?' · Deadline '+esc(o.deadline):''}</span></span></button>
    <div class="row wrap" style="gap:6px"><button class="btn sm ghost" data-act="shareCall" data-id="${o.id}" style="color:inherit;border-color:currentColor">${ic('share',16)}Share</button>${c.me?'<span class="pill">Your call</span>':sent?'<span class="pill">Request sent</span>':`<button class="btn sm" data-act="respond" data-id="${o.id}">Join</button>`}</div></div>${communityBar('call',o.id,o.title)}</article>`;
 }
-function featuredCalls(){
- const items=[];
- const stamp=x=>Number(x.createdAt||x.created_at||String(x.id||'').replace(/\\D/g,''))||0;
- S.opps.filter(o=>!o.cancelled).forEach((o,i)=>items.push({kind:'call',id:o.id,at:stamp(o),order:i,html:callCard(o,true)}));
- S.relays.filter(x=>!x.done&&!x.cancelled&&pVisible('relay',x)).forEach((x,i)=>items.push({kind:'piece',id:x.id,at:stamp(x),order:i,html:relayCard(x)}));
- S.projects.filter(x=>!pjDone(x)&&!x.cancelled&&pVisible('project',x)).forEach((x,i)=>items.push({kind:'project',id:x.id,at:stamp(x),order:i,html:projectCard(x)}));
- S.shared.filter(x=>!x.done&&!x.cancelled&&pVisible('shared',x)).forEach((x,i)=>items.push({kind:'shared',id:x.id,at:stamp(x),order:i,html:sharedCard(x)}));
- items.sort((a,b)=>b.at-a.at||a.order-b.order);
- const recent=items.slice(0,8);if(!recent.length)return '';
- return `<section class="mt2"><div class="row between"><h2 class="sec">Open calls & recent projects</h2><button class="chip" data-act="tab" data-id="calls">See all</button></div><div class="call-feature-rail">${recent.map(x=>x.html).join('')}</div></section>`;
-}
+function featuredCalls(){return '';}
+
 function postCard(p){
   const c=person(p.by),liked=S.liked.has(p.id),saved=S.saved.has(p.id),open=S.openC.has(p.id);
   const tag='';
