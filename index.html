@@ -506,10 +506,11 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 
 /* Match the Home Shorts rail: one sideways-scrolling row */
 .home-swipe-track{
- display:flex!important;flex-flow:row nowrap!important;align-items:stretch!important;
- gap:12px!important;overflow-x:auto!important;overflow-y:hidden!important;
- touch-action:pan-x!important;-webkit-overflow-scrolling:touch!important;
- scrollbar-width:none!important;
+ display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch!important;
+ gap:12px!important;overflow-x:scroll!important;overflow-y:hidden!important;
+ -webkit-overflow-scrolling:touch!important;overscroll-behavior-x:contain!important;
+ overscroll-behavior-y:none!important;touch-action:pan-x!important;
+ scrollbar-width:none!important;max-width:100%!important;
 }
 .home-swipe-track::-webkit-scrollbar{display:none!important}
 .home-swipe-track>.community-card{
@@ -517,6 +518,9 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
  width:min(84vw,390px)!important;min-width:min(84vw,390px)!important;
  max-width:min(84vw,390px)!important;margin:0!important;
 }
+.home-swipe-track,.home-swipe-track *{touch-action:pan-x!important}
+.home-swipe-track{cursor:grab;user-select:none;-webkit-user-select:none}
+.home-swipe-track:active{cursor:grabbing}
 
 </style>
 </head>
