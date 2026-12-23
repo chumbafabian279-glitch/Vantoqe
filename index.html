@@ -1566,7 +1566,7 @@ function vProfile(p){
 /* modals */
 const commentLikeState=window.__vantoqeCommentLikes||(window.__vantoqeCommentLikes={});
 const commentReplyCache=window.__vantoqeCommentReplies||(window.__vantoqeCommentReplies={});
-async async function loadCommentReplies(rows,type,prefix){
+async function loadCommentReplies(rows,type,prefix){
  const refs=rows.map((r,i)=>String(r.id||i));if(!refs.length||!sb)return;
  const {data,error}=await sb.from('comment_replies').select('id,parent_comment_ref,user_id,body,created_at').eq('parent_comment_type',type).in('parent_comment_ref',refs).order('created_at',{ascending:true});
  if(error){console.warn('Replies load failed',error.message);return}
