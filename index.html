@@ -803,7 +803,7 @@ function chrome(){
   const callsBtn=`<button class="ibtn" data-act="tab" data-id="calls" aria-label="Calls" ${['calls','challenge','relay','project','shared','studio'].includes(r)?'aria-current="true"':''}>${ic('briefcase',24)}</button>`;
   const navItem=(t,cur,u)=>t[0]==='fab'?`<button class="fab" data-act="compose" aria-label="Post your work">${ic('plus',28)}</button>`:t[0]==='shorts'?`<button class="tab" data-act="openShorts">${ic('play',22)}<span>Shorts</span></button>`:`<button class="tab" data-act="tab" data-id="${t[0]}" ${cur===t[0]?'aria-current="page"':''}>${ic(t[2],22)}<span>${t[1]}</span>${t[0]==='activity'&&u?'<span class="dot"></span>':''}</button>`;
   if(!S.activeId){
-    $('#top').innerHTML=`<button class="brand" data-act="tab" data-id="home" aria-label="Vantoqe home"><img class="logo-img" src="${ICON}" alt="" width="40" height="40"><span class="wm1">vantoqe</span></button>${callsBtn}<button class="btn ghost sm" data-act="goAuth" data-id="in">Sign in</button><button class="btn sm" data-act="goAuth" data-id="up">Join</button>`;
+    $('#top').innerHTML=`<button class="brand" data-act="tab" data-id="home" aria-label="Vantoqe home"><img class="logo-img" src="${ICON}" alt="" width="40" height="40"><span class="wm1">vantoqe</span></button><button class="btn ghost sm" data-act="goAuth" data-id="in">Sign in</button><button class="btn sm" data-act="goAuth" data-id="up">Join</button>`;
     const gc=({creator:'explore',challenge:'calls',relay:'calls',project:'calls',shared:'calls'})[r]||r;
     $('#nav').style.gridTemplateColumns='repeat(4,1fr)';
     $('#nav').innerHTML=[['home','Home','home'],['explore','Explore','compass'],['shorts'],['fab']].map(t=>navItem(t,gc,0)).join('');
@@ -811,7 +811,7 @@ function chrome(){
   }
   $('#nav').style.gridTemplateColumns='';
   $('#top').innerHTML=`<button class="brand" data-act="tab" data-id="home" aria-label="Vantoqe home"><img class="logo-img" src="${ICON}" alt="" width="40" height="40"><span class="wm1">vantoqe</span></button>
-   ${callsBtn}<button data-act="tab" data-id="profile" aria-label="Your profile">${avatar(ME,40)}</button>`;
+   <button data-act="tab" data-id="profile" aria-label="Your profile">${avatar(ME,40)}</button>`;
   const cur=({creator:'explore',challenge:'calls',relay:'calls',project:'calls',shared:'calls',thread:'messages',settings:'profile',saved:'profile'})[r]||r;
   const T=[['home','Home','home'],['explore','Explore','compass'],['shorts'],['fab'],['activity','Activity','bell'],['messages','Messages','mail'],['profile','Profile','user']];
   $('#nav').innerHTML=T.map(t=>navItem(t,cur,u)).join('');
