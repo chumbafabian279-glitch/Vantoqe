@@ -845,6 +845,7 @@ function renderInner(){
   else if(r.name==='calls')h=vCalls();
   else if(r.name==='challenge'){go({name:'calls'},false);h=vCalls();}
   else if(r.name==='activity')h=vActivity();
+  else if(r.name==='notification')h=vNotification(r.id);
   else if(r.name==='messages')h=vMessages();
   else if(r.name==='thread')h=vThread(r.id);
   else if(r.name==='creator')h=vProfile(person(r.id));
@@ -1540,7 +1541,7 @@ function noteCard(n){
   const k=noteKind(n),q=n.from&&person(n.from),ago=n.ago==='now'?'Just now':n.ago+' ago';
   const lead=q?`<span class="anav">${avatar(q,54)}<span class="anb k-${k.k}">${ic(k.i,13)}</span></span>`:`<span class="anav"><span class="anico k-${k.k}">${ic(k.i,24)}</span></span>`;
   const main=`${lead}<span class="antx"><span>${noteText(n)}</span><span class="ant">${ago}${n.status?' · '+esc(n.status):''}</span></span>`;
-  return `<article class="an${n.unread?' new':''}" data-lp="note" data-id="${n.id}" data-copy="${esc(n.text)}" data-lp-del="1">${n.go?`<button class="anmain" data-act="goNote" data-id="${n.id}">${main}</button><span class="anch">${ic('chev',20)}</span>`:`<div class="anmain">${main}</div><span></span>`}${n.pending?`<div class="anact"><button class="btn sm" data-act="collab" data-id="${n.id}" data-v="accept">Accept</button><button class="btn sm ghost" data-act="collab" data-id="${n.id}" data-v="decline">Decline</button></div>`:''}</article>`;
+  return `<article class="an${n.unread?' new':''}" data-lp="note" data-id="${esc(n.id)}" data-copy="${esc(n.text)}" data-lp-del="1"><button class="anmain" data-act="goNote" data-id="${esc(n.id)}">${main}</button><span class="anch">${ic('chev',20)}</span></article>`;
 }
 /* the Edit hub: everything you've posted, with edit, delete and add */
 function studioItems(){
@@ -1589,6 +1590,13 @@ function vActivity(){
   const sent=S.invites.length?`<div class="ash"><h2 class="sec" style="font-size:22px">Requests you sent</h2><span class="mono sub">${S.invites.length}</span></div>${S.invites.map(i=>{const o=person(i.to);return o?`<article class="an" data-lp="invite" data-id="${i.id}"><button class="anmain" data-act="creator" data-id="${o.h}"><span class="anav">${avatar(o,54)}<span class="anb k-gold">${ic('users',13)}</span></span><span class="antx"><span><b>${esc(o.n)}</b></span><span class="ant">Waiting for a reply</span></span></button><span class="pill gold">Pending</span></article>`:''}).join('')}`:'';
   return `<div class="row between" style="align-items:flex-end;margin-top:30px"><h1 class="h1" style="margin:0">Activity</h1>${u?`<span class="pill coral" style="margin-bottom:8px">${u} new</span>`:''}</div>
   ${S.notes.length?`<div class="achips" role="group" aria-label="Filter activity">${chips}</div>`:''}${body}${sent}`;
+}
+function vNotification(id){
+ const n=S.notes.find(x=>String(x.id)===String(id));if(!n)return '<button class="back" data-act="back">Back</button><p class="sub mt">This activity is no longer available.</p>';
+ const q=n.from&&person(n.from),d=S.activityDetail,collab=n.targetType==='collaboration_request',pending=collab&&d&&d.status==='pending';
+ const actor=q?`<div class="row mt" style="gap:12px;align-items:center">${avatar(q,58)}<div><b>${esc(q.n)}</b><p class="sub">@${esc(q.h)}</p></div></div>`:'';
+ const detail=collab?`<div class="card pcard mt" style="padding:16px"><span class="pill ${pending?'gold':d?.status==='accepted'?'mint':'lav'}">${esc(d?.status||'Request status unavailable')}</span><h2 class="sec mt">Collaboration request</h2><p class="mt">${esc(d?.message||'You have been invited to collaborate.')}</p>${d?.title?`<p class="sub mt">${esc(d.title)}</p>`:''}${pending?`<div class="row mt" style="gap:8px"><button class="btn lift" data-act="respondCollabRequest" data-id="${esc(d.id)}" data-v="accept">Accept</button><button class="btn ghost" data-act="respondCollabRequest" data-id="${esc(d.id)}" data-v="decline">Decline</button></div>`:''}</div>`:`<div class="card pcard mt" style="padding:16px"><p>${esc(n.text)}</p><p class="sub mt">${n.targetType==='relay'?'Open the shared piece to see its latest update.':n.targetType==='post'?'Open the related post and conversation.':n.targetType==='thread'?'Open your conversation.':'View the related creator or activity.'}</p>${n.targetType==='relay'||n.targetType==='post'||n.targetType==='thread'||n.targetType==='profile'?`<button class="btn lift block mt" data-act="openActivityTarget" data-id="${esc(n.id)}">Open related item</button>`:''}</div>`;
+ return `<button class="back" data-act="back">${ic('back',20)}Activity</button><h1 class="h1 mt">Activity details</h1>${actor}<p class="sub mt">${esc(n.ago==='now'?'Just now':n.ago+' ago')}</p>${detail}`;
 }
 function vMessages(){
   const people=followingOf(ME.h).filter((p,i,a)=>p&&p.h!==ME.h&&a.findIndex(x=>x.h===p.h)===i);
@@ -1814,11 +1822,12 @@ async function createRelayNotification(recipientId,message,targetId,type='relay_
 }
 async function loadCloudRelayNotifications(){
  if(!sb||!cloudUser)return;
- const q=await sb.from('notifications').select('id,actor_id,message,target_id,is_read,created_at').eq('recipient_id',cloudUser.id).eq('target_type','relay').order('created_at',{ascending:false}).limit(50);
- if(q.error){console.warn('Could not load relay notifications',q.error.message);return}
- const actors=[...new Set((q.data||[]).map(x=>x.actor_id).filter(Boolean))],p=actors.length?await sb.from('profiles').select('id,username').in('id',actors):{data:[]},handles=new Map((p.data||[]).map(x=>[x.id,x.username]));
+ const q=await sb.from('notifications').select('id,actor_id,message,target_id,target_type,notification_type,is_read,created_at').eq('recipient_id',cloudUser.id).order('created_at',{ascending:false}).limit(100);
+ if(q.error){console.warn('Could not load activity notifications',q.error.message);return}
+ const actors=[...new Set((q.data||[]).map(x=>x.actor_id).filter(Boolean))],p=actors.length?await sb.from('profiles').select('id,username,display_name').in('id',actors):{data:[]},handles=new Map((p.data||[]).map(x=>[x.id,x.username]));
  S.notes=S.notes.filter(n=>!cloudRelayNotificationIds.has(n.id));
- const mapped=(q.data||[]).map(x=>({id:x.id,t:'info',text:x.message,from:handles.get(x.actor_id)||null,go:x.target_id?{name:'relay',id:x.target_id}:null,unread:x.is_read?0:1,ago:(()=>{const m=Math.max(0,Math.floor((Date.now()-new Date(x.created_at).getTime())/60000));return m<1?'now':m<60?m+'m':m<1440?Math.floor(m/60)+'h':Math.floor(m/1440)+'d'})()}));
+ const ago=x=>{const m=Math.max(0,Math.floor((Date.now()-new Date(x).getTime())/60000));return m<1?'now':m<60?m+'m':m<1440?Math.floor(m/60)+'h':Math.floor(m/1440)+'d'};
+ const mapped=(q.data||[]).map(x=>({id:x.id,t:'info',notificationType:x.notification_type,targetType:x.target_type,targetId:x.target_id,text:x.message,from:handles.get(x.actor_id)||null,go:{name:'notification',id:x.id},unread:x.is_read?0:1,ago:ago(x.created_at)}));
  cloudRelayNotificationIds=new Set(mapped.map(x=>x.id));S.notes=[...mapped,...S.notes];
 }
 let cloudRelayIds=new Set();
@@ -2582,7 +2591,8 @@ editTurn(d){
   else if(k==='message'){const t=S.threads.find(x=>x.h===pid);if(t)t.msgs=t.msgs.filter(m=>m.id!==id);const a=acctOf(pid);if(a){const th=a.data.threads.find(x=>x.h===ME.h);if(th)th.msgs=th.msgs.filter(m=>m.id!==id)}}
   closeModal();toast(k==='request'?'Request withdrawn':k==='note'?'Removed':'Deleted');render();
  },
- goNote(d){const n=S.notes.find(x=>x.id===d.id);if(n&&n.go)go(Object.assign({},n.go),true)},
+ async goNote(d){const n=S.notes.find(x=>String(x.id)===String(d.id));if(!n)return;if(cloudUser&&sb){await sb.from('notifications').update({is_read:true}).eq('id',d.id).eq('recipient_id',cloudUser.id);n.unread=0;}S.activityDetail=null;if(n.targetType==='collaboration_request'&&n.targetId&&sb){const q=await sb.from('collaboration_requests').select('*').eq('id',n.targetId).maybeSingle();if(q.data)S.activityDetail=q.data;}go({name:'notification',id:d.id},true)},
+ async respondCollabRequest(d){if(!cloudUser||!sb)return;const status=d.v==='accept'?'accepted':'declined';const q=await sb.from('collaboration_requests').update({status,updated_at:new Date().toISOString()}).eq('id',d.id).eq('recipient_id',cloudUser.id).eq('status','pending').select('id,sender_id,title').maybeSingle();if(q.error)return toast('Could not update request: '+q.error.message);if(!q.data)return toast('This request is no longer pending.');const msg=ME.n+' '+(status==='accepted'?'accepted':'declined')+' your collaboration request.';await sb.from('notifications').insert({recipient_id:q.data.sender_id,actor_id:cloudUser.id,notification_type:'collaboration_response',message:msg,target_type:'profile',target_id:cloudUser.id});if(S.activityDetail)S.activityDetail.status=status;const n=S.notes.find(x=>String(x.id)===String(S.route.id));if(n){n.pending=false;n.status=status==='accepted'?'Accepted':'Declined';}toast(status==='accepted'?'Collaboration accepted':'Request declined');render()},
  msgPeopleTab(d){S.msgPeopleTab=d.id;render()},
  toggleVoice(d){toggleMessageVoice(d.id)},
  thread(d){go({name:'thread',id:d.id},true)},
@@ -2595,7 +2605,8 @@ editTurn(d){
   const i=$('#msg'),t=i.value.trim();if(!t)return;
   const mid='m'+Date.now()+Math.random().toString(36).slice(2,6);S.threads.find(x=>x.h===d.id).msgs.push({id:mid,me:1,t});deliver(d.id,t,mid);render();const n=$('#msg');if(n)n.focus();window.scrollTo(0,document.body.scrollHeight);
  },
- invite(d){
+ async invite(d){
+  if(cloudUser&&sb){const toId=await relayUserId(d.id);if(!toId)return toast('That creator account could not be found.');const existing=await sb.from('collaboration_requests').select('id').eq('sender_id',cloudUser.id).eq('recipient_id',toId).eq('status','pending').maybeSingle();if(existing.data)return toast('You already have a pending request.');const q=await sb.from('collaboration_requests').insert({sender_id:cloudUser.id,recipient_id:toId,title:'Collaboration request',message:ME.n+' would like to collaborate with you.'}).select('id').single();if(q.error)return toast('Could not send request: '+q.error.message);await loadCloudRelayNotifications();toast('Request sent to '+person(d.id).n);render();return;}
   if(S.invites.some(x=>x.to===d.id))return toast('You already sent a request to '+person(d.id).n+'.');
   const inv={id:'i'+Date.now(),to:d.id};S.invites.push(inv);
   const a=acctOf(d.id);if(a)a.data.notes.unshift({id:'n'+Date.now()+Math.random(),t:'collab',from:ME.h,invId:inv.id,what:'Collaboration',text:`${ME.n} invited you to collaborate.`,pending:1,unread:1,ago:'now'});
