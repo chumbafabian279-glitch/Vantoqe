@@ -393,7 +393,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .call-card .who{color:inherit;text-align:left}
 .call-card .btn{min-height:42px}
 @media(min-width:700px){.call-feature-rail .call-card{flex-basis:340px}}
-</style>
+.community-card{display:block}.community-open{width:100%;display:grid;grid-template-columns:112px minmax(0,1fr);gap:14px;text-align:left;color:inherit;background:transparent;border:0;padding:0;min-height:108px}.community-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:12px;padding-top:10px}.community-actions .act{display:inline-flex;align-items:center;gap:5px;min-height:38px}.community-actions .act[aria-pressed="true"]{color:var(--coral);font-weight:700}@media(max-width:420px){.community-open{grid-template-columns:92px minmax(0,1fr);gap:10px}}</style>
 </head>
 <body>
 <div id="app-loader" role="status" aria-label="Loading Vantoqe"><div class="loader-mark"><img id="app-loader-icon" alt="Vantoqe"><span class="loader-orbit" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
@@ -831,7 +831,7 @@ function callCard(o,featured=false){
    <div class="row between wrap" style="gap:8px"><span class="pill" style="background:rgba(255,255,255,.62);color:inherit">OPEN CALL</span><span class="pill" style="background:rgba(255,255,255,.55);color:inherit">${o.pay} · ${esc(o.kind)}</span></div>
    <h3 class="sec mt" style="font-size:${featured?24:22}px;color:inherit">${esc(o.title)}</h3><p class="bio" style="color:inherit">${esc(o.desc)}</p>
    <div class="row between wrap" style="gap:8px"><button class="who" data-act="creator" data-id="${c.h}">${avatar(c,34)}<span class="wt"><b style="font-size:15px;color:inherit">${esc(c.n)}</b><span class="hd" style="font-size:13px;color:inherit">${esc(o.where)}${o.deadline?' · Deadline '+esc(o.deadline):''}</span></span></button>
-   <div class="row wrap" style="gap:6px"><button class="btn sm ghost" data-act="shareCall" data-id="${o.id}" style="color:inherit;border-color:currentColor">${ic('share',16)}Share</button>${c.me?'<span class="pill">Your call</span>':sent?'<span class="pill">Request sent</span>':`<button class="btn sm" data-act="respond" data-id="${o.id}">Join</button>`}</div></div></article>`;
+   <div class="row wrap" style="gap:6px"><button class="btn sm ghost" data-act="shareCall" data-id="${o.id}" style="color:inherit;border-color:currentColor">${ic('share',16)}Share</button>${c.me?'<span class="pill">Your call</span>':sent?'<span class="pill">Request sent</span>':`<button class="btn sm" data-act="respond" data-id="${o.id}">Join</button>`}</div></div>${communityBar('call',o.id,o.title)}</article>`;
 }
 function featuredCalls(){
  const items=[];
@@ -926,7 +926,7 @@ function relayPill(r){
 }
 function relayCard(r){
   const lt=lastTurn(r),prev=r.kind==='words'?`<div class="textcard" style="background:${lt.cardImg?'#fff':(lt.cardColor||'var(--plum)')};${lt.cardImg?`background-image:url('${lt.cardImg}');background-size:cover;background-position:center;`:''}color:${lt.cardColor==='#FFFFFF'?'#292333':'#F6F1EA'};font-size:14px;padding:12px;line-height:1.15">${esc(lt.text)}</div>`:(lt.img?`<img src="${lt.img}" alt="">`:art(lt.art));
-  return `<button class="card ch" data-act="openRelay" data-id="${r.id}" data-lp="piece" data-k="relay" data-copy="${esc(r.title)}"${isOwner('relay',r)?' data-lp-own="1"':''}><span class="cv">${prev}</span><span><span class="row wrap" style="gap:6px">${relayPill(r)}</span><h3>${esc(r.title)}</h3><span class="sub">${r.turns.length} of ${r.max} turns · ${authors(r).slice(0,3).map(x=>'@'+x).join(', ')}</span></span></button>`;
+  return `<div class="card ch community-card"><button class="community-open" data-act="openRelay" data-id="${r.id}" data-lp="piece" data-k="relay" data-copy="${esc(r.title)}"${isOwner('relay',r)?' data-lp-own="1"':''}><span class="cv">${prev}</span><span><span class="row wrap" style="gap:6px">${relayPill(r)}</span><h3>${esc(r.title)}</h3><span class="sub">${r.turns.length} of ${r.max} turns · ${authors(r).slice(0,3).map(x=>'@'+x).join(', ')}</span></span></button>${communityBar('relay',r.id,r.title)}</div>`;
 }
 function vRelays(){
   const vis=S.relays.filter(r=>pVisible('relay',r)),mine=vis.filter(r=>canAdd(r)&&r.passTo===ME.h),open=vis.filter(r=>!r.done&&!r.cancelled&&!mine.includes(r)),fin=vis.filter(r=>r.done&&!r.cancelled),cx=vis.filter(r=>r.cancelled);
@@ -986,7 +986,7 @@ function modPanel(k,p){
 function sharedCard(x){
   const m=x.media,prev=m.type==='video'?(m.clip?`<img src="${CLIPS[m.clip].poster}" alt="">`:`<video src="${m.src}#t=0.1" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover"></video>`):shMedia(m);
   const me=!!S.activeId&&shPeople(x).includes(ME.h);
-  return `<button class="card ch" data-act="openShared" data-id="${x.id}" data-lp="piece" data-k="shared" data-copy="${esc(x.title)}"${isOwner('shared',x)?' data-lp-own="1"':''}><span class="cv">${prev}</span><span><span class="row wrap" style="gap:6px">${x.cancelled?CANCEL_PILL:`<span class="pill ${x.done?'peach':'mint'}">${x.done?'Finished':'Open to add'}</span>`}${me?'<span class="pill gold">You’re in</span>':''}</span><h3>${esc(x.title)}</h3><span class="sub">${x.layers.length} ${x.layers.length===1?'addition':'additions'} · ${shPeople(x).slice(0,3).map(q=>'@'+q).join(', ')}</span></span></button>`;
+  return `<div class="card ch community-card"><button class="community-open" data-act="openShared" data-id="${x.id}" data-lp="piece" data-k="shared" data-copy="${esc(x.title)}"${isOwner('shared',x)?' data-lp-own="1"':''}><span class="cv">${prev}</span><span><span class="row wrap" style="gap:6px">${x.cancelled?CANCEL_PILL:`<span class="pill ${x.done?'peach':'mint'}">${x.done?'Finished':'Open to add'}</span>`}${me?'<span class="pill gold">You’re in</span>':''}</span><h3>${esc(x.title)}</h3><span class="sub">${x.layers.length} ${x.layers.length===1?'addition':'additions'} · ${shPeople(x).slice(0,3).map(q=>'@'+q).join(', ')}</span></span></button>${communityBar('shared',x.id,x.title)}</div>`;
 }
 function sharedSections(){
   const v=S.shared.filter(x=>pVisible('shared',x)),a=v.filter(x=>!x.done&&!x.cancelled),f=v.filter(x=>x.done&&!x.cancelled),c=v.filter(x=>x.cancelled);
@@ -1048,7 +1048,7 @@ function pjPill(x){return x.cancelled?CANCEL_PILL:pjDone(x)?'<span class="pill p
 function projectCard(x){
   const f=x.roles.find(r=>r.by&&RD(r).type==='image'),prev=f?(f.c.img?`<img src="${f.c.img}" alt="">`:art(f.c.art)):`<div class="textcard" style="background:var(--plum);color:#F6F1EA;font-size:15px;padding:12px">${esc(x.title)}</div>`;
   const open=x.roles.filter(r=>!r.by).map(r=>r.role);
-  return `<button class="card ch" data-act="openProject" data-id="${x.id}" data-lp="piece" data-k="project" data-copy="${esc(x.title)}"${isOwner('project',x)?' data-lp-own="1"':''}><span class="cv">${prev}</span><span><span class="row wrap" style="gap:6px">${pjPill(x)}${pjMine(x)?'<span class="pill gold">You’re in</span>':''}</span><h3>${esc(x.title)}</h3><span class="sub">${pjDone(x)?pjPeople(x).slice(0,3).map(q=>'@'+q).join(', '):'Needs '+open.join(', ')}</span></span></button>`;
+  return `<div class="card ch community-card"><button class="community-open" data-act="openProject" data-id="${x.id}" data-lp="piece" data-k="project" data-copy="${esc(x.title)}"${isOwner('project',x)?' data-lp-own="1"':''}><span class="cv">${prev}</span><span><span class="row wrap" style="gap:6px">${pjPill(x)}${pjMine(x)?'<span class="pill gold">You’re in</span>':''}</span><h3>${esc(x.title)}</h3><span class="sub">${pjDone(x)?pjPeople(x).slice(0,3).map(q=>'@'+q).join(', '):'Needs '+open.join(', ')}</span></span></button>${communityBar('project',x.id,x.title)}</div>`;
 }
 function projectSections(){
   const v=S.projects.filter(x=>pVisible('project',x)),act=v.filter(x=>!pjDone(x)&&!x.cancelled),fin=v.filter(x=>pjDone(x)&&!x.cancelled),cx=v.filter(x=>x.cancelled);
@@ -1163,6 +1163,24 @@ function shortThumb(s){
   return `<button class="sthumb" data-act="openShorts" data-id="${s.id}" aria-label="Watch short by @${esc(s.by)}">${s.clip?`<img src="${posterOf(s)}" alt="">`:`<video src="${s.url}#t=0.1" muted playsinline preload="metadata"></video>`}<span class="sgrad"></span><span class="sdur">${fmtDur(s.dur)}</span><span class="sby">@${esc(s.by)}</span></button>`;
 }
 let cloudStories=[],storyFile=null;
+let communityRows=[];
+async function loadCommunityInteractions(){
+ if(!sb)return;const q=await sb.from('community_interactions').select('id,content_type,content_id,user_id,action_type,body,created_at').order('created_at',{ascending:false}).limit(500);
+ if(!q.error)communityRows=q.data||[];else console.warn('Community interactions failed',q.error.message);
+}
+function communityBar(type,id,title){
+ const rows=communityRows.filter(x=>x.content_type===type&&x.content_id===String(id));
+ const likes=rows.filter(x=>x.action_type==='like'),comments=rows.filter(x=>x.action_type==='comment'),reposts=rows.filter(x=>x.action_type==='repost');
+ const liked=!!cloudUser&&likes.some(x=>x.user_id===cloudUser.id),reposted=!!cloudUser&&reposts.some(x=>x.user_id===cloudUser.id);
+ return '<div class="community-actions"><button class="act" data-act="communityLike" data-type="'+type+'" data-id="'+esc(id)+'" aria-pressed="'+liked+'">'+ic('heart',17)+' '+likes.length+'</button><button class="act" data-act="communityComment" data-type="'+type+'" data-id="'+esc(id)+'">'+ic('comment',17)+' '+comments.length+'</button><button class="act" data-act="communityShare" data-title="'+esc(title)+'">'+ic('share',17)+' Share</button><button class="act" data-act="communityRepost" data-type="'+type+'" data-id="'+esc(id)+'" aria-pressed="'+reposted+'">'+ic('repeat',17)+' '+reposts.length+' Repost</button></div>';
+}
+async function communityToggle(type,id,action){
+ if(!cloudUser||!sb){toast('Sign in to react to this.');return}
+ const own=communityRows.find(x=>x.content_type===type&&x.content_id===String(id)&&x.action_type===action&&x.user_id===cloudUser.id);
+ if(own){const r=await sb.from('community_interactions').delete().eq('id',own.id);if(r.error){toast('Could not update this yet.');return}communityRows=communityRows.filter(x=>x.id!==own.id)}
+ else{const r=await sb.from('community_interactions').insert({content_type:type,content_id:String(id),user_id:cloudUser.id,action_type:action}).select().single();if(r.error){toast('Could not save this: '+r.error.message);return}communityRows.unshift(r.data)}
+ render();
+}
 async function loadCloudStories(){
  if(!sb||!cloudUser){cloudStories=[];return}
  const q=await sb.from('stories').select('*').is('deleted_at',null).gt('expires_at',new Date().toISOString()).order('created_at',{ascending:true});
@@ -1570,7 +1588,7 @@ async function finishCloudSignIn(user,meta={}){
  if(!a){a={id:user.id,h:profile.username,loggedIn:true,profile:{n:profile.display_name,bio:profile.bio||'',sp:profile.creative_categories||['Creator'],link:profile.website||'',img:null},data:freshData()};S.accounts=[a];}
  a.h=profile.username;a.profile.n=profile.display_name;a.profile.bio=profile.bio||'';a.profile.sp=profile.creative_categories||['Creator'];a.profile.link=profile.website||'';a.profile.img=avatarUrl;a.profile.avatarPath=avatarPath;a.loggedIn=true;
  if(!a.data)a.data=freshData();
- await refreshCloudReactions();await loadCloudStories();activate(a);scheduleCloudSave();toast('Welcome to Vantoqe, '+a.profile.n.split(' ')[0]);
+ await refreshCloudReactions();await loadCloudStories();await loadCommunityInteractions();activate(a);scheduleCloudSave();toast('Welcome to Vantoqe, '+a.profile.n.split(' ')[0]);
 }
 async function refreshCloudReactions(){
  if(!sb)return;
@@ -1635,7 +1653,16 @@ const ACT={
  back(){if(S.stack.length){const r=S.stack.pop();S.route=r;render();window.scrollTo(0,0)}else go({name:'home'})},
  creator(d){if(!person(d.id)){toast('This account is no longer available.');return}go(d.id===ME.h?{name:'profile'}:{name:'creator',id:d.id},true)},
  follow(d){const on=!S.following.has(d.id);on?S.following.add(d.id):S.following.delete(d.id);if(on)notifyAcct(d.id,`${ME.n} started following you.`);toast(on?'Following '+person(d.id).n:'Unfollowed');render()},
- async like(d){await toggleCloudReaction('post',d.id)}, 
+ async like(d){await toggleCloudReaction('post',d.id)},
+async communityLike(d){await communityToggle(d.type,d.id,'like')},
+async communityRepost(d){await communityToggle(d.type,d.id,'repost')},
+async communityComment(d){
+ if(!cloudUser){toast('Sign in to comment.');return}
+ const body=prompt('Write a comment');if(!body||!body.trim())return;
+ const r=await sb.from('community_interactions').insert({content_type:d.type,content_id:String(d.id),user_id:cloudUser.id,action_type:'comment',body:body.trim().slice(0,1000)}).select().single();
+ if(r.error){toast('Could not post your comment: '+r.error.message);return}communityRows.push(r.data);render();toast('Comment posted');
+},
+communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.title||'A project on Vantoqe')+' — discover it on Vantoqe.';if(navigator.share){navigator.share({title:d.title||'Vantoqe',text,url}).catch(()=>{});return}if(navigator.clipboard?.writeText)navigator.clipboard.writeText(text+' '+url).then(()=>toast('Link copied'),()=>toast('Could not copy link'));else toast(url)}, 
  save(d){S.saved.has(d.id)?(S.saved.delete(d.id),toast('Removed from saved')):(S.saved.add(d.id),toast('Saved'));render()},
  toggleC(d){S.openC.has(d.id)?S.openC.delete(d.id):S.openC.add(d.id);render()},
  addComment(d){const i=$('#cm-'+d.id),t=i.value.trim();if(!t)return toast('Write a comment first.');const q=S.posts.find(p=>p.id===d.id);q.cm.push({id:'c'+Date.now()+Math.random().toString(36).slice(2,5),h:ME.h,t});if(q.by!==ME.h)notifyAcct(q.by,`${ME.n} commented on “${q.title||'your post'}”.`);render()},
