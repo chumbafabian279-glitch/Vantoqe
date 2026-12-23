@@ -372,6 +372,28 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 }
 
 
+#modal.comments-mode .scrim{background:rgba(0,0,0,.34);backdrop-filter:none}
+#modal.comments-mode .sheet{background:#fff;color:#24212a;border:0;box-shadow:0 -12px 36px rgba(0,0,0,.14)}
+#modal.comments-mode .comment-head{justify-content:center;position:relative}
+#modal.comments-mode .comment-head h2{font:600 16px/1.2 var(--sans,Arial,sans-serif);letter-spacing:0}
+#modal.comments-mode .comment-count{font-size:12px;color:#777;background:#f2f2f2;border-radius:99px;padding:3px 8px}
+#modal.comments-mode .comment-list{gap:18px}
+#modal.comments-mode .comment-item{gap:10px;font-size:13px}
+#modal.comments-mode .comment-item .av{width:38px!important;height:38px!important;border-radius:50%;overflow:hidden}
+#modal.comments-mode .cmt-author{display:grid;gap:3px;flex:1;min-width:0}
+#modal.comments-mode .cmt-author b{font-size:13px;font-weight:750;color:#25232a}
+#modal.comments-mode .comment-text{font-size:13px;color:#444;line-height:1.4}
+#modal.comments-mode .comment-meta{font-size:10px;color:#999}
+#modal.comments-mode .comment-heart{display:grid;justify-items:center;align-content:start;gap:3px;min-width:32px;min-height:42px;color:#777}
+#modal.comments-mode .comment-heart[aria-pressed=true]{color:#e44c50}
+#modal.comments-mode .comment-heart[aria-pressed=true] svg{fill:currentColor}
+#modal.comments-mode .comment-heart small{font-size:10px;color:#999}
+#modal.comments-mode .comment-empty{padding:30px 10px;text-align:center;color:#999;font-size:13px}
+#modal.comments-mode .comment-compose{padding-top:12px}
+#modal.comments-mode .comment-compose .inline{gap:9px}
+#modal.comments-mode .comment-compose input{border:0;background:#f4f4f5;border-radius:999px;padding:12px 16px;font-size:14px}
+#modal.comments-mode .comment-send{width:44px;height:44px;min-width:44px;border-radius:50%;display:grid;place-items:center;background:#2589e8;color:white}
+#modal.comments-mode .comment-send svg{stroke-width:2}
 /* Vantoqe loading screen */
 #app-loader{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:var(--bg,#F6F1EA);opacity:1;visibility:visible;transition:opacity .28s ease,visibility .28s ease}
 #app-loader.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
@@ -1536,6 +1558,25 @@ function vProfile(p){
 }
 
 /* modals */
+const commentLikeState=window.__vantoqeCommentLikes||(window.__vantoqeCommentLikes={});
+function commentRowHtml(row,idx,kind){
+ const p=person(row.h||row.user_id||'')||person(''),handle=row.h||row.username||'creator';
+ const key=kind+':'+(row.id||idx),liked=!!commentLikeState[key],count=Number(row.likes||0)+(liked?1:0);
+ return '<div class="comment-item">'+avatar(p,38)+'<span class="cmt-author"><b>'+esc(row.n||p?.n||handle)+'</b><span class="comment-text">'+esc(row.t||row.body||'')+'</span><span class="comment-meta">Just now · Reply</span></span><button class="comment-heart" data-act="commentHeart" data-key="'+esc(key)+'" aria-pressed="'+liked+'" aria-label="Like comment">'+ic('heart',18)+'<small>'+count+'</small></button></div>';
+}
+function showPostComments(id){
+ const post=S.posts.find(x=>String(x.id)===String(id));if(!post)return;
+ const rows=post.cm||[];
+ openModal('<div class="comment-head"><h2>Comments</h2><span class="comment-count">'+rows.length+'</span></div><div class="comment-list" id="post-comment-list">'+(rows.map((x,i)=>commentRowHtml(x,i,'post:'+id)).join('')||'<div class="comment-empty">Be the first to comment.</div>')+'</div>'+(S.activeId?'<div class="comment-compose"><div class="inline"><input id="post-comment-input" maxlength="240" placeholder="Add a comment…" aria-label="Add a comment"><button class="comment-send" data-act="addComment" data-id="'+esc(id)+'" aria-label="Post comment">'+ic('send',19)+'</button></div></div>':'<div class="comment-compose"><p class="sub">Sign in to join the conversation.</p></div>'));
+ $('#modal').classList.add('comments-mode');
+}
+function showCommunityComments(type,id){
+ const rows=communityRows.filter(x=>x.content_type===type&&x.content_id===String(id)&&x.action_type==='comment').sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+ const profiles=rows.map(x=>person(x.user_id)||{h:'creator',n:'Creator'});
+ openModal('<div class="comment-head"><h2>Comments</h2><span class="comment-count">'+rows.length+'</span></div><div class="comment-list" id="community-comment-list">'+(rows.map((x,i)=>commentRowHtml({id:x.id,user_id:x.user_id,n:profiles[i]?.n||'Creator',h:profiles[i]?.h||'creator',body:x.body},i,'community:'+type+':'+id)).join('')||'<div class="comment-empty">Be the first to comment.</div>')+'</div>'+(cloudUser?'<div class="comment-compose"><div class="inline"><input id="community-comment-input" maxlength="1000" placeholder="Add a comment…" aria-label="Add a comment"><button class="comment-send" data-act="communityCommentAdd" data-type="'+type+'" data-id="'+esc(id)+'" aria-label="Post comment">'+ic('send',19)+'</button></div></div>':'<div class="comment-compose"><p class="sub">Sign in to join the conversation.</p></div>'));
+ $('#modal').classList.add('comments-mode');
+ if(rows.length){const ids=[...new Set(rows.map(x=>x.user_id))];sb.from('profiles').select('id,username,display_name,avatar_url').in('id',ids).then(({data})=>{if(!$('#modal').classList.contains('comments-mode'))return;const map=new Map((data||[]).map(p=>[p.id,p]));const list=$('#community-comment-list');if(list)list.innerHTML=rows.map((x,i)=>{const p=map.get(x.user_id)||{};return commentRowHtml({id:x.id,user_id:x.user_id,h:p.username||'creator',n:p.display_name||p.username||'Creator',body:x.body},i,'community:'+type+':'+id)}).join('')})}
+}
 function openModal(html){
   const m=$('#modal');m.innerHTML=`<div class="scrim" data-act="closeModal"></div><div class="sheet" role="dialog" aria-modal="true"><button class="ibtn x" data-act="closeModal" aria-label="Close">${ic('x',22)}</button>${html}</div>`;
   m.classList.add('on');document.body.style.overflow='hidden';
@@ -1669,21 +1710,18 @@ const ACT={
  async like(d){await toggleCloudReaction('post',d.id)},
 async communityLike(d){await communityToggle(d.type,d.id,'like')},
 async communityRepost(d){await communityToggle(d.type,d.id,'repost')},
-communityComment(d){
- const rows=communityRows.filter(x=>x.content_type===d.type&&x.content_id===String(d.id)&&x.action_type==='comment').sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
- openModal('<h2>Comments</h2><div id="community-comment-list" class="comments">'+(rows.map(x=>'<p class="cmt"><b>@'+esc(x.user_id===cloudUser?.id?ME.h:'creator')+'</b> '+esc(x.body||'')+'</p>').join('')||'<p class="sub">No comments yet. Start the conversation.</p>')+'</div>'+(cloudUser?'<div class="inline mt"><input id="community-comment-input" maxlength="1000" placeholder="Write a comment" aria-label="Write a comment"><button class="btn sm" data-act="communityCommentAdd" data-type="'+d.type+'" data-id="'+esc(d.id)+'">Post</button></div>':'<p class="sub mt">Sign in to comment.</p>'));
- const ids=[...new Set(rows.map(x=>x.user_id))];if(ids.length)sb.from('profiles').select('id,username').in('id',ids).then(({data})=>{const names=new Map((data||[]).map(p=>[p.id,p.username]));const list=$('#community-comment-list');if(list)list.innerHTML=rows.map(x=>'<p class="cmt"><b>@'+esc(names.get(x.user_id)||'creator')+'</b> '+esc(x.body||'')+'</p>').join('')||'<p class="sub">No comments yet. Start the conversation.</p>'});
-},
+communityComment(d){showCommunityComments(d.type,d.id)},
 async communityCommentAdd(d){
  if(!cloudUser||!sb){toast('Sign in to comment.');return}
  const input=$('#community-comment-input'),body=input?.value.trim();if(!body)return toast('Write a comment first.');
  const r=await sb.from('community_interactions').insert({content_type:d.type,content_id:String(d.id),user_id:cloudUser.id,action_type:'comment',body:body.slice(0,1000)}).select().single();
- if(r.error){toast('Could not post your comment: '+r.error.message);return}communityRows.push(r.data);communityComment(d);toast('Comment posted');
+ if(r.error){toast('Could not post your comment: '+r.error.message);return}communityRows.push(r.data);showCommunityComments(d.type,d.id);toast('Comment posted');
 },
+commentHeart(d){const key=d.key;commentLikeState[key]=!commentLikeState[key];const b=document.querySelector('[data-key="'+CSS.escape(key)+'"]');if(b){b.setAttribute('aria-pressed',String(commentLikeState[key]));const n=b.querySelector('small');if(n)n.textContent=Number(n.textContent)+(commentLikeState[key]?1:-1)}},
 communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.title||'A project on Vantoqe')+' — discover it on Vantoqe.';if(navigator.share){navigator.share({title:d.title||'Vantoqe',text,url}).catch(()=>{});return}if(navigator.clipboard?.writeText)navigator.clipboard.writeText(text+' '+url).then(()=>toast('Link copied'),()=>toast('Could not copy link'));else toast(url)}, 
  save(d){S.saved.has(d.id)?(S.saved.delete(d.id),toast('Removed from saved')):(S.saved.add(d.id),toast('Saved'));render()},
- toggleC(d){S.openC.has(d.id)?S.openC.delete(d.id):S.openC.add(d.id);render()},
- addComment(d){const i=$('#cm-'+d.id),t=i.value.trim();if(!t)return toast('Write a comment first.');const q=S.posts.find(p=>p.id===d.id);q.cm.push({id:'c'+Date.now()+Math.random().toString(36).slice(2,5),h:ME.h,t});if(q.by!==ME.h)notifyAcct(q.by,`${ME.n} commented on “${q.title||'your post'}”.`);render()},
+ toggleC(d){showPostComments(d.id)},
+ addComment(d){const i=$('#post-comment-input')||$('#cm-'+d.id),t=i?.value.trim();if(!t)return toast('Write a comment first.');const q=S.posts.find(p=>String(p.id)===String(d.id));if(!q)return;q.cm=q.cm||[];q.cm.push({id:'c'+Date.now()+Math.random().toString(36).slice(2,5),h:ME.h,t});if(q.by!==ME.h)notifyAcct(q.by,`${ME.n} commented on “${q.title||'your post'}”.`);showPostComments(d.id)},
  filterToggle(){S.filterOpen=!S.filterOpen;render()},
  setFilter(d){S.filter=d.id;S.filterOpen=false;render()},
  setCat(d){S.cat=d.id;render()},
