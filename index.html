@@ -1656,11 +1656,16 @@ const ACT={
  async like(d){await toggleCloudReaction('post',d.id)},
 async communityLike(d){await communityToggle(d.type,d.id,'like')},
 async communityRepost(d){await communityToggle(d.type,d.id,'repost')},
-async communityComment(d){
- if(!cloudUser){toast('Sign in to comment.');return}
- const body=prompt('Write a comment');if(!body||!body.trim())return;
- const r=await sb.from('community_interactions').insert({content_type:d.type,content_id:String(d.id),user_id:cloudUser.id,action_type:'comment',body:body.trim().slice(0,1000)}).select().single();
- if(r.error){toast('Could not post your comment: '+r.error.message);return}communityRows.push(r.data);render();toast('Comment posted');
+communityComment(d){
+ const rows=communityRows.filter(x=>x.content_type===d.type&&x.content_id===String(d.id)&&x.action_type==='comment').sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+ openModal('<h2>Comments</h2><div id="community-comment-list" class="comments">'+(rows.map(x=>'<p class="cmt"><b>@'+esc(x.user_id===cloudUser?.id?ME.h:'creator')+'</b> '+esc(x.body||'')+'</p>').join('')||'<p class="sub">No comments yet. Start the conversation.</p>')+'</div>'+(cloudUser?'<div class="inline mt"><input id="community-comment-input" maxlength="1000" placeholder="Write a comment" aria-label="Write a comment"><button class="btn sm" data-act="communityCommentAdd" data-type="'+d.type+'" data-id="'+esc(d.id)+'">Post</button></div>':'<p class="sub mt">Sign in to comment.</p>'));
+ const ids=[...new Set(rows.map(x=>x.user_id))];if(ids.length)sb.from('profiles').select('id,username').in('id',ids).then(({data})=>{const names=new Map((data||[]).map(p=>[p.id,p.username]));const list=$('#community-comment-list');if(list)list.innerHTML=rows.map(x=>'<p class="cmt"><b>@'+esc(names.get(x.user_id)||'creator')+'</b> '+esc(x.body||'')+'</p>').join('')||'<p class="sub">No comments yet. Start the conversation.</p>'});
+},
+async communityCommentAdd(d){
+ if(!cloudUser||!sb){toast('Sign in to comment.');return}
+ const input=$('#community-comment-input'),body=input?.value.trim();if(!body)return toast('Write a comment first.');
+ const r=await sb.from('community_interactions').insert({content_type:d.type,content_id:String(d.id),user_id:cloudUser.id,action_type:'comment',body:body.slice(0,1000)}).select().single();
+ if(r.error){toast('Could not post your comment: '+r.error.message);return}communityRows.push(r.data);communityComment(d);toast('Comment posted');
 },
 communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.title||'A project on Vantoqe')+' — discover it on Vantoqe.';if(navigator.share){navigator.share({title:d.title||'Vantoqe',text,url}).catch(()=>{});return}if(navigator.clipboard?.writeText)navigator.clipboard.writeText(text+' '+url).then(()=>toast('Link copied'),()=>toast('Could not copy link'));else toast(url)}, 
  save(d){S.saved.has(d.id)?(S.saved.delete(d.id),toast('Removed from saved')):(S.saved.add(d.id),toast('Saved'));render()},
@@ -2560,7 +2565,7 @@ function paintNote(){}
 async function restore(){
   if(sb){try{const {data:{session}}=await sb.auth.getSession();if(session?.user){cloudUser=session.user;await finishCloudSignIn(session.user);return true;}}catch(e){console.warn('Cloud restore failed',e)}}
   try{await DB.del()}catch(e){}
-  enterGuest();rebuildShadows();return false;
+  enterGuest();rebuildShadows();await loadCommunityInteractions();return false;
 }
 
 function imgToDataUrl(f,max=1280,q=.82){
