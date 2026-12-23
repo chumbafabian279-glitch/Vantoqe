@@ -1473,7 +1473,7 @@ function vProfile(p){
   ${profileShared(p)}
   ${profileRelays(p)}
   ${p.me?`<h2 class="sec mt2">Saved</h2><div class="mt">${savedGrid()}</div>
-   <h2 class="sec mt2">Collaborations</h2>`;<div class="mt">${S.collabs.length?S.collabs.map(c=>{const o=person(c.h);return `<div class="card th" style="cursor:default" data-lp="collab" data-id="${c.id||''}" data-lp-del="1"><button class="who" data-act="creator" data-id="${o.h}">${avatar(o,44)}<span class="wt"><b>${esc(o.n)}</b><span class="hd">${esc(c.t)}</span></span></button></div>`}).join(''):'<p class="sub">Accepted collaborations will show here.</p>'}</div>
+   <h2 class="sec mt2">Collaborations</h2><div class="mt">${S.collabs.length?S.collabs.map(c=>{const o=person(c.h);return `<div class="card th" style="cursor:default" data-lp="collab" data-id="${c.id||''}" data-lp-del="1"><button class="who" data-act="creator" data-id="${o.h}">${avatar(o,44)}<span class="wt"><b>${esc(o.n)}</b><span class="hd">${esc(c.t)}</span></span></button></div>`}).join(''):'<p class="sub">Accepted collaborations will show here.</p>'}</div>
    `:''}`;
 }
 
