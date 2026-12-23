@@ -2336,6 +2336,7 @@ async saveTurn(d){
  const body=$('#t-text')?.value.trim()||'',format=$('#t-format')?.value||'page',handle=$('#t-pass')?.value||'',complete=r.turns.length+1>=r.max;
  if(body.length<3&&!S.fileUrl){e.textContent='Add words or an image to your contribution.';return}
  const btn=$('#modal [data-act="saveTurn"]');if(btn){btn.disabled=true;btn.textContent='Saving…'}
+ if(!r.cloud){const t={id:'t'+Date.now(),by:ME.h,at:fmt(new Date()),text:body,img:S.fileUrl||null,format,note:''};r.turns.push(t);r.passTo=handle||null;if(complete){r.done=true;r.passTo=null}else if(handle)notifyAcct(handle,`${ME.n} passed you “${r.title}”. It’s your turn.`,{name:'relay',id:r.id});S.fileUrl=null;closeModal();scheduleSave();toast(complete?'Piece released':'Passed on');render();return}
  try{
   const next=handle?await relayUserId(handle):null,media=await relayMediaPath();
   const t=await sb.from('relay_turns').insert({relay_id:r.id,creator_id:cloudUser.id,body:body||null,media_path:media,note:'',contribution_format:format,content:{format,hasText:!!body,hasImage:!!media}}).select().single();if(t.error)throw t.error;
