@@ -1702,14 +1702,23 @@ function syncCommunityCommentCount(type,id,count){
 }
 async function showPostComments(id){
  const post=S.posts.find(x=>String(x.id)===String(id));if(!post)return;
+ const isCloudPost=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(id));
  let rows=[];
- if(sb){const q=await sb.from('post_comments').select('id,post_id,user_id,body,created_at').eq('post_id',String(id)).order('created_at',{ascending:true});if(q.error){toast('Could not load comments: '+q.error.message);return}rows=q.data||[];const ids=[...new Set(rows.map(x=>x.user_id))];if(ids.length){const p=await sb.from('profiles').select('id,username,display_name,avatar_url').in('id',ids);(p.data||[]).forEach(x=>commentProfileCache[x.id]={h:x.username||'creator',n:x.display_name||x.username||'Creator',img:x.avatar_url||null})}}
- const mapped=rows.map(x=>({...x,h:commentProfileCache[x.user_id]?.h||'creator',n:commentProfileCache[x.user_id]?.n||'Creator',profile:commentProfileCache[x.user_id]||null}));
+ if(sb&&isCloudPost){
+  const q=await sb.from('post_comments').select('id,post_id,user_id,body,created_at').eq('post_id',String(id)).order('created_at',{ascending:true});
+  if(q.error){toast('Could not load comments: '+q.error.message);return}
+  rows=q.data||[];
+  const ids=[...new Set(rows.map(x=>x.user_id).filter(Boolean))];
+  if(ids.length){const p=await sb.from('profiles').select('id,username,display_name').in('id',ids);(p.data||[]).forEach(x=>commentProfileCache[x.id]={h:x.username||'creator',n:x.display_name||x.username||'Creator',img:null})}
+ }else{
+  rows=(post.cm||[]).map(x=>({...x,body:x.body||x.t||'',user_id:x.user_id||null}));
+ }
+ const mapped=rows.map(x=>({...x,h:x.h||commentProfileCache[x.user_id]?.h||'creator',n:x.n||commentProfileCache[x.user_id]?.n||'Creator',profile:x.profile||commentProfileCache[x.user_id]||null}));
  syncPostCommentCount(id,rows.length);
- openModal('<div class="comment-head"><h2>Comments</h2><span class="comment-count">'+rows.length+'</span></div><div class="comment-list" id="post-comment-list">'+(mapped.map((x,i)=>commentRowHtml(x,i,'post:'+id)).join('')||'<div class="comment-empty">Be the first to comment.</div>')+'</div>'+(cloudUser?'<div class="comment-compose"><div class="inline"><input id="post-comment-input" maxlength="1000" placeholder="Add a comment…" aria-label="Add a comment"><button class="comment-send" data-act="addComment" data-id="'+esc(id)+'" aria-label="Post comment">'+ic('send',19)+'</button></div></div>':'<div class="comment-compose"><p class="sub">Sign in to join the conversation.</p></div>'));
+ const canComment=!!cloudUser&&!!sb;
+ openModal('<div class="comment-head"><h2>Comments</h2><span class="comment-count">'+rows.length+'</span></div><div class="comment-list" id="post-comment-list">'+(mapped.map((x,i)=>commentRowHtml(x,i,'post:'+id)).join('')||'<div class="comment-empty">Be the first to comment.</div>')+'</div>'+(canComment?'<div class="comment-compose"><div class="inline"><input id="post-comment-input" maxlength="1000" placeholder="Add a comment…" aria-label="Add a comment"><button class="comment-send" data-act="addComment" data-id="'+esc(id)+'" aria-label="Post comment">'+ic('send',19)+'</button></div></div>':'<div class="comment-compose"><p class="sub">'+(cloudUser?'Comments are unavailable right now.':'Sign in to join the conversation.')+'</p></div>'));
  $('#modal').classList.add('comments-mode');
- if(sb&&cloudUser)loadCommentLikes(rows,'post','post:'+id);
- if(sb)loadCommentReplies(rows,'post','post:'+id);
+ if(sb&&cloudUser&&isCloudPost){loadCommentLikes(rows,'post','post:'+id);loadCommentReplies(rows,'post','post:'+id)}
 }
 async function showCommunityComments(type,id){
  const rows=communityRows.filter(x=>x.content_type===type&&x.content_id===String(id)&&x.action_type==='comment').sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
@@ -1887,7 +1896,7 @@ async commentHeart(d){if(!cloudUser||!sb){toast('Sign in to like a comment.');re
 communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.title||'A project on Vantoqe')+' — discover it on Vantoqe.';if(navigator.share){navigator.share({title:d.title||'Vantoqe',text,url}).catch(()=>{});return}if(navigator.clipboard?.writeText)navigator.clipboard.writeText(text+' '+url).then(()=>toast('Link copied'),()=>toast('Could not copy link'));else toast(url)}, 
  save(d){S.saved.has(d.id)?(S.saved.delete(d.id),toast('Removed from saved')):(S.saved.add(d.id),toast('Saved'));render()},
  toggleC(d){showPostComments(d.id)},
- async addComment(d){if(!cloudUser||!sb){toast('Sign in to comment.');return}const input=$('#post-comment-input'),body=input?.value.trim();if(!body)return toast('Write a comment first.');const b=$('#modal [data-act="addComment"]');if(b)b.disabled=true;const q=await sb.from('post_comments').insert({post_id:String(d.id),user_id:cloudUser.id,body:body.slice(0,1000)}).select('id').single();if(q.error){if(b)b.disabled=false;toast('Could not post comment: '+q.error.message);return}const p=S.posts.find(x=>String(x.id)===String(d.id));if(p){p.cm=p.cm||[];p.cm.push({id:q.data.id,h:ME.h,t:body})}const count=(p?.cm?.length||Number(document.querySelector('[data-act="toggleC"][data-id="'+CSS.escape(String(d.id))+'"]')?.textContent)||0);syncPostCommentCount(d.id,count);await showPostComments(d.id);toast('Comment posted')},
+ async addComment(d){if(!cloudUser||!sb){toast('Sign in to comment.');return}const input=$('#post-comment-input'),body=input?.value.trim();if(!body)return toast('Write a comment first.');const b=$('#modal [data-act="addComment"]');if(b)b.disabled=true;const p=S.posts.find(x=>String(x.id)===String(d.id));if(!p){if(b)b.disabled=false;return}const isCloudPost=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(d.id));if(isCloudPost){const q=await sb.from('post_comments').insert({post_id:String(d.id),user_id:cloudUser.id,body:body.slice(0,1000)}).select('id').single();if(q.error){if(b)b.disabled=false;toast('Could not post comment: '+q.error.message);return}p.cm=p.cm||[];p.cm.push({id:q.data.id,user_id:cloudUser.id,h:ME.h,t:body})}else{p.cm=p.cm||[];p.cm.push({id:'local-'+Date.now(),user_id:cloudUser.id,h:ME.h,t:body})}const count=p.cm.length;syncPostCommentCount(d.id,count);await showPostComments(d.id);if(!isCloudPost)saveNow();toast('Comment posted')},
  filterToggle(){S.filterOpen=!S.filterOpen;render()},
  setFilter(d){S.filter=d.id;S.filterOpen=false;render()},
  setCat(d){S.cat=d.id;render()},
