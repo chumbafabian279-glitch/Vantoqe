@@ -386,6 +386,13 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 @keyframes vantoqe-icon-pulse{0%,100%{transform:scale(.94)}50%{transform:scale(1.04)}}
 @media(prefers-reduced-motion:reduce){#app-loader .loader-orbit,#app-loader img{animation:none}}
 
+/* Open Calls discovery and organiser-selected themes */
+.call-feature-rail{display:flex;gap:12px;overflow-x:auto;padding:10px 2px 14px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.call-feature-rail .call-card{flex:0 0 min(86%,360px);scroll-snap-align:start}
+.call-card{border-radius:22px;overflow:hidden}
+.call-card .who{color:inherit;text-align:left}
+.call-card .btn{min-height:42px}
+@media(min-width:700px){.call-feature-rail .call-card{flex-basis:340px}}
 </style>
 </head>
 <body>
@@ -817,6 +824,19 @@ function accountsModal(){
 }
 
 /* home */
+function callCard(o,featured=false){
+  const c=person(o.by),sent=S.responded.has(o.id),theme=({plum:['#2A2142','#F6F1EA'],coral:['#FBE5DF','#42231E'],mint:['#DDF3E9','#183B30'],gold:['#F8EDC9','#443715'],blue:['#E2ECFA','#1E3150']})[o.theme]||['#F6F1EA','#292333'];
+  const style=`background:${theme[0]};color:${theme[1]};border:1px solid color-mix(in srgb, ${theme[1]} 16%, transparent);--ink:${theme[1]};--mut:${theme[1]};`;
+  return `<article class="card pcard call-card ${featured?'call-featured':''}" style="${style}" data-lp="call" data-id="${o.id}" data-copy="${esc(o.title+'. '+o.desc)}"${c.me?' data-lp-own="1" data-lp-del="1"':''}${sent&&!c.me?' data-lp-req="1"':''}>
+   <div class="row between wrap" style="gap:8px"><span class="pill" style="background:rgba(255,255,255,.62);color:inherit">OPEN CALL</span><span class="pill" style="background:rgba(255,255,255,.55);color:inherit">${o.pay} · ${esc(o.kind)}</span></div>
+   <h3 class="sec mt" style="font-size:${featured?24:22}px;color:inherit">${esc(o.title)}</h3><p class="bio" style="color:inherit">${esc(o.desc)}</p>
+   <div class="row between wrap" style="gap:8px"><button class="who" data-act="creator" data-id="${c.h}">${avatar(c,34)}<span class="wt"><b style="font-size:15px;color:inherit">${esc(c.n)}</b><span class="hd" style="font-size:13px;color:inherit">${esc(o.where)}${o.deadline?' · Deadline '+esc(o.deadline):''}</span></span></button>
+   <div class="row wrap" style="gap:6px"><button class="btn sm ghost" data-act="shareCall" data-id="${o.id}" style="color:inherit;border-color:currentColor">${ic('share',16)}Share</button>${c.me?'<span class="pill">Your call</span>':sent?'<span class="pill">Request sent</span>':`<button class="btn sm" data-act="respond" data-id="${o.id}">Join</button>`}</div></div></article>`;
+}
+function featuredCalls(){
+ const calls=[...S.opps].slice(0,5);if(!calls.length)return '';
+ return `<section class="mt2"><div class="row between"><h2 class="sec">Featured Open Calls</h2><button class="chip" data-act="tab" data-id="calls">See all</button></div><div class="call-feature-rail">${calls.map(o=>callCard(o,true)).join('')}</div></section>`;
+}
 function postCard(p){
   const c=person(p.by),liked=S.liked.has(p.id),saved=S.saved.has(p.id),open=S.openC.has(p.id);
   const tag='';
@@ -838,13 +858,16 @@ function postCard(p){
 }
 function vHome(){
   const list=S.posts.filter(p=>S.filter==='All work'||p.cat===S.filter).sort((a,b)=>{const k=p=>p.by===ME.h?0:S.following.has(p.by)?1:2;return k(a)-k(b)});
+  const mixed=[];list.forEach((p,i)=>{mixed.push(postCard(p));if((i+1)%3===0){const call=S.opps[Math.floor(i/3)%Math.max(1,S.opps.length)];if(call)mixed.push(callCard(call));}});
+  if(list.length&&S.opps.length&&list.length%3!==0)mixed.push(callCard(S.opps[0]));
   return `  ${storiesRail()}
+  ${featuredCalls()}
   ${shortsRail()}
   <hr class="rule" style="margin-top:20px">
   <div class="row between" style="align-items:flex-start"><div><h2 class="sec">Your orbit</h2></div>
    <button class="chip" data-act="filterToggle" aria-expanded="${S.filterOpen}">${ic('filter',18)}${esc(S.filter)}</button></div>
   ${S.filterOpen?`<div class="chips mt">${['All work',...CATS].map(c=>`<button class="chip" data-act="setFilter" data-id="${esc(c)}" aria-pressed="${S.filter===c}">${esc(c)}</button>`).join('')}</div>`:''}
-  ${list.length?list.map(postCard).join(''):`<div class="empty mt"><div class="ico">${ic('image',30)}</div><h3>Nothing here yet.</h3><p>No posts in ${esc(S.filter)} so far. Be the first to share something.</p><button class="btn" data-act="compose">Post your work</button></div>`}`;
+  ${mixed.length?mixed.join(''):`<div class="empty mt"><div class="ico">${ic('image',30)}</div><h3>Nothing here yet.</h3><p>No posts in ${esc(S.filter)} so far. Be the first to share something.</p><button class="btn" data-act="compose">Post your work</button></div>`}`;
 }
 
 /* explore */
@@ -1260,10 +1283,7 @@ function vOpen(){
   const l=S.opps.filter(o=>S.pay==='All'||o.pay===S.pay);
   return `<button class="btn lift block" data-act="newCall">${ic('plus',20)}Publish a call</button>
   <div class="chips mt">${['All','Paid','Unpaid','Volunteer'].map(p=>`<button class="chip" data-act="payFilter" data-id="${p}" aria-pressed="${S.pay===p}">${p}</button>`).join('')}</div>
-  ${l.length?l.map(o=>{const c=person(o.by),sent=S.responded.has(o.id);return `<article class="card pcard" data-lp="call" data-id="${o.id}" data-copy="${esc(o.title+'. '+o.desc)}"${c.me?' data-lp-own="1" data-lp-del="1"':''}${sent&&!c.me?' data-lp-req="1"':''}><div class="row wrap" style="gap:8px"><span class="pill ${PAYC[o.pay]}">${o.pay}</span><span class="pill lav">${esc(o.kind)}</span></div>
-   <h3 class="sec mt" style="font-size:24px">${esc(o.title)}</h3><p class="bio">${esc(o.desc)}</p>
-   <div class="row between"><button class="who" data-act="creator" data-id="${c.h}">${avatar(c,34)}<span class="wt"><b style="font-size:15px">${esc(c.n)}</b><span class="hd" style="font-size:13px">${esc(o.where)}</span></span></button>
-   ${c.me?'':sent?`<span class="pill mint">Request sent</span>`:`<button class="btn sm" data-act="respond" data-id="${o.id}">Respond</button>`}</div></article>`}).join(''):`<div class="empty"><div class="ico">${ic('briefcase',30)}</div><h3>No ${S.pay.toLowerCase()} calls yet.</h3><p>Try another filter, or publish the first one.</p></div>`}`;
+  ${l.length?l.map(o=>callCard(o)).join(''):`<div class="empty"><div class="ico">${ic('briefcase',30)}</div><h3>No ${S.pay.toLowerCase()} calls yet.</h3><p>Try another filter, or publish the first one.</p></div>`}`;
 }
 function chCard(c){
   return `<button class="card ch" data-act="openCh" data-id="${c.id}"><span class="cv">${art(c.art)}</span><span><span class="row wrap" style="gap:6px">${stPill(c)}</span><h3>${esc(c.title)}</h3><span class="sub">${esc(c.cat)} · ${entries(c.id).length} entries<br>${when(c)}</span></span></button>`;
@@ -1928,7 +1948,7 @@ const ACT={
  editCall(d){
   const o=S.opps.find(x=>x.id===d.id);if(!o||o.by!==ME.h)return;
   const sel=(arr,v)=>arr.map(k=>`<option ${k===v?'selected':''}>${k}</option>`).join('');
-  openModal(`<h2>Edit call</h2><div class="gap mt"><div class="field"><label for="ec-t">Title</label><input id="ec-t" maxlength="80" value="${esc(o.title)}"></div><div class="field"><label for="ec-k">Type</label><select id="ec-k">${sel(['Collaboration','Photography assignment','Writing','Design project','Exhibition','Job','Competition'],o.kind)}</select></div><div class="field"><label for="ec-p">Pay</label><select id="ec-p">${sel(['Paid','Unpaid','Volunteer'],o.pay)}</select></div><div class="field"><label for="ec-w">Where</label><input id="ec-w" maxlength="40" value="${esc(o.where)}"></div><div class="field"><label for="ec-d">Details</label><textarea id="ec-d" maxlength="400">${esc(o.desc)}</textarea></div><p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveCallEdit" data-id="${esc(o.id)}">Save changes</button></div>`);
+  openModal(`<h2>Edit call</h2><div class="gap mt"><div class="field"><label for="ec-t">Title</label><input id="ec-t" maxlength="80" value="${esc(o.title)}"></div><div class="field"><label for="ec-k">Type</label><select id="ec-k">${sel(['Collaboration','Photography assignment','Writing','Design project','Exhibition','Job','Competition'],o.kind)}</select></div><div class="field"><label for="ec-p">Pay</label><select id="ec-p">${sel(['Paid','Unpaid','Volunteer'],o.pay)}</select></div><div class="field"><label for="ec-w">Where</label><input id="ec-w" maxlength="40" value="${esc(o.where)}"></div><div class="field"><label for="ec-d">Details</label><textarea id="ec-d" maxlength="400">${esc(o.desc)}</textarea></div><div class="field"><label for="ec-theme">Card appearance</label><select id="ec-theme">${['plum','coral','mint','gold','blue'].map(k=>`<option value="${k}" ${(o.theme||'plum')===k?'selected':''}>${k[0].toUpperCase()+k.slice(1)}</option>`).join('')}</select></div><p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveCallEdit" data-id="${esc(o.id)}">Save changes</button></div>`);
  },
  saveCallEdit(d){
   const o=S.opps.find(x=>x.id===d.id),e=$('#err');if(!o||o.by!==ME.h)return;
@@ -1936,7 +1956,7 @@ const ACT={
   if(t.length<4){e.textContent='Add a clear title.';return}
   if(!w){e.textContent='Say where this happens, or write Remote.';return}
   if(ds.length<20){e.textContent='Add a few details, at least 20 characters.';return}
-  Object.assign(o,{title:t,kind:$('#ec-k').value,pay:$('#ec-p').value,where:w,desc:ds});closeModal();toast('Saved');render();
+  Object.assign(o,{title:t,kind:$('#ec-k').value,pay:$('#ec-p').value,where:w,desc:ds,theme:$('#ec-theme').value});closeModal();toast('Saved');render();
  },
  goRelays(){S.callsTab='relays';go({name:'calls'})},
  openRelay(d){go({name:'relay',id:d.id},true)},
@@ -2115,6 +2135,8 @@ const ACT={
   <div class="field"><label for="o-pay">Pay</label><select id="o-pay"><option>Paid</option><option>Unpaid</option><option>Volunteer</option></select></div>
   <div class="field"><label for="o-where">Where</label><input id="o-where" placeholder="City or Remote" maxlength="40"></div>
   <div class="field"><label for="o-desc">Details</label><textarea id="o-desc" maxlength="400"></textarea></div>
+  <div class="field"><label for="o-deadline">Deadline (optional)</label><input id="o-deadline" type="date"></div>
+  <div class="field"><label for="o-theme">Card appearance</label><select id="o-theme"><option value="plum">Deep plum</option><option value="coral">Soft coral</option><option value="mint">Fresh mint</option><option value="gold">Warm gold</option><option value="blue">Calm blue</option></select><span class="hint">Choose a colour style for your Open Call card.</span></div>
   <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="createCall">Publish call</button></div>`);
  },
  createCall(){
@@ -2122,7 +2144,7 @@ const ACT={
   if(title.length<4){e.textContent='Add a clear title.';return}
   if(!where){e.textContent='Say where this happens, or write Remote.';return}
   if(desc.length<20){e.textContent='Add a few details, at least 20 characters.';return}
-  S.opps.unshift({id:'o'+Date.now(),title,by:ME.h,kind:$('#o-kind').value,pay:$('#o-pay').value,where,desc});
+  S.opps.unshift({id:'o'+Date.now(),title,by:ME.h,kind:$('#o-kind').value,pay:$('#o-pay').value,where,desc,deadline:$('#o-deadline').value||'',theme:$('#o-theme').value});
   S.pay='All';S.callsTab='open';closeModal();toast('Published');render();
  },
  respond(d){
@@ -2148,6 +2170,12 @@ const ACT={
   render();
  },
  withdrawInvite(d){const i=S.invites.find(x=>x.id===d.id);if(!i)return;S.invites=S.invites.filter(x=>x.id!==d.id);const a=acctOf(i.to);if(a)a.data.notes=a.data.notes.filter(n=>n.invId!==i.id);toast('Request withdrawn');render()},
+ shareCall(d){
+  const q=S.opps.find(x=>x.id===d.id);if(!q)return;
+  const url='https://my-vantoqe-project.vercel.app/#calls',text=`${q.title} — Open Call by ${person(q.by).n} on Vantoqe. ${q.desc}`;
+  if(navigator.share){navigator.share({title:q.title,text,url}).catch(()=>{});return}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url+' — '+text).then(()=>toast('Link copied'),()=>toast('Link: '+url));else toast('Link: '+url);
+ },
  sharePost(d){
   const q=S.posts.find(x=>x.id===d.id);if(!q)return;
   const url='https://vantoqe.app/p/'+q.id,text=`${q.title||'A post'} by ${person(q.by).n} on Vantoqe`;
