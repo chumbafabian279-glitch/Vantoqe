@@ -2280,59 +2280,57 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   document.querySelectorAll('#modal [data-act=relayColor]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===d.id)));
  },
  startRelay(){
-  S.file=null;S.fileUrl=null;
-  openModal(`<h2>Start a piece</h2><div class="gap mt">
-  <div class="field"><label for="r-title">Title</label><input id="r-title" maxlength="50" placeholder="Name the piece"></div>
-  <div class="seg" role="group" aria-label="Kind of piece"><button data-act="relayKind" data-id="words" aria-pressed="true">Words</button><button data-act="relayKind" data-id="image" aria-pressed="false">Images</button></div>
-  <input type="hidden" id="r-kind" value="words">
-  <div id="blk-words" class="gap"><div class="field"><label for="r-text">Your opening line</label><textarea id="r-text" maxlength="120" style="min-height:90px"></textarea></div><div class="field"><label>Flashcard background</label><div class="sub">Keep it plain, add a photo, or choose a colour.</div><div class="mt"><div class="sub" style="margin-bottom:8px">Optional photo background</div>${drop()}</div><div class="sub mt">Or choose a colour</div><div class="row wrap mt" style="gap:8px">${['#FFFFFF','#2A2142','#E1503A','#F5CB5C','#3E7FD0','#6CC4A1','#D9B6E8'].map((v,i)=>`<button type="button" class="swatch" data-act="relayColor" data-id="${v}" aria-label="Choose colour ${i+1}" aria-pressed="${i===0?'true':'false'}" style="width:34px;height:34px;border-radius:50%;border:2px solid var(--line);background:${v}"></button>`).join('')}</div><input type="hidden" id="r-color" value="#FFFFFF"></div></div>
-  <div id="blk-image" style="display:none" class="gap"><div class="field"><label for="r-note">Note (optional)</label><input id="r-note" maxlength="80"></div>${drop()}</div>
-  <div id="blk-image" style="display:none" class="gap"><div class="field"><label for="r-note">Note (optional)</label><input id="r-note" maxlength="80"></div></div>
-  <div class="field"><label for="r-max">Turns in the piece</label><select id="r-max">${[3,4,5,6,7,8].map(n=>`<option ${n===5?'selected':''}>${n}</option>`).join('')}</select></div>
-  <div class="field"><label for="r-pass">Pass the next turn to</label><select id="r-pass"><option value="">Anyone</option>${PPL.filter(q=>q.h!==ME.h).map(q=>`<option value="${q.h}">${esc(q.n)}</option>`).join('')}</select></div>
-  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="createRelay">Start the piece</button></div>`);
- },
- createRelay(){
-  const e=$('#err'),title=$('#r-title').value.trim(),kind=$('#r-kind').value,max=+$('#r-max').value,pass=$('#r-pass').value;
-  if(title.length<3){e.textContent='Give the piece a title.';return}
-  const t={id:'t'+Date.now(),by:ME.h,at:fmt(new Date())};
-  if(kind==='words'){const x=$('#r-text').value.trim();if(x.length<3){e.textContent='Write your opening line.';return}t.text=x;if(S.fileUrl)t.cardImg=S.fileUrl;t.cardColor=$('#r-color')?.value||'#FFFFFF'}
-  else{if(!S.fileUrl){e.textContent='Choose an image to start with.';return}t.img=S.fileUrl;t.note=$('#r-note').value.trim()}
-  const r={id:'r'+Date.now(),title,kind,max,by:ME.h,passTo:pass||null,done:false,turns:[t]};
-  S.relays.unshift(r);
-  if(pass)notifyAcct(pass,`${ME.n} passed you “${title}”. It’s your turn.`,{name:'relay',id:r.id});
-  S.fileUrl=null;closeModal();S.callsTab='relays';toast('Piece started');go({name:'relay',id:r.id},true);
- },
- addTurn(d){
-  const r=RL(d.id),w=r.kind==='words',lt=lastTurn(r),fin=r.turns.length+1>=r.max;
-  S.file=null;S.fileUrl=null;
-  openModal(`<h2>Your turn</h2><p class="sub" style="margin-bottom:14px">${esc(r.title)} · turn ${r.turns.length+1} of ${r.max}</p>
-  ${w?`<div class="card pcard" style="margin:0 0 14px;padding:14px"><span class="mono sub">Last line</span><p style="font-family:var(--serif);font-size:20px;line-height:1.2;margin-top:4px">${esc(lt.text)}</p></div>`:`<div class="media" style="aspect-ratio:16/9;border-radius:20px;margin-bottom:14px">${lt.img?`<img src="${lt.img}" alt="">`:art(lt.art,'Previous turn')}</div>`}
-  <div class="gap">${w?`<div class="field"><label for="t-text">Add the next line</label><textarea id="t-text" maxlength="120" style="min-height:90px"></textarea></div>`:`${drop()}<div class="field"><label for="t-note">Note (optional)</label><input id="t-note" maxlength="80"></div>`}
-  ${fin?'<p class="sub">Your turn finishes the piece.</p>':`<div class="field"><label for="t-pass">Pass it to</label><select id="t-pass"><option value="">Anyone</option>${PPL.filter(q=>q.h!==ME.h&&q.h!==lt.by).map(q=>`<option value="${q.h}">${esc(q.n)}</option>`).join('')}</select></div>`}
-  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveTurn" data-id="${r.id}">${fin?'Finish the piece':'Pass it on'}</button></div>`);
- },
- saveTurn(d){
-  const r=RL(d.id),e=$('#err');if(!canAdd(r)){e.textContent='It isn’t your turn right now.';return}
-  const t={id:'t'+Date.now(),by:ME.h,at:fmt(new Date())};
-  if(r.kind==='words'){const x=$('#t-text').value.trim();if(x.length<3){e.textContent='Write a line of at least a few letters.';return}t.text=x}
-  else{if(!S.fileUrl){e.textContent='Choose an image for your turn.';return}t.img=S.fileUrl;t.note=$('#t-note').value.trim()}
-  const sel=$('#t-pass'),pass=sel?sel.value:'';
-  const others=authors(r).filter(x=>x!==ME.h);
-  r.turns.push(t);r.passTo=pass||null;
-  if(r.turns.length>=r.max){
-    r.done=true;r.passTo=null;
-    authors(r).forEach(x=>{
-      if(x===ME.h){if(!S.badges.some(b=>b.ch===r.id))S.badges.push({t:'Relay',s:r.title,ch:r.id})}
-      else{const a=acctOf(x);if(a){if(!a.data.badges.some(b=>b.ch===r.id))a.data.badges.push({t:'Relay',s:r.title,ch:r.id});notifyAcct(x,`“${r.title}” is finished. Your name is on it.`,{name:'relay',id:r.id})}}
-    });
-  }else{
-    others.forEach(x=>{if(x!==pass)notifyAcct(x,`${ME.n} added a turn to “${r.title}”.`,{name:'relay',id:r.id})});
-    if(pass)notifyAcct(pass,`${ME.n} passed you “${r.title}”. It’s your turn.`,{name:'relay',id:r.id});
-  }
-  S.fileUrl=null;closeModal();toast(r.done?'The piece is finished':'Passed on');render();
- },
- editTurn(d){
+ S.file=null;S.fileUrl=null;
+ openModal(`<h2>Start a piece</h2><p class="sub">Start something that grows as it travels between creators.</p><div class="gap mt">
+ <div class="field"><label for="r-title">Piece title</label><input id="r-title" maxlength="60" placeholder="Name your creation"></div>
+ <div class="field"><label for="r-format">Creative space</label><select id="r-format"><option value="pages">Pages</option><option value="canvas">Canvas</option><option value="hybrid" selected>Hybrid — pages, canvas and mixed media</option></select></div>
+ <div class="field"><label for="r-kind">Opening contribution type</label><select id="r-kind"><option value="words">Words</option><option value="image">Images</option></select></div>
+ <div class="field"><label for="r-direction">Creative direction (optional)</label><textarea id="r-direction" maxlength="500" placeholder="What should the next creator explore?"></textarea></div>
+ <div class="field"><label for="r-text">Your opening contribution</label><textarea id="r-text" maxlength="3000" style="min-height:120px" placeholder="Begin the piece…"></textarea></div>
+ <div class="field"><label>Optional image or artwork</label>${drop()}</div>
+ <div class="field"><label for="r-max">Number of creators</label><select id="r-max">${[3,4,5,6,7,8].map(n=>`<option ${n===5?'selected':''}>${n}</option>`).join('')}</select></div>
+ <div class="field"><label for="r-pass">First handoff</label><select id="r-pass"><option value="">Anyone can continue</option>${PPL.filter(q=>q.h!==ME.h).map(q=>`<option value="${q.h}">${esc(q.n)} (@${esc(q.h)})</option>`).join('')}</select></div>
+ <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="createRelay">Start the piece</button></div>`);
+},
+async createRelay(){
+ const e=$('#err'),title=$('#r-title')?.value.trim(),kind=$('#r-kind')?.value||'words',body=$('#r-text')?.value.trim()||'',max=+$('#r-max')?.value,handle=$('#r-pass')?.value||'',format=$('#r-format')?.value||'hybrid',direction=$('#r-direction')?.value.trim()||'';
+ if(!cloudUser||!sb){e.textContent='Sign in to start and share a piece with other creators.';return}
+ if(!title||title.length<3){e.textContent='Give the piece a title.';return}
+ if(kind==='words'&&body.length<3){e.textContent='Write your opening contribution.';return}
+ if(kind==='image'&&!S.fileUrl){e.textContent='Choose an image to start the piece.';return}
+ const btn=$('#modal [data-act="createRelay"]');if(btn){btn.disabled=true;btn.textContent='Starting…'}
+ try{
+  const next=handle?await relayUserId(handle):null,media=await relayMediaPath(),id=crypto.randomUUID();
+  const r=await sb.from('relays').insert({id,creator_id:cloudUser.id,title,kind,max_turns:max,passed_to:next,is_complete:false,visibility:'public',piece_format:format,creative_direction:direction,invitation_status:handle?'pending':'accepted'}).select().single();if(r.error)throw r.error;
+  const t=await sb.from('relay_turns').insert({relay_id:id,creator_id:cloudUser.id,body:kind==='words'?body:null,media_path:media,note:'',contribution_format:kind==='image'?'canvas':'page',content:{format,kind}}).select().single();
+  if(t.error){await sb.from('relays').delete().eq('id',id);throw t.error}
+  S.fileUrl=null;closeModal();await loadCloudRelays();S.callsTab='relays';toast('Piece started');go({name:'relay',id},true);
+ }catch(err){if(e)e.textContent=err.message||'Could not start the piece.';if(btn){btn.disabled=false;btn.textContent='Start the piece'}}
+},
+async acceptRelay(d){const q=await sb.rpc('respond_to_relay',{p_relay_id:d.id,p_response:'accepted'});if(q.error)return toast(q.error.message);await loadCloudRelays();toast('Invitation accepted');render()},
+async declineRelay(d){if(!confirm('Decline this invitation?'))return;const q=await sb.rpc('respond_to_relay',{p_relay_id:d.id,p_response:'declined'});if(q.error)return toast(q.error.message);await loadCloudRelays();toast('Invitation declined');render()},
+addTurn(d){
+ const r=RL(d.id);if(!r||!canAdd(r))return;S.file=null;S.fileUrl=null;
+ const history=r.turns.map((t,i)=>`<div class="mt"><b>Contribution ${i+1} · @${esc(t.by)}</b>${turnBody(t,r.kind)}</div>`).join('');
+ openModal(`<h2>Continue the piece</h2><p class="sub">${esc(r.title)} · contribution ${r.turns.length+1} of ${r.max}</p><div class="card pcard mt" style="padding:14px"><b>The piece so far</b><details class="mt"><summary>View all contributions</summary>${history}</details><div class="mt"><b>Latest contribution</b>${turnBody(lastTurn(r),r.kind)}</div></div>${r.creativeDirection?`<div class="banner mt">${esc(r.creativeDirection)}</div>`:''}<div class="gap mt">
+ <div class="field"><label for="t-format">Your creative format</label><select id="t-format"><option value="page">New page or section</option><option value="canvas">Canvas contribution</option><option value="mixed">Mixed media</option></select></div>
+ <div class="field"><label for="t-text">Your contribution</label><textarea id="t-text" maxlength="3000" style="min-height:130px" placeholder="Add something new…"></textarea></div><div class="field"><label>Optional image or artwork</label>${drop()}</div>
+ ${r.turns.length+1>=r.max?'<p class="sub">Your contribution will release the piece.</p>':`<div class="field"><label for="t-pass">Pass it to</label><select id="t-pass"><option value="">Anyone can continue</option>${PPL.filter(q=>q.h!==ME.h).map(q=>`<option value="${q.h}">${esc(q.n)} (@${esc(q.h)})</option>`).join('')}</select></div>`}
+ <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveTurn" data-id="${r.id}">${r.turns.length+1>=r.max?'Save and release':'Save and pass it forward'}</button></div>`);
+},
+async saveTurn(d){
+ const r=RL(d.id),e=$('#err');if(!r||!canAdd(r)){if(e)e.textContent='It isn’t your turn right now.';return}
+ const body=$('#t-text')?.value.trim()||'',format=$('#t-format')?.value||'page',handle=$('#t-pass')?.value||'',complete=r.turns.length+1>=r.max;
+ if(body.length<3&&!S.fileUrl){e.textContent='Add words or an image to your contribution.';return}
+ const btn=$('#modal [data-act="saveTurn"]');if(btn){btn.disabled=true;btn.textContent='Saving…'}
+ try{
+  const next=handle?await relayUserId(handle):null,media=await relayMediaPath();
+  const t=await sb.from('relay_turns').insert({relay_id:r.id,creator_id:cloudUser.id,body:body||null,media_path:media,note:'',contribution_format:format,content:{format,hasText:!!body,hasImage:!!media}}).select().single();if(t.error)throw t.error;
+  const q=await sb.rpc('pass_relay',{p_relay_id:r.id,p_next_user:complete?null:next,p_complete:complete});if(q.error){await sb.from('relay_turns').delete().eq('id',t.data.id);throw q.error}
+  S.fileUrl=null;closeModal();await loadCloudRelays();toast(complete?'Piece released':'Passed on');render();
+ }catch(err){if(e)e.textContent=err.message||'Could not save your contribution.';if(btn){btn.disabled=false;btn.textContent=complete?'Save and release':'Save and pass it forward'}}
+},
+editTurn(d){
   const r=RL(d.pid),t=r&&r.turns.find(x=>x.id===d.id);if(!t||(t.by!==ME.h&&!isOwner('relay',r)))return;
   S.file=null;S.fileUrl=null;const w=r.kind==='words',modr=t.by!==ME.h;
   openModal(`<h2>Edit ${modr?'their':'your'} turn</h2><p class="sub" style="margin-bottom:14px">${esc(r.title)}</p><div class="gap">${w?`<div class="field"><label for="te-text">The line</label><textarea id="te-text" maxlength="120" style="min-height:90px">${esc(t.text||'')}</textarea></div><div class="field"><label>Flashcard photo (optional)</label>${drop(t.cardImg||'')}</div><div class="field"><label>Flashcard colour</label><div class="row wrap mt" style="gap:8px">${['#FFFFFF','#2A2142','#E1503A','#F5CB5C','#3E7FD0','#6CC4A1','#D9B6E8'].map((v,i)=>`<button type="button" class="swatch" data-act="relayColor" data-id="${v}" aria-label="Choose colour ${i+1}" aria-pressed="${(t.cardColor||'#FFFFFF')===v?'true':'false'}" style="width:34px;height:34px;border-radius:50%;border:2px solid var(--line);background:${v}"></button>`).join('')}</div><input type="hidden" id="r-color" value="${esc(t.cardColor||'#FFFFFF')}"></div>`:`${modr?'':drop(t.img||'')}<div class="field"><label for="te-note">Note (optional)</label><input id="te-note" maxlength="80" value="${esc(t.note||'')}"></div>`}<p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveTurnEdit" data-id="${esc(t.id)}" data-pid="${esc(r.id)}">Save changes</button></div>`);
