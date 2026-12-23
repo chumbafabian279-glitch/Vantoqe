@@ -414,6 +414,41 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 @keyframes vantoqe-icon-pulse{0%,100%{transform:scale(.94)}50%{transform:scale(1.04)}}
 @media(prefers-reduced-motion:reduce){#app-loader .loader-orbit,#app-loader img{animation:none}}
 
+/* Keep homepage open-call and recent-project cards in a horizontal swipe rail */
+.call-feature-rail{
+ display:flex!important;
+ flex-flow:row nowrap!important;
+ align-items:stretch;
+ gap:14px;
+ width:100%;
+ max-width:100%;
+ overflow-x:auto!important;
+ overflow-y:hidden!important;
+ overscroll-behavior-x:contain;
+ -webkit-overflow-scrolling:touch;
+ scroll-snap-type:x mandatory;
+ touch-action:pan-x pan-y;
+ padding:10px 2px 16px;
+}
+.call-feature-rail>.call-card,
+.call-feature-rail>.community-card{
+ display:block;
+ box-sizing:border-box;
+ flex:0 0 86%!important;
+ width:86%!important;
+ min-width:86%!important;
+ max-width:360px;
+ margin:0!important;
+ scroll-snap-align:start;
+}
+@media(min-width:700px){
+ .call-feature-rail>.call-card,
+ .call-feature-rail>.community-card{
+  flex-basis:340px!important;
+  width:340px!important;
+  min-width:340px!important;
+ }
+}
 /* Open Calls discovery and organiser-selected themes */
 .call-feature-rail{display:flex;gap:12px;overflow-x:auto;padding:10px 2px 14px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
 .call-feature-rail .call-card,.call-feature-rail>.community-card{flex:0 0 min(86%,360px);width:min(86%,360px);min-width:min(86%,360px);scroll-snap-align:start}
