@@ -238,6 +238,8 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .search:focus-within{outline:3px solid var(--coral);outline-offset:2px}
 .hrow{display:flex;gap:12px;overflow-x:auto;margin:0 -20px;padding:4px 20px 8px;scrollbar-width:none}
 .hrow::-webkit-scrollbar{display:none}
+.home-flashcards{gap:12px;align-items:stretch}
+.flashcard-blank{flex:0 0 118px;width:118px;aspect-ratio:9/16;box-sizing:border-box;border-radius:22px;background:var(--card);border:1px solid var(--line);box-shadow:0 2px 10px rgba(42,33,66,.035)}
 .mini{flex:none;width:158px;padding:16px;display:grid;gap:8px;justify-items:start}
 
 /* profile */
@@ -1045,6 +1047,7 @@ function vHome(){
   const mixed=list.map(postCard);
   return `  ${storiesRail()}
   ${shortsRail()}
+  ${blankFlashcardsRail()}
 
   <hr class="rule" style="margin-top:20px">
   <div class="row between" style="align-items:flex-start"><div><h2 class="sec">Your orbit</h2></div>
@@ -1455,6 +1458,9 @@ function shortsRail(){
   const mixedShorts=diversifyShorts(S.shorts);
   return `<div class="row between mt2"><h2 class="sec">Shorts</h2><button class="chip" data-act="openShorts">${ic('play',16)}Watch</button></div>
   <div class="hrow mt"><button class="sthumb snew" data-act="newShort" aria-label="Post a short">${ic('plus',28)}<span>Post a short</span></button>${mixedShorts.map(shortThumb).join('')}</div>`;
+}
+function blankFlashcardsRail(){
+  return `<div class="hrow mt home-flashcards" aria-label="Blank horizontal flashcards">${Array.from({length:7},(_,i)=>`<div class="flashcard-blank" role="group" aria-label="Blank flashcard ${i+1}"></div>`).join('')}</div>`;
 }
 function profileShorts(p){const l=S.shorts.filter(s=>s.by===p.h);return l.length?`<h2 class="sec mt2">Shorts</h2><div class="hrow mt">${l.map(shortThumb).join('')}</div>`:''}
 function shortActs(s){
