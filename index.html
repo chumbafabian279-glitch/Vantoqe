@@ -617,6 +617,53 @@ body:has(.chat-page) #view{overflow:hidden}
 @media(min-width:700px){.messages-home,.chat-page{padding-left:20px;padding-right:20px}.chat-page{height:calc(100dvh - 150px)}.msg-conversation{min-height:82px}}
 @media(max-width:600px){.messages-home{padding:10px 0 24px}.chat-page{height:calc(100dvh - 148px);min-height:360px}.msg-bubble{max-width:84%}.chat-compose{gap:6px}.chat-tool,.chat-send{width:40px;height:40px;min-width:40px}.msg-avatar{width:49px;height:49px;flex-basis:49px}}
 </style>
+
+<style id="vantoqe-messaging-repair">
+/* Keep the messaging surface dark from the page canvas through each screen. */
+body:has(.messages-home),body:has(.chat-page){background:#050506!important;color:#f5f5f7}
+body:has(.messages-home) #app,body:has(.chat-page) #app,
+body:has(.messages-home) #view,body:has(.chat-page) #view{background:#050506;color:#f5f5f7}
+.messages-home{background:#050506;color:#f5f5f7;min-height:calc(100dvh - 62px);padding:14px 0 110px}
+.messages-heading h1{color:#fff!important}
+.msg-compose-new{background:#211a2d;color:#d4c0ff;border:1px solid #5c4385;box-shadow:0 4px 14px rgba(0,0,0,.22)}
+.msg-compose-new svg{display:block;width:22px;height:22px}
+.msg-compose-new:active{transform:scale(.96)}
+.msg-avatar-image{display:block;overflow:hidden;border-radius:50%;background:#25212e}
+.msg-avatar-image img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.msg-avatar-image.msg-avatar-failed{display:grid;place-items:center;background:linear-gradient(145deg,#7040c8,#30204c)}
+.msg-avatar-image.msg-avatar-failed:after{content:"";display:block;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 17px 0 5px #fff;transform:translateY(-6px)}
+.msg-name{color:#fff}
+.msg-preview{color:#a6a6b0}
+.msg-meta{color:#9696a1}
+.msg-conversation:focus-visible,.msg-compose-new:focus-visible,.msg-back:focus-visible{outline:2px solid #a783ff;outline-offset:3px}
+#app:has(.chat-page){padding-bottom:0}
+body:has(.chat-page) #view{height:calc(100dvh - 64px);min-height:0;overflow:hidden;background:#050506}
+.chat-page{width:100%;max-width:760px;height:calc(100dvh - 146px);min-height:0;max-height:calc(100dvh - 146px);margin:0 auto;padding:0 14px;box-sizing:border-box;background:#050506;color:#fff;overflow:hidden}
+.chat-header{flex:0 0 66px;padding:6px 0}
+.chat-peer-copy b{color:#fff}
+.chat-peer-copy small{color:#a4a4ae}
+.chat{flex:1 1 auto;min-height:0;max-height:none;margin:0;padding:16px 2px 14px;overflow-y:auto;overscroll-behavior:contain}
+.msg-line{min-width:0}
+.msg-bubble{max-width:min(78%,520px);min-width:0}
+.chat-compose{position:relative;bottom:auto;flex:0 0 auto;margin:0;z-index:3;gap:8px;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:#050506;border-top:1px solid #25252a}
+.chat-compose textarea{width:100%;max-width:100%;min-width:0;box-sizing:border-box;color:#fff!important}
+.chat-tool{color:#c6aaff;background:#19161f;border:1px solid #3b3348}
+.chat-send{background:#7040c8;color:#fff;border:1px solid #8056d4}
+.chat-send svg{display:block}
+.chat-first{margin:auto}
+@media(max-width:600px){
+ .messages-home{padding:10px 0 calc(100px + env(safe-area-inset-bottom))}
+ .chat-page{height:calc(100dvh - 142px);max-height:calc(100dvh - 142px);padding:0 10px}
+ .chat{padding:14px 1px 12px}
+ .msg-bubble{max-width:84%}
+ .chat-compose{gap:6px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+ .chat-tool,.chat-send{width:40px;height:40px;min-width:40px;flex:0 0 40px}
+ .chat-compose textarea{font-size:16px}
+}
+html.vantoqe-keyboard-open body:has(.chat-page) #nav{display:none!important}
+html.vantoqe-keyboard-open body:has(.chat-page) #view{height:calc(var(--vantoqe-vv-height) - 64px)}
+html.vantoqe-keyboard-open body:has(.chat-page) .chat-page{height:calc(var(--vantoqe-vv-height) - 64px);max-height:calc(var(--vantoqe-vv-height) - 64px)}
+</style>
 </head>
 <body>
 <div id="app-loader" role="status" aria-label="Loading Vantoqe"><div class="loader-mark"><img id="app-loader-icon" alt="Vantoqe"><span class="loader-orbit" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
@@ -1857,11 +1904,15 @@ function messagePreview(m){
  if(m.message_type==='collaboration')return 'Collaboration invitation';
  return String(m.body||'').slice(0,90);
 }
+function messageAvatar(p,s=52){
+ if(p?.img)return '<span class="av msg-avatar-image" style="width:'+s+'px;height:'+s+'px"><img src="'+esc(p.img)+'" alt="" loading="lazy" onerror="this.parentElement.classList.add(\'msg-avatar-failed\');this.remove()"></span>';
+ return avatar(p,s);
+}
 function messageRow(p,t){
  const m=t?.lastMessage,preview=messagePreview(m),time=formatMessageTime(m?.created_at||t?.updated_at);
  return '<button class="msg-conversation" data-act="openMessage" data-kind="'+(t?'conversation':'person')+'" data-id="'+esc(t?t.id:p.h)+'">'+
-  '<span class="msg-avatar">'+avatar(p,52)+(p.online?'<i class="msg-online"></i>':'')+'</span>'+
-  '<span class="msg-copy"><span class="msg-name">'+nm(p)+'</span><span class="msg-preview">'+esc(preview)+'</span></span>'+
+  '<span class="msg-avatar">'+messageAvatar(p,52)+(p.online?'<i class="msg-online"></i>':'')+'</span>'+
+  '<span class="msg-copy"><span class="msg-name">@'+esc(p.h)+'</span><span class="msg-preview">'+esc(preview)+'</span></span>'+
   '<span class="msg-meta"><time>'+esc(time)+'</time>'+(t?.unreadCount?'<i class="msg-unread"></i>':'')+'</span></button>';
 }
 function updateMessageSearchResults(){
@@ -2057,7 +2108,7 @@ function vMessages(){
  if(q)cloudMsgSearchResults.forEach(p=>{if(!used.has(p.id)&&((p.h+' '+p.n).toLowerCase().includes(q)))rows.push({p,t:null})});
  else cloudPeople.forEach(p=>{if(!used.has(p.id))rows.push({p,t:null})});
  rows=rows.filter(x=>x.p).sort((a,b)=>a.t&&b.t?new Date(b.t.updated_at)-new Date(a.t.updated_at):a.t?-1:b.t?1:a.p.n.localeCompare(b.p.n));
- return '<section class="messages-home"><header class="messages-heading"><h1>Messages</h1><button class="msg-compose-new" data-act="newMessage" aria-label="New message">'+ic('edit',22)+'</button></header>'+
+ return '<section class="messages-home"><header class="messages-heading"><h1>Messages</h1><button class="msg-compose-new" data-act="newMessage" aria-label="New message">'+ic('pencil',22)+'</button></header>'+
  '<label class="msg-search"><span>'+ic('search',19)+'</span><input id="message-search" value="'+esc(S.msgSearch||'')+'" placeholder="Search conversations..." autocomplete="off" aria-label="Search conversations"></label>'+
  '<div class="msg-list" id="msg-results">'+(rows.length?rows.map(x=>messageRow(x.p,x.t)).join(''):'<div class="msg-empty"><div class="msg-empty-icon">'+ic('mail',28)+'</div><b>No conversations yet</b><span>Start a conversation with a creator.</span><button class="btn" data-act="newMessage">New message</button></div>')+'</div></section>';
 }
@@ -2081,7 +2132,7 @@ function messageBubble(m,peerId){
 function vThread(id){
  const t=cloudThreads.find(x=>x.id===id),p=t?.peer||messageProfileForId(t?.peer_id);
  const messages=t?.messages||[];
- return '<section class="chat-page"><header class="chat-header"><button class="msg-back" data-act="backMessages" aria-label="Back to messages">'+ic('back',21)+'</button><span class="chat-peer-avatar">'+avatar(p,42)+(p.online?'<i class="msg-online"></i>':'')+'</span><span class="chat-peer-copy"><b>'+nm(p)+'</b><small>'+(p.online?'Online':'@'+esc(p.h))+'</small></span><button class="chat-info" data-act="sendCollab" aria-label="Invite to collaborate" title="Invite to collaborate">'+ic('users',20)+'</button></header>'+
+ return '<section class="chat-page"><header class="chat-header"><button class="msg-back" data-act="backMessages" aria-label="Back to messages">'+ic('back',21)+'</button><span class="chat-peer-avatar">'+messageAvatar(p,42)+(p.online?'<i class="msg-online"></i>':'')+'</span><span class="chat-peer-copy"><b>'+esc(p.n||p.h)+'</b><small>@'+esc(p.h)+(p.online?' · Online':'')+'</small></span><button class="chat-info" data-act="sendCollab" aria-label="Invite to collaborate" title="Invite to collaborate">'+ic('users',20)+'</button></header>'+
  '<div class="chat">'+(messages.length?messages.map(m=>messageBubble(m,t?.peer_id)).join(''):'<div class="chat-first">Start a conversation with '+nm(p)+'.</div>')+'</div>'+
  '<div class="chat-compose"><input id="msg-photo" class="vh" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" aria-label="Choose a photo or video"><label class="chat-tool" for="msg-photo" aria-label="Attach photo or video">'+ic('image',21)+'</label><button class="chat-tool" data-act="toggleVoice" data-id="'+id+'" aria-label="Record voice note">'+ic('mic',21)+'</button><textarea id="msg" rows="1" maxlength="5000" placeholder="Message..." aria-label="Write a message"></textarea><button class="chat-send" data-act="sendMsg" data-id="'+id+'" aria-label="Send message">'+ic('send',19)+'</button></div></section>';
 }
