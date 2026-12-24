@@ -2042,7 +2042,8 @@ async function loadCloudMessaging(){
  if(conversations.error)console.warn('Conversations failed',conversations.error.message);
  const members=ids.length?await sb.from('conversation_members').select('conversation_id,user_id').in('conversation_id',ids):{data:[],error:null};
  const messages=ids.length?await sb.from('messages').select('id,conversation_id,sender_id,body,message_type,attachment_path,attachment_mime,duration_seconds,created_at,read_at,delivered_at,client_nonce,collaboration_request_id').in('conversation_id',ids).order('created_at',{ascending:false}).limit(500):{data:[],error:null};
- const read=ids.length?await sb.from('message_reads').select('message_id').eq('user_id',cloudUser.id):{data:[],error:null};
+ const messageIds=(messages.data||[]).map(m=>m.id);
+ const read=messageIds.length?await sb.from('message_reads').select('message_id').eq('user_id',cloudUser.id).in('message_id',messageIds):{data:[],error:null};
  const profileIds=new Set();
  (members.data||[]).forEach(m=>{if(m.user_id!==cloudUser.id)profileIds.add(m.user_id)});
  (follows.data||[]).forEach(x=>{const id=x.follower_id===cloudUser.id?x.following_id:x.follower_id;if(id!==cloudUser.id)profileIds.add(id)});
@@ -2075,8 +2076,9 @@ async function loadCloudConversation(conversationId){
   const r=await sb.from('messages').select('id,conversation_id,sender_id,body,message_type,attachment_path,attachment_mime,duration_seconds,created_at,read_at,delivered_at,client_nonce,collaboration_request_id').eq('conversation_id',conversationId).order('created_at',{ascending:false}).limit(50);
   if(r.error)throw r.error;
   const rows=(r.data||[]).reverse(),paths=rows.filter(x=>x.attachment_path).map(x=>x.attachment_path);
-  const urls=paths.length?await sb.storage.from('vantoqe-messages').createSignedUrls(paths,3600):{data:[]};
-  const urlMap=new Map((urls.data||[]).map(x=>[x.path,x.signedUrl]));
+  const urls=paths.length?await sb.storage.from('vantoqe-messages').createSignedUrls(paths,3600):{data:[],error:null};
+  if(urls.error)console.warn('Message attachment URLs could not be refreshed',urls.error.message);
+  const urlMap=new Map((urls.data||[]).filter(x=>x.signedUrl).map(x=>[x.path,x.signedUrl]));
   const collabIds=rows.map(x=>x.collaboration_request_id).filter(Boolean);
   const collabs=collabIds.length?await sb.from('collaboration_requests').select('id,title,message,status,sender_id,recipient_id').in('id',collabIds):{data:[]};
   const collabMap=new Map((collabs.data||[]).map(x=>[x.id,x]));
@@ -2109,8 +2111,9 @@ async function loadOlderCloudMessages(conversationId,container){
   const rows=(r.data||[]).reverse();
   if(!rows.length){thread.hasMore=false;return}
   const paths=rows.filter(x=>x.attachment_path).map(x=>x.attachment_path);
-  const urls=paths.length?await sb.storage.from('vantoqe-messages').createSignedUrls(paths,3600):{data:[]};
-  const urlMap=new Map((urls.data||[]).map(x=>[x.path,x.signedUrl]));
+  const urls=paths.length?await sb.storage.from('vantoqe-messages').createSignedUrls(paths,3600):{data:[],error:null};
+  if(urls.error)console.warn('Message attachment URLs could not be refreshed',urls.error.message);
+  const urlMap=new Map((urls.data||[]).filter(x=>x.signedUrl).map(x=>[x.path,x.signedUrl]));
   const collabIds=rows.map(x=>x.collaboration_request_id).filter(Boolean);
   const collabs=collabIds.length?await sb.from('collaboration_requests').select('id,title,message,status,sender_id,recipient_id').in('id',collabIds):{data:[]};
   const collabMap=new Map((collabs.data||[]).map(x=>[x.id,x]));
@@ -2174,20 +2177,29 @@ async function sendCloudMessage(conversationId,body,type='text',extra={}){
  return true;
 }
 async function sendCloudAttachment(conversationId,file,type){
- if(!cloudUser||!file||!conversationId)return;
+ if(!cloudUser||!file||!conversationId||!sb)return false;
  const limits={image:15*1024*1024,video:50*1024*1024,audio:8*1024*1024};
- if(file.size>(limits[type]||15*1024*1024)){toast('That file is too large. Please choose a smaller file.');return}
+ if(file.size>(limits[type]||15*1024*1024)){toast('That file is too large. Please choose a smaller file.');return false}
  const allowed=type==='image'?file.type.startsWith('image/'):type==='video'?['video/mp4','video/webm','video/quicktime'].includes(file.type):file.type.startsWith('audio/');
- if(!allowed){toast('This file type is not supported.');return}
- toast('Uploading…');
+ if(!allowed){toast('This file type is not supported.');return false}
  const ext=(file.name||'').split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8)||(type==='audio'?'webm':type==='video'?'mp4':'jpg');
  const path=conversationId+'/'+cloudUser.id+'/'+messageUUID()+'.'+ext;
- const uploaded=await sb.storage.from('vantoqe-messages').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false,cacheControl:'3600'});
- if(uploaded.error){toast('Upload failed. Please check your connection and try again.');return}
- const duration=type==='audio'?Math.max(0,Math.round(file.duration||0)):null;
- const ok=await sendCloudMessage(conversationId,type==='image'?'Photo':type==='video'?'Video':'Voice message',type,{attachment_path:path,attachment_mime:file.type||null,duration_seconds:duration});
- if(!ok){await sb.storage.from('vantoqe-messages').remove([path]);return}
- toast('Sent');
+ let uploadedPath=false;
+ try{
+  toast('Uploading…');
+  const uploaded=await sb.storage.from('vantoqe-messages').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false,cacheControl:'3600'});
+  if(uploaded.error)throw uploaded.error;
+  uploadedPath=true;
+  const duration=type==='audio'?Math.max(1,Math.round(Number(file.duration)||0)):null;
+  const ok=await sendCloudMessage(conversationId,type==='image'?'Photo':type==='video'?'Video':'Voice message',type,{attachment_path:path,attachment_mime:file.type||null,duration_seconds:duration});
+  if(!ok){await sb.storage.from('vantoqe-messages').remove([path]);return false}
+  toast('Sent');return true;
+ }catch(err){
+  if(uploadedPath)await sb.storage.from('vantoqe-messages').remove([path]).catch(()=>{});
+  console.error('Message attachment delivery failed',err);
+  toast('Upload failed. Check your connection and try again.');
+  return false;
+ }
 }
 function vMessages(){
  const q=(S.msgSearch||'').toLowerCase().trim();
@@ -2285,6 +2297,7 @@ async function startCloudMessagingRealtime(){
    messageRealtimeTimer=setTimeout(async()=>{await loadCloudMessaging();if(S.route.name==='thread'&&S.route.id===conv)await loadCloudConversation(conv);if(['messages','thread'].includes(S.route.name))render()},250);
   })
   .on('postgres_changes',{event:'*',schema:'public',table:'message_reads'},async()=>{await loadCloudMessaging();if(S.route.name==='thread'&&S.route.id)await loadCloudConversation(S.route.id);if(['messages','thread'].includes(S.route.name))render()})
+  .on('postgres_changes',{event:'*',schema:'public',table:'content_reactions'},async()=>{await refreshCloudReactions();if(S.route.name==='shorts'&&SV.on)refreshShort(SV.cur?.id);else if(['home','explore','profile','creator','thread'].includes(S.route.name))render()})
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications',filter:'recipient_id=eq.'+cloudUser.id},async()=>{await loadCloudRelayNotifications();await loadCloudMessaging();if(['messages','activity'].includes(S.route.name))render()})
   .subscribe();
 }
@@ -2578,20 +2591,26 @@ async function toggleCloudReaction(type,id){
  if(!cloudUser||!sb){toast('Log in to like this content.');return}
  const key=String(id),wasLiked=S.liked.has(key),nowLiked=!wasLiked;
  const item=(type==='short'?S.shorts:S.posts).find(x=>String(x.id)===key);
- // Update the interface immediately. A failed request never removes the local liked state.
  if(nowLiked)S.liked.add(key);else S.liked.delete(key);
  if(item)item.likes=Math.max(0,(Number(item.likes)||0)+(nowLiked?1:-1));
  if(type==='short')refreshShort(key);else render();
- // Make one best-effort request only. Failed likes are not queued or retried later.
  const request=nowLiked
   ?sb.from('content_reactions').insert({content_type:type,content_id:key,user_id:cloudUser.id})
   :sb.from('content_reactions').delete().eq('content_type',type).eq('content_id',key).eq('user_id',cloudUser.id);
  const result=await request;
- if(result.error){console.warn('Reaction was shown locally but could not sync:',result.error.message);return}
+ if(result.error&&!(nowLiked&&result.error.code==='23505')){
+  if(wasLiked)S.liked.add(key);else S.liked.delete(key);
+  if(item)item.likes=Math.max(0,(Number(item.likes)||0)+(wasLiked?1:-1));
+  if(type==='short')refreshShort(key);else render();
+  console.warn('Reaction could not be synchronized:',result.error.message);
+  toast('Could not save your like. Please try again.');
+  return false;
+ }
  if(nowLiked){
   if(type==='post'){const p=S.posts.find(x=>String(x.id)===key);if(p&&p.by!==ME.h)notifyAcct(p.by,ME.n+' liked “'+(p.title||'your post')+'”.')}
   if(type==='short'){const sh=S.shorts.find(x=>String(x.id)===key);if(sh&&sh.by!==ME.h)notifyAcct(sh.by,ME.n+' liked your short.')}
  }
+ return true;
 }
 function applyCloudState(o){
  if(!o||o.sig!==SEED_SIG)return;
