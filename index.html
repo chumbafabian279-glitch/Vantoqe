@@ -2300,6 +2300,8 @@ async function startCloudMessagingRealtime(){
   .on('postgres_changes',{event:'*',schema:'public',table:'content_reactions'},async()=>{await refreshCloudReactions();if(S.route.name==='shorts'&&SV.on)refreshShort(SV.cur?.id);else if(['home','explore','profile','creator','thread'].includes(S.route.name))render()})
   .on('postgres_changes',{event:'*',schema:'public',table:'posts'},async()=>{await loadCloudPosts();await refreshCloudReactions();if(['home','explore','profile','creator'].includes(S.route.name))render()})
   .on('postgres_changes',{event:'*',schema:'public',table:'shorts'},async()=>{await loadCloudShorts();await refreshCloudReactions();if(S.route.name==='home')render()})
+  .on('postgres_changes',{event:'*',schema:'public',table:'collab_projects'},async()=>{await loadCloudProjects();if(['calls','project','profile','creator'].includes(S.route.name))render()})
+  .on('postgres_changes',{event:'*',schema:'public',table:'project_roles'},async()=>{await loadCloudProjects();if(S.route.name==='project')render()})
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications',filter:'recipient_id=eq.'+cloudUser.id},async()=>{await loadCloudRelayNotifications();await loadCloudMessaging();if(['messages','activity'].includes(S.route.name))render()})
   .subscribe();
 }
@@ -2906,22 +2908,25 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   S.fileUrl=null;S.aUrl=null;S.pvUrl=null;closeModal();toast(pjDone(x)?'The project is finished':'You’re in');render();
  },
  askRole(d){openModal(`<h2>Remove your part?</h2><p class="sub" style="margin-bottom:18px">The role opens up again for someone else.</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="doRole" data-id="${esc(d.id)}" data-r="${esc(d.r)}">Remove</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`)},
- doRole(d){const x=PJ(d.id),r=x&&x.roles.find(q=>q.id===d.r);if(r&&r.by&&((r.by===ME.h&&!pjDone(x))||isOwner('project',x))){const rb=r.by;r.by=null;r.c=null;if(rb!==ME.h)notifyAcct(rb,`${ME.n} removed your part from “${x.title}”.`,{name:'project',id:x.id})}closeModal();toast('Removed');render()},
+ async doRole(d){const x=PJ(d.id),r=x&&x.roles.find(q=>q.id===d.r);if(r&&r.by&&((r.by===ME.h&&!pjDone(x))||isOwner('project',x))){if(x.cloud&&cloudUser&&sb){const q=await sb.from('project_roles').update({creator_id:null,contribution:null}).eq('id',r.id);if(q.error){toast('Could not remove your contribution: '+q.error.message);return}}const rb=r.by;r.by=null;r.c=null;if(rb!==ME.h)notifyAcct(rb,ME.n+' removed your part from “'+x.title+'”.',{name:'project',id:x.id})}closeModal();toast('Removed');render()},
  editRole(d){
   const x=PJ(d.id),r=x&&x.roles.find(q=>q.id===d.r);if(!r||!r.by||!(r.by===ME.h||isOwner('project',x)))return;
   const t=RD(r).type,c=r.c||{};
   const f=t==='text'?`<div class="field"><label for="er-v">The writing</label><textarea id="er-v" maxlength="400" style="min-height:140px">${esc(c.text||'')}</textarea></div>`:t==='image'?`<div class="field"><label for="er-v">Note</label><input id="er-v" maxlength="80" value="${esc(c.note||'')}"></div>`:`<div class="field"><label for="er-v">Title</label><input id="er-v" maxlength="60" value="${esc(c.title||'')}"></div>`;
   openModal(`<h2>Edit ${r.by===ME.h?'your':'their'} part</h2><p class="sub" style="margin-bottom:14px">${esc(r.role)}</p><div class="gap">${f}<p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveRoleEdit" data-id="${esc(x.id)}" data-r="${esc(r.id)}">Save</button></div>`);
  },
- saveRoleEdit(d){
+ async saveRoleEdit(d){
   const x=PJ(d.id),r=x&&x.roles.find(q=>q.id===d.r),e=$('#err');if(!r||!r.by||!(r.by===ME.h||isOwner('project',x)))return;
-  const t=RD(r).type,v=$('#er-v').value.trim();
-  if(t==='text'){if(v.length<10){e.textContent='Write at least a sentence or two.';return}r.c.text=v}else if(t==='image')r.c.note=v;else r.c.title=v||r.c.title;
-  if(r.by!==ME.h){r.c.editedBy=ME.h;notifyAcct(r.by,`${ME.n} edited your part in “${x.title}”.`,{name:'project',id:x.id})}
+  const t=RD(r).type,v=$('#er-v').value.trim(),next={...(r.c||{})};
+  if(t==='text'){if(v.length<10){e.textContent='Write at least a sentence or two.';return}next.text=v}else if(t==='image')next.note=v;else next.title=v||next.title;
+  if(r.by!==ME.h)next.editedBy=ME.h;
+  if(x.cloud&&cloudUser&&sb){const q=await sb.from('project_roles').update({contribution:next}).eq('id',r.id);if(q.error){e.textContent='Could not save your changes: '+q.error.message;return}}
+  r.c=next;
+  if(r.by!==ME.h)notifyAcct(r.by,ME.n+' edited your part in “'+x.title+'”.',{name:'project',id:x.id});
   closeModal();toast('Saved');render();
  },
  askProject(d){openModal(`<h2>Delete this project?</h2><p class="sub" style="margin-bottom:18px">It will be removed for everyone. This can’t be undone.</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="doProject" data-id="${esc(d.id)}">Delete</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`)},
- doProject(d){const x=PJ(d.id);if(x&&x.by===ME.h){S.projects=S.projects.filter(q=>q.id!==d.id);closeModal();toast('Project deleted');S.callsTab='relays';go({name:'calls'})}else closeModal()},
+ async doProject(d){const x=PJ(d.id);if(x&&x.by===ME.h){if(x.cloud&&cloudUser&&sb){const q=await sb.from('collab_projects').delete().eq('id',x.id).eq('owner_id',cloudUser.id);if(q.error){toast('Could not delete project: '+q.error.message);return}}S.projects=S.projects.filter(q=>q.id!==d.id);closeModal();toast('Project deleted');S.callsTab='relays';go({name:'calls'})}else closeModal()},
  shareProject(d){
   const url='https://vantoqe.app/project/'+d.id;
   if(navigator.share){navigator.share({title:'Vantoqe',url}).catch(()=>{});return}
