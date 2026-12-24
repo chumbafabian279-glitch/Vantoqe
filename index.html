@@ -2597,6 +2597,7 @@ function applyCloudState(o){
  if(!o||o.sig!==SEED_SIG)return;
  o=JSON.parse(JSON.stringify(o),jsonRev);
  S.deletedCalls=o.deletedCalls instanceof Set?o.deletedCalls:new Set(o.deletedCalls||[]);
+ if(o.privacy&&typeof o.privacy==='object')S.privacy={account:['Public','Private'].includes(o.privacy.account)?o.privacy.account:'Public',messages:['Everyone','Followers only'].includes(o.privacy.messages)?o.privacy.messages:'Everyone',profile:['Everyone','Followers only'].includes(o.privacy.profile)?o.privacy.profile:'Everyone',activity:o.privacy.activity!==false};
  const f=freshData();
  const accounts=Array.isArray(o.accounts)?o.accounts.filter(a=>a&&a.id===cloudUser?.id):[];
  S.accounts=accounts.map(a=>({...a,pass:undefined,loggedIn:true,data:{...f,...(a.data||{})}}));
@@ -2623,7 +2624,7 @@ const ACT={
  recoveryPage(){S.stack.push(S.route);S.route={name:'recovery'};render();window.scrollTo(0,0)},
  async tab(d){if(d.sub)S.callsTab=d.sub;if(d.id==='activity'&&cloudUser)await loadCloudRelayNotifications();go({name:d.id})},
  privacyPage(){go({name:'privacy'},true)},
- privacySet(d){const key=d.key;if(!['account','messages','profile','activity'].includes(key))return;S.privacy=S.privacy||{account:'Public',messages:'Everyone',profile:'Everyone',activity:true};S.privacy[key]=key==='activity'?d.id==='On':d.id;render();toast('Saved')},
+ privacySet(d){const key=d.key;if(!['account','messages','profile','activity'].includes(key))return;S.privacy=S.privacy||{account:'Public',messages:'Everyone',profile:'Everyone',activity:true};S.privacy[key]=key==='activity'?d.id==='On':d.id;render();if(cloudUser&&sb){scheduleCloudSave();toast('Saved')}else{scheduleSave();toast('Saved')}},
  back(){returnHomeAndShuffle()},
  creator(d){if(!person(d.id)){toast('This account is no longer available.');return}go(d.id===ME.h?{name:'profile'}:{name:'creator',id:d.id},true)},
  async follow(d){
@@ -3618,7 +3619,7 @@ const jsonRev=(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?(Array.isArray(v.
 const isBlob=u=>typeof u==='string'&&u.startsWith('blob:');
 function stateText(){
   saveSession();
-  const o=JSON.parse(JSON.stringify({sig:SEED_SIG,activeId:S.activeId,accounts:S.accounts,posts:S.posts,shorts:S.shorts,relays:S.relays,projects:S.projects,ents:S.ents,chs:S.chs,opps:S.opps,deletedCalls:S.deletedCalls,shared:S.shared},jsonRep));
+  const o=JSON.parse(JSON.stringify({sig:SEED_SIG,activeId:S.activeId,accounts:S.accounts,posts:S.posts,shorts:S.shorts,relays:S.relays,projects:S.projects,ents:S.ents,chs:S.chs,opps:S.opps,deletedCalls:S.deletedCalls,shared:S.shared,privacy:S.privacy},jsonRep));
   o.accounts=(o.accounts||[]).map(a=>{const x={...a};delete x.pass;return x});
   o.shorts=o.shorts.filter(s=>!isBlob(s.url));
   o.shared=o.shared.filter(x=>!(x.media.type==='video'&&isBlob(x.media.src)));
