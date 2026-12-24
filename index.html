@@ -1012,8 +1012,27 @@ function homeCommunitySections(){
  if(!cards.length)return '';
  return `<section class="home-community-section"><div class="hrow home-swipe-track" aria-label="Community cards">${cards.join('')}</div></section>`;
 }
+const feedOrderCache=new Map();
+function shuffleCopy(items,key){
+ const sig=items.map(x=>String(x.id)).join('|');
+ const cacheKey=key+':'+sig;
+ if(feedOrderCache.has(cacheKey))return feedOrderCache.get(cacheKey).slice();
+ const out=items.slice();
+ for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]]}
+ feedOrderCache.clear();feedOrderCache.set(cacheKey,out);
+ return out.slice();
+}
+function diversifyShorts(items){
+ const pool=shuffleCopy(items,'shorts'),out=[];
+ while(pool.length){
+  let ix=pool.findIndex(x=>!out.length||x.by!==out[out.length-1].by);
+  if(ix<0)ix=0;
+  out.push(pool.splice(ix,1)[0]);
+ }
+ return out;
+}
 function vHome(){
-  const list=S.posts.filter(p=>S.filter==='All work'||p.cat===S.filter).sort((a,b)=>{const k=p=>p.by===ME.h?0:S.following.has(p.by)?1:2;return k(a)-k(b)});
+  const list=shuffleCopy(S.posts.filter(p=>S.filter==='All work'||p.cat===S.filter),'home:'+S.filter);
   const mixed=list.map(postCard);
   return `  ${storiesRail()}
   ${shortsRail()}
@@ -1045,11 +1064,40 @@ function pCard(p){
   <p class="bio">${esc(p.bio)}</p>
   <div class="row between"><span class="mono sub">${fol(p.f+(f?1:0))} followers</span><button class="btn sm ${f?'following':''}" data-act="follow" data-id="${p.h}">${f?'Following':'Follow'}</button></div></div>`;
 }
+let cloudSearchResults=[],cloudSearchTimer=0,cloudSearchSeq=0;
+function mapSearchProfile(profile){
+ const h=String(profile.username||'').toLowerCase();
+ const img=profile.avatar_path?sb.storage.from('vantoqe-avatars').getPublicUrl(profile.avatar_path).data.publicUrl:null;
+ const p={h,n:profile.display_name||h,img,sp:profile.creative_categories||['Creator'],cat:(profile.creative_categories||[])[0]||'Other',bio:profile.bio||'',link:profile.website||'',f:0,loc:profile.location||'',me:profile.id===cloudUser?.id};
+ if(h)cloudActivityPeople.set(h,p);
+ return p;
+}
+async function searchCloudCreators(query){
+ const q=String(query||'').trim(),seq=++cloudSearchSeq;
+ if(!sb||q.length<1){cloudSearchResults=[];return}
+ const safe=q.replace(/[,%()]/g,' ').trim();
+ if(!safe)return;
+ const [users,names]=await Promise.all([
+  sb.from('profiles').select('id,username,display_name,avatar_path,creative_categories,bio,website').ilike('username','%'+safe+'%').limit(20),
+  sb.from('profiles').select('id,username,display_name,avatar_path,creative_categories,bio,website').ilike('display_name','%'+safe+'%').limit(20)
+ ]);
+ if(seq!==cloudSearchSeq)return;
+ if(users.error&&names.error){console.warn('Account search failed',users.error.message);return}
+ const byId=new Map();
+ [...(users.data||[]),...(names.data||[])].forEach(p=>byId.set(p.id,p));
+ if(cloudUser){const own=await sb.from('profiles').select('id,username,display_name,avatar_path,creative_categories,bio,website').eq('id',cloudUser.id).maybeSingle();if(own.data&&String(own.data.username||'').toLowerCase().includes(q.toLowerCase()))byId.set(own.data.id,own.data)}
+ cloudSearchResults=[...byId.values()].map(mapSearchProfile);
+ if(S.route.name==='explore'&&S.q.trim()===q){const r=$('#results');if(r)r.innerHTML=exploreResults()}
+}
 function exploreResults(){
   const q=S.q.trim();
-  let list=PPL.filter(p=>S.cat==='All'||p.cat===S.cat).map(p=>[p,score(p,q)]).filter(x=>x[1]>0);
-  if(q)list.sort((a,b)=>b[1]-a[1]||a[0].f-b[0].f);
-  if(!list.length)return `<div class="empty"><div class="ico">${ic('search',30)}</div><h3>No creators match yet.</h3><p>Nothing for “${esc(q||S.cat)}”. Try a craft like photography, a city like Lagos, or clear the filter.</p><button class="btn ghost" data-act="clearSearch">Clear search</button></div>`;
+  const local=PPL.filter(p=>S.cat==='All'||p.cat===S.cat).map(p=>[p,score(p,q)]).filter(x=>x[1]>0);
+  const remote=q?cloudSearchResults.filter(p=>(p.h+' '+p.n+' '+p.sp.join(' ')+' '+p.bio).toLowerCase().includes(q.toLowerCase())).map(p=>[p,score(p,q)||3]):[];
+  const merged=new Map();
+  [...local,...remote].forEach(([p,sc])=>{if(!merged.has(p.h)||merged.get(p.h)[1]<sc)merged.set(p.h,[p,sc])});
+  let list=[...merged.values()];
+  if(q)list.sort((a,b)=>b[1]-a[1]||a[0].h.localeCompare(b[0].h));
+  if(!list.length)return `<div class="empty"><div class="ico">${ic('search',30)}</div><h3>No creators match yet.</h3><p>Nothing for “${esc(q||S.cat)}”. Try a username, creator name, or craft.</p><button class="btn ghost" data-act="clearSearch">Clear search</button></div>`;
   const fresh=!q&&S.cat==='All'?PPL.filter(p=>p.isNew||p.f<1000):[];
   return (fresh.length?`<h2 class="sec mt2">New to Vantoqe</h2><p class="sub">Fresh voices, no follower count needed.</p><div class="hrow mt">${fresh.map(p=>`<button class="card mini" data-act="creator" data-id="${p.h}">${avatar(p,52)}<b>${esc(p.n)}</b><span class="sub">${esc(p.sp[0])}${p.loc?' · '+esc(p.loc):''}</span></button>`).join('')}</div>`:'')
    +`<h2 class="sec mt2">${q?'Results':'Everyone'}</h2>`+list.map(x=>pCard(x[0])).join('');
@@ -1395,8 +1443,9 @@ async function saveStoryAudience(id){const s=cloudStories.find(x=>x.id===id),aud
 async function deleteCloudStory(id){const s=cloudStories.find(x=>x.id===id);if(!s||s.user_id!==cloudUser?.id||!confirm('Delete this story?'))return;const d=await sb.from('stories').delete().eq('id',id);if(d.error)return toast('Delete failed: '+d.error.message);const rm=await sb.storage.from('story-media').remove([s.media_path]);if(rm.error)console.warn(rm.error);closeModal();await loadCloudStories();render();toast('Story deleted.');}
 
 function shortsRail(){
+  const mixedShorts=diversifyShorts(S.shorts);
   return `<div class="row between mt2"><h2 class="sec">Shorts</h2><button class="chip" data-act="openShorts">${ic('play',16)}Watch</button></div>
-  <div class="hrow mt"><button class="sthumb snew" data-act="newShort" aria-label="Post a short">${ic('plus',28)}<span>Post a short</span></button>${S.shorts.map(shortThumb).join('')}</div>`;
+  <div class="hrow mt"><button class="sthumb snew" data-act="newShort" aria-label="Post a short">${ic('plus',28)}<span>Post a short</span></button>${mixedShorts.map(shortThumb).join('')}</div>`;
 }
 function profileShorts(p){const l=S.shorts.filter(s=>s.by===p.h);return l.length?`<h2 class="sec mt2">Shorts</h2><div class="hrow mt">${l.map(shortThumb).join('')}</div>`:''}
 function shortActs(s){
@@ -1414,7 +1463,7 @@ function shortSlide(s){
 function openShorts(startId){
   if(!S.shorts.length)return;
   const el=$('#shorts');el.hidden=false;SV.on=true;document.body.style.overflow='hidden';
-  el.innerHTML=`<div class="svtop"><button class="ibtn svbtn" data-act="closeShorts" aria-label="Close">${ic('x',24)}</button><b>Shorts</b><button class="ibtn svbtn" data-act="newShort" aria-label="Post a short">${ic('plus',24)}</button></div><div class="svfeed" id="svfeed">${S.shorts.map(shortSlide).join('')}</div>`;
+  const feedShorts=diversifyShorts(S.shorts);el.innerHTML=`<div class="svtop"><button class="ibtn svbtn" data-act="closeShorts" aria-label="Close">${ic('x',24)}</button><b>Shorts</b><button class="ibtn svbtn" data-act="newShort" aria-label="Post a short">${ic('plus',24)}</button></div><div class="svfeed" id="svfeed">${feedShorts.map(shortSlide).join('')}</div>`;
   const feed=$('#svfeed');
   if(SV.obs)SV.obs.disconnect();
   SV.obs=new IntersectionObserver(es=>es.forEach(en=>{
@@ -2866,7 +2915,7 @@ document.addEventListener('pointermove',seekShortFromPointer);
 document.addEventListener('pointerup',e=>{if(activeShortSeek?.pointerId===e.pointerId)activeShortSeek=null});
 document.addEventListener('pointercancel',e=>{if(activeShortSeek?.pointerId===e.pointerId)activeShortSeek=null});
 document.addEventListener('click',e=>{if(LP.fired){LP.fired=false;e.preventDefault();e.stopPropagation();return}const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,f=ACT[a];if(!f)return;e.preventDefault();if(b.dataset.close)closeModal();if(!S.activeId&&GATE[a]){promptJoin(GATE[a]);return}f(b.dataset,b)},true);
-document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;$('#results').innerHTML=exploreResults()}});
+document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;cloudSearchResults=[];$('#results').innerHTML=exploreResults();clearTimeout(cloudSearchTimer);const q=S.q.trim();if(q)cloudSearchTimer=setTimeout(()=>searchCloudCreators(q),180)}});
 document.addEventListener('input',e=>{if(e.target.id==='call-search'){S.callSearch=e.target.value;const r=$('#call-results');if(r)r.innerHTML=callResults()}});
 document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.enter&&!S.activeId&&GATE[e.target.dataset.enter]){e.preventDefault();promptJoin(GATE[e.target.dataset.enter]);return}
