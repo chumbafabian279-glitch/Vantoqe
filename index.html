@@ -3565,14 +3565,46 @@ editTurn(d){
  },
  async signIn(){
   const e=$('#err'),u=$('#a-user')?.value.trim().toLowerCase().replace(/^@/,''),pw=$('#a-pass')?.value;
-  if(!/^[a-z0-9_]{3,30}$/.test(u)){e.textContent='Enter your creator username.';return}
+  if(!/^[a-z0-9_]{3,30}$/.test(u)){e.textContent='Enter a valid username (3–30 letters, numbers or underscores).';return}
   if(!pw){e.textContent='Enter your password.';return}
-  if(!sb){e.textContent='Authentication is unavailable. Please reload and try again.';return}
-  const {data,error}=await sb.functions.invoke('vantoqe-auth',{body:{action:'login',username:u,password:pw}});
-  if(error||!data?.session?.access_token||!data?.session?.refresh_token){e.textContent=data?.error||error?.message||'Username or password is incorrect.';return}
-  const {data:sessionData,error:sessionError}=await sb.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});
-  if(sessionError){e.textContent='Login could not be completed. Please try again.';return}
-  await finishCloudSignIn(sessionData.user||data.user);
+  if(!sb){e.textContent='Authentication service is unavailable. Check your connection and try again.';return}
+  e.textContent='';
+  const button=$('#modal [data-act="signIn"], [data-act="signIn"]');
+  if(button){button.disabled=true;button.textContent='Signing in…'}
+  try{
+   const {data,error:invokeError}=await sb.functions.invoke('vantoqe-auth',{body:{action:'login',username:u,password:pw}});
+   if(invokeError||!data?.session?.access_token||!data?.session?.refresh_token){
+    let message=data?.error||data?.message||'';
+    let status=invokeError?.context?.status||invokeError?.status||0;
+    let raw='';
+    try{
+     const response=invokeError?.context;
+     if(response&&typeof response.clone==='function'){
+      raw=await response.clone().text();
+      if(raw){
+       try{const parsed=JSON.parse(raw);message=parsed?.error||parsed?.message||parsed?.msg||message}catch(e){message=raw}
+      }
+     }
+    }catch(e){}
+    if(!message)message=status
+      ? 'Sign-in failed (HTTP '+status+(invokeError?.context?.statusText?' '+invokeError.context.statusText:'')+').'
+      : (invokeError?.message||'Sign-in failed. The server returned no error details.');
+    else if(status&&!/HTTP\s+\d{3}/i.test(message))message+=' (HTTP '+status+').';
+    e.textContent=message;
+    if(button){button.disabled=false;button.textContent='Sign in'}
+    return;
+   }
+   const {data:sessionData,error:sessionError}=await sb.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});
+   if(sessionError){
+    e.textContent=sessionError.message||'The credentials were accepted, but the session could not be started.';
+    if(button){button.disabled=false;button.textContent='Sign in'}
+    return;
+   }
+   await finishCloudSignIn(sessionData.user||data.user);
+  }catch(err){
+   e.textContent=err?.message||'Sign-in request failed before the server returned a response. Check your connection and try again.';
+   if(button){button.disabled=false;button.textContent='Sign in'}
+  }
  },
  async signUp(){
   const e=$('#err'),n=$('#a-name')?.value.trim(),u=$('#a-user')?.value.trim().toLowerCase().replace(/^@/,''),pw=$('#a-pass')?.value;
