@@ -334,6 +334,17 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 #modal.story-mode{z-index:55;background:#08070b}
 #modal.story-mode .story-stage{position:absolute;inset:0;overflow:hidden;background:linear-gradient(145deg,#24202d,#08070b);color:#fff}
 #modal.story-mode .story-stage>img,#modal.story-mode .story-stage>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#08070b}
+#modal.story-mode .story-stage>.story-media{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#08070b}
+#modal.story-mode .story-loading{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;gap:9px;background:rgba(8,7,11,.42);pointer-events:none;transition:opacity .18s}
+#modal.story-mode .story-loading span{width:9px;height:9px;border-radius:50%;background:#fff;animation:story-dot-spin .8s ease-in-out infinite alternate}
+#modal.story-mode .story-loading span:nth-child(2){animation-delay:.16s}#modal.story-mode .story-loading span:nth-child(3){animation-delay:.32s}
+#modal.story-mode .story-loading.is-gone{opacity:0;visibility:hidden}
+@keyframes story-dot-spin{from{transform:translateY(-7px);opacity:.5}to{transform:translateY(7px);opacity:1}}
+#modal.story-mode .story-head{align-items:center}
+#modal.story-mode .story-creator-row{display:flex;align-items:center;gap:10px;min-width:0}
+#modal.story-mode .story-avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 1px 6px #000}
+#modal.story-mode .story-avatar-fallback{display:grid;place-items:center;background:#55476b;color:#fff}
+
 #modal.story-mode .story-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.52),transparent 24%,transparent 62%,rgba(0,0,0,.58))}
 #modal.story-mode .story-progress{position:absolute;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:4px;z-index:3}
 #modal.story-mode .story-progress span{height:3px;flex:1;border-radius:9px;background:rgba(255,255,255,.38);overflow:hidden}
@@ -1433,12 +1444,12 @@ async function loadCloudStories(){
  const rows=q.data||[];
  const ids=[...new Set(rows.map(s=>s.user_id))];
  const [profilesResult,urlsResult]=await Promise.all([
-  ids.length?sb.from('profiles').select('id,username,display_name').in('id',ids):Promise.resolve({data:[]}),
+  ids.length?sb.from('profiles').select('id,username,display_name,avatar_path').in('id',ids):Promise.resolve({data:[]}),
   rows.length?sb.storage.from('story-media').createSignedUrls(rows.map(s=>s.media_path),3600):Promise.resolve({data:[]})
  ]);
  const profileMap=new Map((profilesResult.data||[]).map(p=>[p.id,p]));
  const urlMap=new Map((urlsResult.data||[]).map(x=>[x.path,x.signedUrl]));
- cloudStories=rows.map(s=>{const p=profileMap.get(s.user_id)||{};return {...s,url:urlMap.get(s.media_path),username:p.username||'creator',display_name:p.display_name||'Creator'}}).filter(s=>s.url);
+ cloudStories=rows.map(s=>{const p=profileMap.get(s.user_id)||{};const avatarUrl=p.avatar_path?sb.storage.from('vantoqe-avatars').getPublicUrl(p.avatar_path).data.publicUrl:null;return {...s,url:urlMap.get(s.media_path),username:p.username||'creator',display_name:p.display_name||'Creator',avatar_url:avatarUrl}}).filter(s=>s.url);
 }
 function storiesRail(){
  const groups=new Map();cloudStories.forEach(s=>{if(!groups.has(s.user_id))groups.set(s.user_id,[]);groups.get(s.user_id).push(s)});
@@ -1465,17 +1476,16 @@ let storyViewing=[],storyViewingIndex=0;
 function renderCloudStory(){
  const story=storyViewing[storyViewingIndex];if(!story)return closeModal();
  const own=story.user_id===cloudUser?.id;
- const media=story.media_type==='video'?'<video src="'+story.url+'" autoplay controls playsinline></video>':'<img src="'+story.url+'" alt="Story by '+esc(story.display_name)+'">';
- const m=$('#modal');m.classList.add('story-mode');m.innerHTML='<div class="story-stage">'+media+'<div class="story-shade"></div><div class="story-progress">'+storyViewing.map((x,i)=>'<span><i style="width:'+(i<storyViewingIndex?'100%':i===storyViewingIndex?'100%':'0%')+'"></i></span>').join('')+'</div><div class="story-head"><div class="story-creator">'+esc(story.display_name)+'<small>@'+esc(story.username)+'</small></div><button class="story-float-btn" data-act="closeModal" aria-label="Close story">×</button></div><div class="story-side"><button class="story-float-btn" data-act="storyPrev" '+(storyViewingIndex===0?'disabled':'')+' aria-label="Previous story">‹</button><button class="story-float-btn" data-act="storyNext" aria-label="Next story">›</button></div><div class="story-bottom">'+(story.caption?'<p>'+esc(story.caption)+'</p>':'')+'<small>'+Math.max(0,Math.ceil((new Date(story.expires_at)-Date.now())/3600000))+' hours remaining · '+(storyViewingIndex+1)+'/'+storyViewing.length+'</small>'+(own?'<div class="story-tools"><button class="story-float-btn" data-act="storyEdit" data-id="'+story.id+'">Edit</button><button class="story-float-btn" data-act="storyAudience" data-id="'+story.id+'">Audience</button><button class="story-float-btn" data-act="storyDelete" data-id="'+story.id+'">Delete</button></div>':'')+'</div></div>';m.classList.add('on');document.body.style.overflow='hidden';
+ const media=story.media_type==='video'?'<video class="story-media" src="'+story.url+'" autoplay controls playsinline preload="auto"></video>':'<img class="story-media" src="'+story.url+'" alt="Story by '+esc(story.display_name)+'" decoding="async">';
+ const creatorAvatar=story.avatar_url?'<img class="story-avatar" src="'+esc(story.avatar_url)+'" alt="">':'<span class="story-avatar story-avatar-fallback">'+ic('user',19)+'</span>';
+ const m=$('#modal');m.classList.add('story-mode');m.innerHTML='<div class="story-stage">'+media+'<div class="story-loading" aria-label="Loading story"><span></span><span></span><span></span></div><div class="story-shade"></div><div class="story-progress">'+storyViewing.map((x,i)=>'<span><i style="width:'+(i<storyViewingIndex?'100%':i===storyViewingIndex?'100%':'0%')+'"></i></span>').join('')+'</div><div class="story-head"><div class="story-creator-row">'+creatorAvatar+'<div class="story-creator">'+esc(story.display_name)+'<small>@'+esc(story.username)+'</small></div></div><button class="story-float-btn" data-act="closeModal" aria-label="Close story">×</button></div><div class="story-side"><button class="story-float-btn" data-act="storyPrev" '+(storyViewingIndex===0?'disabled':'')+' aria-label="Previous story">‹</button><button class="story-float-btn" data-act="storyNext" aria-label="Next story">›</button></div><div class="story-bottom">'+(story.caption?'<p>'+esc(story.caption)+'</p>':'')+'<small>'+Math.max(0,Math.ceil((new Date(story.expires_at)-Date.now())/3600000))+' hours remaining · '+(storyViewingIndex+1)+'/'+storyViewing.length+'</small>'+(own?'<div class="story-tools"><button class="story-float-btn" data-act="storyEdit" data-id="'+story.id+'">Edit</button><button class="story-float-btn" data-act="storyAudience" data-id="'+story.id+'">Audience</button><button class="story-float-btn" data-act="storyDelete" data-id="'+story.id+'">Delete</button></div>':'')+'</div></div>';m.classList.add('on');document.body.style.overflow='hidden';
+ const stage=m.querySelector('.story-stage'),mediaEl=stage.querySelector('.story-media'),loading=stage.querySelector('.story-loading');
+ const ready=()=>loading?.classList.add('is-gone');
+ if(mediaEl){mediaEl.addEventListener(story.media_type==='video'?'loadeddata':'load',ready,{once:true});if(story.media_type==='video'&&mediaEl.readyState>=2)ready();else if(story.media_type!=='video'&&mediaEl.complete&&mediaEl.naturalWidth>0)ready();}
 }
-async function openCloudStory(uid){
+function openCloudStory(uid){
  storyViewing=cloudStories.filter(s=>s.user_id===uid);storyViewingIndex=0;
  if(!storyViewing.length)return toast('No active stories.');
- const story=storyViewing[0];
- if(story.media_type!=='video'){
-  const preload=new Image();preload.decoding='async';preload.src=story.url;
-  try{if(preload.decode)await preload.decode();else await new Promise((resolve,reject)=>{preload.onload=resolve;preload.onerror=reject})}catch(e){console.warn('Story image preload failed',e)}
- }
  renderCloudStory();
 }
 function storyEditModal(id){const s=cloudStories.find(x=>x.id===id);if(!s||s.user_id!==cloudUser?.id)return;openModal('<h2>Edit your story</h2><p class="sub">This is the same Story viewers see on the Home page.</p><div class="field mt"><label for="story-edit-caption">Caption</label><textarea id="story-edit-caption" maxlength="500">'+esc(s.caption||'')+'</textarea></div><p id="story-error" class="err"></p><button class="btn block" data-act="storyEditSave" data-id="'+id+'">Save changes</button>');}
