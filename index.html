@@ -1831,7 +1831,7 @@ function vNotification(id){
  return `<button class="back" data-act="back">${ic('back',20)}Activity</button><h1 class="h1 mt">Activity details</h1>${actor}<p class="sub mt">${esc(n.ago==='now'?'Just now':n.ago+' ago')}</p>${detail}`;
 }
 
-let cloudThreads=[],cloudPeople=[],cloudMsgSearchResults=[],cloudMessageProfiles=new Map(),cloudOnline=new Set(),cloudMessagingChannel=null,cloudPresenceChannel=null,msgSearchTimer=null,activeMessageLoad=null;
+let cloudThreads=[],cloudPeople=[],cloudMsgSearchResults=[],cloudMessageProfiles=new Map(),cloudOnline=new Set(),cloudMessagingChannel=null,cloudPresenceChannel=null,msgSearchTimer=null,messageRealtimeTimer=null,activeMessageLoad=null;
 function messageUUID(){return crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)})}
 function messageProfile(row){
  const url=row.avatar_path?sb.storage.from('vantoqe-avatars').getPublicUrl(row.avatar_path).data.publicUrl:null;
@@ -1870,7 +1870,9 @@ function updateMessageSearchResults(){
   el.innerHTML=people.length?people.map(p=>messageRow(p,null)).join(''):'<div class="msg-empty"><b>No people found</b><span>Try another username.</span></div>';
   return;
  }
- let rows=cloudThreads.map(t=>({p:t.peer||messageProfileForId(t.peer_id),t})),used=new Set(rows.map(x=>x.p?.id));
+ let rows=cloudThreads.map(t=>({p:t.peer||messageProfileForId(t.peer_id),t}));
+ if(q)rows=rows.filter(x=>((x.p.h+' '+x.p.n+' '+messagePreview(x.t.lastMessage)).toLowerCase().includes(q)));
+ const used=new Set(rows.map(x=>x.p?.id));
  if(q)cloudMsgSearchResults.forEach(p=>{if(!used.has(p.id)&&((p.h+' '+p.n).toLowerCase().includes(q)))rows.push({p,t:null})});
  else cloudPeople.forEach(p=>{if(!used.has(p.id))rows.push({p,t:null})});
  rows=rows.filter(x=>x.p).sort((a,b)=>a.t&&b.t?new Date(b.t.updated_at)-new Date(a.t.updated_at):a.t?-1:b.t?1:a.p.n.localeCompare(b.p.n));
@@ -1942,7 +1944,7 @@ async function loadCloudConversation(conversationId){
   const peerId=thread?.peer_id||thread?.participantIds?.[0];
   const readByOther=new Set((readRows.data||[]).filter(x=>x.user_id===peerId).map(x=>x.message_id));
   const mapped=rows.map(m=>({...m,attachment_url:urlMap.get(m.attachment_path)||null,readByOther:readByOther.has(m.id),collaboration:collabMap.get(m.collaboration_request_id)||null}));
-  if(thread){thread.messages=mapped;thread.lastMessage=mapped[mapped.length-1]||thread.lastMessage;thread.unreadCount=0}
+  if(thread){thread.messages=mapped;thread.lastMessage=mapped[mapped.length-1]||thread.lastMessage;thread.unreadCount=0;thread.hasMore=rows.length===50;thread.oldest= mapped[0]?.created_at||null}
   const incoming=mapped.filter(m=>m.sender_id!==cloudUser.id&&!readRows.data?.some(r=>r.message_id===m.id&&r.user_id===cloudUser.id));
   if(incoming.length){
    const receipts=incoming.map(m=>({message_id:m.id,user_id:cloudUser.id,read_at:new Date().toISOString()}));
@@ -1954,6 +1956,35 @@ async function loadCloudConversation(conversationId){
  }catch(e){console.warn('Could not load messages',e.message||e);toast('Could not load this conversation. Please try again.')}
  finally{activeMessageLoad=null}
 }
+
+async function loadOlderCloudMessages(conversationId,container){
+ const thread=cloudThreads.find(x=>x.id===conversationId);
+ if(!thread||!thread.hasMore||thread.loadingOlder||!thread.oldest)return;
+ thread.loadingOlder=true;
+ const oldHeight=container?.scrollHeight||0,oldTop=container?.scrollTop||0;
+ try{
+  const r=await sb.from('messages').select('id,conversation_id,sender_id,body,message_type,attachment_path,attachment_mime,duration_seconds,created_at,read_at,delivered_at,client_nonce,collaboration_request_id').eq('conversation_id',conversationId).lt('created_at',thread.oldest).order('created_at',{ascending:false}).limit(50);
+  if(r.error)throw r.error;
+  const rows=(r.data||[]).reverse();
+  if(!rows.length){thread.hasMore=false;return}
+  const paths=rows.filter(x=>x.attachment_path).map(x=>x.attachment_path);
+  const urls=paths.length?await sb.storage.from('vantoqe-messages').createSignedUrls(paths,3600):{data:[]};
+  const urlMap=new Map((urls.data||[]).map(x=>[x.path,x.signedUrl]));
+  const collabIds=rows.map(x=>x.collaboration_request_id).filter(Boolean);
+  const collabs=collabIds.length?await sb.from('collaboration_requests').select('id,title,message,status,sender_id,recipient_id').in('id',collabIds):{data:[]};
+  const collabMap=new Map((collabs.data||[]).map(x=>[x.id,x]));
+  const reads=rows.length?await sb.from('message_reads').select('message_id,user_id').in('message_id',rows.map(x=>x.id)):{data:[]};
+  const readSet=new Set((reads.data||[]).filter(x=>x.user_id===thread.peer_id).map(x=>x.message_id));
+  const mapped=rows.map(m=>({...m,attachment_url:urlMap.get(m.attachment_path)||null,readByOther:readSet.has(m.id),collaboration:collabMap.get(m.collaboration_request_id)||null}));
+  thread.messages=[...mapped,...thread.messages];thread.oldest=mapped[0]?.created_at||thread.oldest;thread.hasMore=rows.length===50;
+  const unread=mapped.filter(m=>m.sender_id!==cloudUser.id&&!reads.data?.some(x=>x.message_id===m.id&&x.user_id===cloudUser.id));
+  if(unread.length)await sb.from('message_reads').upsert(unread.map(m=>({message_id:m.id,user_id:cloudUser.id})),{onConflict:'message_id,user_id'});
+  render();
+  setTimeout(()=>{const c=$('.chat');if(c)c.scrollTop=oldTop+(c.scrollHeight-oldHeight)},20);
+ }catch(e){console.warn('Could not load older messages',e.message||e);toast('Could not load earlier messages.')}
+ finally{thread.loadingOlder=false}
+}
+
 async function ensureCloudConversation(handle){
  if(!cloudUser||!sb){promptJoin('send messages');return null}
  const profile=await sb.from('profiles').select('id,username,display_name,avatar_path').eq('username',String(handle).toLowerCase()).maybeSingle();
@@ -2101,10 +2132,10 @@ async function startCloudMessagingRealtime(){
   .on('postgres_changes',{event:'*',schema:'public',table:'messages'},payload=>{
    const row=payload.new||payload.old,conv=row?.conversation_id;
    if(!conv)return;
-   clearTimeout(msgSearchTimer);
-   msgSearchTimer=setTimeout(async()=>{await loadCloudMessaging();if(S.route.name==='thread'&&S.route.id===conv)await loadCloudConversation(conv);if(['messages','thread'].includes(S.route.name))render()},250);
+   clearTimeout(messageRealtimeTimer);
+   messageRealtimeTimer=setTimeout(async()=>{await loadCloudMessaging();if(S.route.name==='thread'&&S.route.id===conv)await loadCloudConversation(conv);if(['messages','thread'].includes(S.route.name))render()},250);
   })
-  .on('postgres_changes',{event:'*',schema:'public',table:'message_reads'},async()=>{await loadCloudMessaging();if(S.route.name==='messages')render()})
+  .on('postgres_changes',{event:'*',schema:'public',table:'message_reads'},async()=>{await loadCloudMessaging();if(S.route.name==='thread'&&S.route.id)await loadCloudConversation(S.route.id);if(['messages','thread'].includes(S.route.name))render()})
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications',filter:'recipient_id=eq.'+cloudUser.id},async()=>{await loadCloudRelayNotifications();await loadCloudMessaging();if(['messages','activity'].includes(S.route.name))render()})
   .subscribe();
 }
@@ -3324,6 +3355,7 @@ document.addEventListener('pointerdown',e=>{
   activeShortSeek={bar,video,pointerId:e.pointerId};
   seekShortFromPointer(e);
 });
+document.addEventListener('scroll',e=>{const c=e.target?.closest?.('.chat');if(!c||c.scrollTop>24||S.route.name!=='thread')return;loadOlderCloudMessages(S.route.id,c)},true);
 document.addEventListener('pointermove',seekShortFromPointer);
 document.addEventListener('pointerup',e=>{if(activeShortSeek?.pointerId===e.pointerId)activeShortSeek=null});
 document.addEventListener('pointercancel',e=>{if(activeShortSeek?.pointerId===e.pointerId)activeShortSeek=null});
