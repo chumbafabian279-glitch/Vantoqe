@@ -332,14 +332,10 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 #modal{position:fixed;inset:0;z-index:50;display:none}
 #modal.on{display:block}
 #modal.story-mode{z-index:55;background:#08070b}
-#modal.story-mode .story-stage{position:absolute;inset:0;overflow:hidden;background:linear-gradient(145deg,#24202d,#08070b);color:#fff}
+#modal.story-mode .story-stage{position:absolute;inset:0;overflow:hidden;background:#08070b;color:#fff}
 #modal.story-mode .story-stage>img,#modal.story-mode .story-stage>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#08070b}
-#modal.story-mode .story-stage>.story-media{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#08070b}
-#modal.story-mode .story-loading{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;gap:9px;background:rgba(8,7,11,.42);pointer-events:none;transition:opacity .18s}
-#modal.story-mode .story-loading span{width:9px;height:9px;border-radius:50%;background:#fff;animation:story-dot-spin .8s ease-in-out infinite alternate}
-#modal.story-mode .story-loading span:nth-child(2){animation-delay:.16s}#modal.story-mode .story-loading span:nth-child(3){animation-delay:.32s}
-#modal.story-mode .story-loading.is-gone{opacity:0;visibility:hidden}
-@keyframes story-dot-spin{from{transform:translateY(-7px);opacity:.5}to{transform:translateY(7px);opacity:1}}
+#modal.story-mode .story-stage>.story-media{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#08070b;opacity:0;visibility:hidden}
+#modal.story-mode .story-stage>.story-media.is-ready{opacity:1;visibility:visible}
 #modal.story-mode .story-head{align-items:center}
 #modal.story-mode .story-creator-row{display:flex;align-items:center;gap:10px;min-width:0}
 #modal.story-mode .story-avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 1px 6px #000}
@@ -1478,9 +1474,9 @@ function renderCloudStory(){
  const own=story.user_id===cloudUser?.id;
  const media=story.media_type==='video'?'<video class="story-media" src="'+story.url+'" autoplay controls playsinline preload="auto"></video>':'<img class="story-media" src="'+story.url+'" alt="Story by '+esc(story.display_name)+'" decoding="async">';
  const creatorAvatar=story.avatar_url?'<img class="story-avatar" src="'+esc(story.avatar_url)+'" alt="">':'<span class="story-avatar story-avatar-fallback">'+ic('user',19)+'</span>';
- const m=$('#modal');m.classList.add('story-mode');m.innerHTML='<div class="story-stage">'+media+'<div class="story-loading" aria-label="Loading story"><span></span><span></span><span></span></div><div class="story-shade"></div><div class="story-progress">'+storyViewing.map((x,i)=>'<span><i style="width:'+(i<storyViewingIndex?'100%':i===storyViewingIndex?'100%':'0%')+'"></i></span>').join('')+'</div><div class="story-head"><div class="story-creator-row">'+creatorAvatar+'<div class="story-creator">'+esc(story.display_name)+'<small>@'+esc(story.username)+'</small></div></div><button class="story-float-btn" data-act="closeModal" aria-label="Close story">×</button></div><div class="story-side"><button class="story-float-btn" data-act="storyPrev" '+(storyViewingIndex===0?'disabled':'')+' aria-label="Previous story">‹</button><button class="story-float-btn" data-act="storyNext" aria-label="Next story">›</button></div><div class="story-bottom">'+(story.caption?'<p>'+esc(story.caption)+'</p>':'')+'<small>'+Math.max(0,Math.ceil((new Date(story.expires_at)-Date.now())/3600000))+' hours remaining · '+(storyViewingIndex+1)+'/'+storyViewing.length+'</small>'+(own?'<div class="story-tools"><button class="story-float-btn" data-act="storyEdit" data-id="'+story.id+'">Edit</button><button class="story-float-btn" data-act="storyAudience" data-id="'+story.id+'">Audience</button><button class="story-float-btn" data-act="storyDelete" data-id="'+story.id+'">Delete</button></div>':'')+'</div></div>';m.classList.add('on');document.body.style.overflow='hidden';
- const stage=m.querySelector('.story-stage'),mediaEl=stage.querySelector('.story-media'),loading=stage.querySelector('.story-loading');
- const ready=()=>loading?.classList.add('is-gone');
+ const m=$('#modal');m.classList.add('story-mode');m.innerHTML='<div class="story-stage">'+media+'<div class="story-shade"></div><div class="story-progress">'+storyViewing.map((x,i)=>'<span><i style="width:'+(i<storyViewingIndex?'100%':i===storyViewingIndex?'100%':'0%')+'"></i></span>').join('')+'</div><div class="story-head"><div class="story-creator-row">'+creatorAvatar+'<div class="story-creator">'+esc(story.display_name)+'<small>@'+esc(story.username)+'</small></div></div><button class="story-float-btn" data-act="closeModal" aria-label="Close story">×</button></div><div class="story-side"><button class="story-float-btn" data-act="storyPrev" '+(storyViewingIndex===0?'disabled':'')+' aria-label="Previous story">‹</button><button class="story-float-btn" data-act="storyNext" aria-label="Next story">›</button></div><div class="story-bottom">'+(story.caption?'<p>'+esc(story.caption)+'</p>':'')+'<small>'+Math.max(0,Math.ceil((new Date(story.expires_at)-Date.now())/3600000))+' hours remaining · '+(storyViewingIndex+1)+'/'+storyViewing.length+'</small>'+(own?'<div class="story-tools"><button class="story-float-btn" data-act="storyEdit" data-id="'+story.id+'">Edit</button><button class="story-float-btn" data-act="storyAudience" data-id="'+story.id+'">Audience</button><button class="story-float-btn" data-act="storyDelete" data-id="'+story.id+'">Delete</button></div>':'')+'</div></div>';m.classList.add('on');document.body.style.overflow='hidden';
+ const stage=m.querySelector('.story-stage'),mediaEl=stage.querySelector('.story-media');
+ const ready=()=>mediaEl?.classList.add('is-ready');
  if(mediaEl){mediaEl.addEventListener(story.media_type==='video'?'loadeddata':'load',ready,{once:true});if(story.media_type==='video'&&mediaEl.readyState>=2)ready();else if(story.media_type!=='video'&&mediaEl.complete&&mediaEl.naturalWidth>0)ready();}
 }
 function openCloudStory(uid){
