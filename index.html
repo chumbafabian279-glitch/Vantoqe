@@ -576,6 +576,9 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .msg-conversation{width:100%;display:flex;align-items:center;gap:13px;min-height:78px;padding:11px 4px;text-align:left;border-bottom:1px solid #25252a;color:#fff;background:transparent}
 .msg-avatar{position:relative;flex:0 0 52px;width:52px;height:52px}
 .msg-avatar .av,.chat-peer-avatar .av{display:block;width:100%!important;height:100%!important;border-radius:50%;overflow:hidden}
+/* Centre the default head-and-shoulders silhouette inside the circular message avatar. */
+.msg-avatar .av:not(.msg-profile-image),.chat-peer-avatar .av:not(.msg-profile-image){display:grid!important;place-items:center!important}
+.msg-avatar .av:not(.msg-profile-image) svg,.chat-peer-avatar .av:not(.msg-profile-image) svg{display:block!important;margin:auto!important;flex:none}
 .msg-online{position:absolute;right:0;bottom:1px;width:12px;height:12px;border-radius:50%;background:#39d98a;border:2px solid #08080a}
 .msg-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
 .msg-name{font-size:15px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
