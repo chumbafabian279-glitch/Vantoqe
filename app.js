@@ -102,16 +102,7 @@ function art(a,alt){
 
 /* data */
 const ME={h:'chumbafabian',n:'chumbafabian',sp:['Creator'],bio:'Making room for good work.',f:0,link:'',me:true};
-const PPL=[
-{h:'mayaokafor',n:'Maya Okafor',v:1,sp:['Ceramics','Objects'],cat:'Objects & craft',bio:'Objects, color, and small rituals for living more intentionally.',f:18000,loc:'Lagos',link:'mayaokafor.studio',av:{k:'vase',c:['#EADFCB','#D6C3A4','#2336B8']}},
-{h:'kofimensah',n:'Kofi Mensah',sp:['Street photography'],cat:'Photography',bio:'Accra mornings, shot on a borrowed camera.',f:2400,loc:'Accra',link:'kofi.photo',av:{k:'sun',c:['#F5CB5C','#E1503A','#2A2142']}},
-{h:'amaradiallo',n:'Amara Diallo',sp:['Poetry','Essays'],cat:'Creative writing',bio:'Short poems from Dakar, mostly written on buses.',f:960,loc:'Dakar',link:'',av:{k:'type',c:['#3F2B63','#E1503A','#F6E4B6'],t:'A'}},
-{h:'zurikamau',n:'Zuri Kamau',v:1,sp:['Digital painting'],cat:'Digital art',bio:'Painting the Nairobi I remember and the one I imagine.',f:5100,loc:'Nairobi',link:'zuri.art',av:{k:'waves',c:['#CFE6D8','#2336B8','#3F2B63']}},
-{h:'tendaimoyo',n:'Tendai Moyo',sp:['Brand design','Lettering'],cat:'Graphic design',bio:'Type, pattern and identity work for small businesses.',f:730,loc:'Harare',link:'tendai.design',av:{k:'grid',c:['#F6E4B6','#E1503A','#2A2142'],s:3}},
-{h:'lindiwed',n:'Lindiwe Dlamini',sp:['Oil painting'],cat:'Painting & drawing',bio:'Slow oil paintings of rooms people have left.',f:3300,loc:'Johannesburg',link:'',av:{k:'arch',c:['#F4C9BA','#7A4B8C','#2A2142']}},
-{h:'sadebello',n:'Sade Bello',sp:['Portraits'],cat:'Photography',bio:'New here. Portraits of people at work in Lagos markets.',f:212,loc:'Lagos',isNew:1,link:'',av:{k:'portrait',c:['#D9D0EA','#E1503A','#2A2142']}},
-{h:'nanaamoah',n:'Nana Amoah',sp:['Flash fiction'],cat:'Creative writing',bio:'Very short stories about very ordinary days.',f:88,loc:'Kumasi',isNew:1,link:'',av:{k:'type',c:['#F5CB5C','#3F2B63','#2A2142'],t:'N'}}
-];
+const PPL=[];
 const person=h=>(S.activeId&&h===ME.h)?ME:PPL.find(p=>p.h===h);
 const CATS=['Photography','Digital art','Painting & drawing','Creative writing','Graphic design','Objects & craft'];
 const PAL=[['#F6E4B6','#E1503A','#3F2B63'],['#D9D0EA','#2336B8','#2A2142'],['#CFE6D8','#F5CB5C','#3F2B63'],['#F4C9BA','#7A4B8C','#2A2142']];
@@ -122,48 +113,11 @@ const S={
   filter:'All work',filterOpen:false,liked:new Set(),saved:new Set(),openC:new Set(),
   following:new Set(['mayaokafor','kofimensah']),q:'',cat:'All',callsTab:'open',pay:'All',chTab:'entries',
   admin:false,myVotes:new Set(),badges:[],collabs:[],responded:new Set(),file:null,fileUrl:null,pfCat:'All',
-  posts:[
-   {id:'p1',by:'mayaokafor',cat:'Objects & craft',title:'Tri-branch vase',cap:'Cobalt glaze, fired twice because the first one cracked.',tags:['ceramics','cobalt'],likes:312,date:'Sep 8',art:{k:'vase',c:['#EADFCB','#D6C3A4','#2336B8']},cm:[{h:'kofimensah',t:'That blue. Wow.'}],feat:1},
-   {id:'p2',by:'kofimensah',cat:'Photography',title:'Makola, 6:40pm',cap:'Gold hour behind the market. Everyone was heading home.',tags:['streetphotography','accra'],likes:128,date:'Dec 5',art:{k:'sun',c:['#F5CB5C','#E1503A','#FFF3C7']},cm:[],feat:1},
-   {id:'p3',by:'amaradiallo',cat:'Creative writing',title:'Untitled, 4am',cap:'Untitled, 4am.',text:'I carried my grandmother’s name across three borders, and it only got lighter.',bg:'#3F2B63',tags:['poetry'],likes:74,date:'Dec 4',cm:[{h:'nanaamoah',t:'Third line gave me chills.'}],feat:1},
-   {id:'p4',by:'zurikamau',cat:'Digital art',title:'Lagoon at dusk (study)',cap:'A study for a bigger piece. Still finding the water.',tags:['digitalpainting'],likes:201,date:'Dec 3',art:{k:'waves',c:['#CFE6D8','#2336B8','#3F2B63']},cm:[],feat:1},
-   {id:'p5',by:'tendaimoyo',cat:'Graphic design',title:'Bakery pattern set',cap:'Pattern set for a bakery in Bulawayo. Flour, wheat, and one smiling loaf.',tags:['pattern','branding'],likes:56,date:'Dec 2',art:{k:'grid',c:['#F6E4B6','#E1503A','#2A2142'],s:3},cm:[],feat:1},
-   {id:'p6',by:'sadebello',cat:'Photography',title:'Ama, fishmonger',cap:'Ama, fishmonger, Mile 12. She told me to take my time.',tags:['portrait','lagos'],likes:19,date:'Dec 1',art:{k:'portrait',c:['#D9D0EA','#E1503A','#2A2142']},cm:[],feat:1},
-   {id:'p7',by:'lindiwed',cat:'Painting & drawing',title:'Room (after leaving)',cap:'Oil on board. The light stayed longer than the people did.',tags:['oil','interiors'],likes:143,date:'Nov 29',art:{k:'arch',c:['#F4C9BA','#7A4B8C','#2A2142']},cm:[],feat:1},
-   {id:'p8',by:'nanaamoah',cat:'Creative writing',title:'The receipt',cap:'Flash fiction, 40 words.',text:'He kept the receipt for the ring for eleven years. Not to return it. To remember what hope costs, and that he paid in full.',bg:'#F5CB5C',fg:'#2A2142',tags:['flashfiction'],likes:12,date:'Nov 27',cm:[],feat:1}
-  ],
-  chs:[
-   {id:'c1',title:'Golden hour, anywhere',cat:'Photography',desc:'Show us the last light of the day wherever you are: a market, a rooftop, a bus window.',start:day(-7),submitBy:day(12),voteBy:day(19),feat:1,art:{k:'sun',c:['#F5CB5C','#E1503A','#FFF3C7']},rules:['Photos must be your own, taken in the last 12 months.','One entry per creator.','Light edits only. Mention what you adjusted in the description.']},
-   {id:'c2',title:'Six-word stories',cat:'Creative writing',desc:'A whole story in exactly six words. Make us feel something.',start:day(-18),submitBy:day(-3),voteBy:day(6),art:{k:'type',c:['#3F2B63','#E1503A','#F6E4B6'],t:'6'},words:6,rules:['Exactly six words. Titles do not count.','One entry per creator.','Everything must be original work.']},
-   {id:'c3',title:'Pattern from home',cat:'Graphic design',desc:'Design a repeating pattern inspired by something in your own home.',start:day(7),submitBy:day(21),voteBy:day(28),art:{k:'grid',c:['#CFE6D8','#F5CB5C','#3F2B63'],s:5},rules:['Vector or raster, at least 2000 px wide.','Show the pattern repeated at least twice.','One entry per creator.']},
-   {id:'c4',title:'Ink and indigo',cat:'Painting & drawing',desc:'Paintings and drawings using only blue and black.',start:day(-70),submitBy:day(-50),voteBy:day(-40),art:{k:'arch',c:['#D9D0EA','#2336B8','#2A2142']},announced:1,winners:['e9','e10','e11'],rules:['Blue and black only.','Traditional or digital are both fine.']},
-   {id:'c5',title:'The market of 2050',cat:'Digital art',desc:'Imagine an African market thirty years from now.',start:day(-4),submitBy:day(9),voteBy:day(16),art:{k:'waves',c:['#CFE6D8','#2336B8','#3F2B63']},rules:['Digital work only.','Say what tools you used.','One entry per creator.']}
-  ],
-  ents:[
-   {id:'e1',ch:'c1',by:'kofimensah',title:'Makola, 6:40pm',desc:'Shot handheld, no edits.',art:{k:'sun',c:['#F5CB5C','#E1503A','#FFF3C7']},v:0},
-   {id:'e2',ch:'c1',by:'sadebello',title:'Ama at golden hour',desc:'Natural light only.',art:{k:'portrait',c:['#D9D0EA','#E1503A','#2A2142']},v:0},
-   {id:'e3',ch:'c2',by:'amaradiallo',title:'Arrivals',text:'Her suitcase still smelled like home.',v:41},
-   {id:'e4',ch:'c2',by:'nanaamoah',title:'Receipt',text:'He kept the receipt for forgiveness.',v:27},
-   {id:'e5',ch:'c2',by:'tendaimoyo',title:'Weather',text:'Rain arrived. So did the uncle.',v:19},
-   {id:'e6',ch:'c2',by:'mayaokafor',title:'Kiln',text:'Fired twice. Cracked once. Still beautiful.',v:33},
-   {id:'e7',ch:'c5',by:'zurikamau',title:'Solar stalls',desc:'Painted in Procreate.',art:{k:'waves',c:['#F6E4B6','#2336B8','#3F2B63']},v:0},
-   {id:'e8',ch:'c5',by:'tendaimoyo',title:'Stall signs, 2050',desc:'Vector, Figma.',art:{k:'grid',c:['#CFE6D8','#F5CB5C','#3F2B63'],s:9},v:0},
-   {id:'e9',ch:'c4',by:'lindiwed',title:'Indigo room',desc:'Oil on board.',art:{k:'arch',c:['#D9D0EA','#2336B8','#2A2142']},v:212},
-   {id:'e10',ch:'c4',by:'zurikamau',title:'Night swimmer',desc:'Digital ink.',art:{k:'waves',c:['#D9D0EA','#2336B8','#2A2142']},v:164},
-   {id:'e11',ch:'c4',by:'sadebello',title:'Blue hour portrait',desc:'Charcoal and ink wash.',art:{k:'portrait',c:['#D9D0EA','#2336B8','#2A2142']},v:97}
-  ],
-  opps:[
-   {id:'o1',title:'Photographer for a Lagos ceramics book',by:'mayaokafor',kind:'Photography assignment',pay:'Paid',where:'Lagos',desc:'Twelve studio days, a small team, and a printed book at the end.'},
-   {id:'o2',title:'Poet for a short film',by:'kofimensah',kind:'Collaboration',pay:'Unpaid',where:'Remote',desc:'I am cutting a six-minute film about Accra mornings and need a voice for the narration.'},
-   {id:'o3',title:'Illustrators for a community zine',by:'tendaimoyo',kind:'Design project',pay:'Volunteer',where:'Harare / Remote',desc:'A printed zine for neighbourhood artists. Six pages open, any style.'},
-   {id:'o4',title:'Group exhibition: Rooms and Light',by:'lindiwed',kind:'Exhibition',pay:'Unpaid',where:'Johannesburg',desc:'Submit up to three works. We cover framing and printing.'},
-   {id:'o5',title:'Copywriter for a craft marketplace',by:'zurikamau',kind:'Writing',pay:'Paid',where:'Remote',desc:'Short product stories for ceramics and textiles. Ten pieces, two weeks.'}
-  ],
-  notes:[
-   {id:'n1',t:'challenge',text:'Voting is open for “Six-word stories”.',go:{name:'challenge',id:'c2'},unread:1,ago:'2h'},
-   {id:'n2',t:'challenge',text:'New challenge: “Golden hour, anywhere”.',go:{name:'challenge',id:'c1'},unread:1,ago:'1d'},
-   {id:'n3',t:'collab',from:'kofimensah',text:'Kofi Mensah invited you to a photo and poem pairing.',pending:1,unread:1,ago:'1d'}
-  ],
+  posts:[],
+  chs:[],
+  ents:[],
+  opps:[],
+  notes:[],
   threads:[{h:'mayaokafor',msgs:[{me:0,t:'Your light studies are lovely. Open to a joint set on color and objects?'}]}]
 };
 const others=h=>PPL.filter(x=>x.h!==h&&!x.acct);
@@ -398,7 +352,7 @@ function vAuth(){
   ${!up&&S.accounts.length?`<h2 class="sec mt2" style="font-size:22px">On this device</h2><div class="mt">${S.accounts.map(x=>`<button class="card th" data-act="pickAcct" data-id="${x.id}">${avatar(x.id===S.activeId?ME:person(x.h),48)}<span class="wt"><b>${esc(x.profile.n)}</b><span class="hd"><span class="hl">@${x.h}</span></span></span><span class="pill ${x.loggedIn?'mint':''}" style="margin-left:auto">${x.loggedIn?'Continue':'Log in'}</span></button>`).join('')}</div>`:''}
   <p class="mt2" style="text-align:center"><button class="btn ghost" data-act="authCancel">${S.activeId?'Cancel':'Keep browsing'}</button></p>
   <p class="mt2" style="text-align:center"><button class="ulink" data-act="askReset">Reset prototype data</button></p>
-  <p class="sub mt2" style="text-align:center">Demo account: <b>chumbafabian</b> · password <b>vantoqe123</b></p>`;
+  `;
 }
 function vSaved(){
   const l=S.posts.filter(x=>S.saved.has(x.id));
