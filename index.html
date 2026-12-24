@@ -664,6 +664,26 @@ html.vantoqe-keyboard-open body:has(.chat-page) #nav{display:none!important}
 html.vantoqe-keyboard-open body:has(.chat-page) #view{height:calc(var(--vantoqe-vv-height) - 64px)}
 html.vantoqe-keyboard-open body:has(.chat-page) .chat-page{height:calc(var(--vantoqe-vv-height) - 64px);max-height:calc(var(--vantoqe-vv-height) - 64px)}
 </style>
+
+<style id="vantoqe-chat-fullscreen">
+/* An open conversation becomes an edge-to-edge screen; inbox navigation returns when it closes. */
+body:has(.chat-page){margin:0!important;overflow:hidden!important;background:#050506!important}
+body:has(.chat-page) #top{display:none!important}
+body:has(.chat-page) #nav{display:none!important}
+body:has(.chat-page) #app{width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+body:has(.chat-page) #view{position:fixed!important;inset:0!important;width:100%!important;height:100vh!important;height:100dvh!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#050506!important;z-index:100!important}
+body:has(.chat-page) .chat-page{position:absolute!important;inset:0!important;width:100%!important;max-width:none!important;height:100%!important;max-height:100%!important;min-height:0!important;margin:0!important;padding:env(safe-area-inset-top,0px) 16px env(safe-area-inset-bottom,0px)!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important;border-radius:0!important}
+body:has(.chat-page) .chat-header{flex:0 0 72px!important;min-height:72px!important;padding:8px 0!important}
+body:has(.chat-page) .chat{flex:1 1 auto!important;min-height:0!important;max-height:none!important;width:100%!important;margin:0!important;padding:18px 2px!important;box-sizing:border-box!important}
+body:has(.chat-page) .chat-compose{flex:0 0 auto!important;margin:0!important;padding:12px 0 calc(12px + env(safe-area-inset-bottom,0px))!important}
+@media(min-width:700px){
+ body:has(.chat-page) .chat-page{padding-left:clamp(24px,5vw,72px)!important;padding-right:clamp(24px,5vw,72px)!important}
+ body:has(.chat-page) .chat{max-width:1100px;margin-left:auto!important;margin-right:auto!important}
+ body:has(.chat-page) .chat-compose{width:100%;max-width:1100px;margin-left:auto!important;margin-right:auto!important}
+}
+html.vantoqe-keyboard-open body:has(.chat-page) #view{height:var(--vantoqe-vv-height)!important}
+html.vantoqe-keyboard-open body:has(.chat-page) .chat-page{height:100%!important;max-height:100%!important}
+</style>
 </head>
 <body>
 <div id="app-loader" role="status" aria-label="Loading Vantoqe"><div class="loader-mark"><img id="app-loader-icon" alt="Vantoqe"><span class="loader-orbit" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
