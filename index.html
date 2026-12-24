@@ -2255,10 +2255,11 @@ function openCloudMessageMenu(d){
  const msg=cloudThreads.flatMap(t=>t.messages||[]).find(m=>String(m.id)===String(d.id));if(!msg)return;
  const own=msg.sender_id===cloudUser?.id,emojis=['❤️','😂','🔥','👏','😮','👍'];
  const preview=msg.message_type==='text'?esc(msg.body||'Message'):'['+esc(msg.message_type||'Attachment')+']';
- openModal('<div class="msg-context"><div class="msg-context-preview">'+preview+'</div><div class="msg-context-reactions">'+emojis.map(e=>'<button data-act="reactToMessage" data-id="'+esc(msg.id)+'" data-emoji="'+encodeURIComponent(e)+'" aria-label="React '+e+'">'+e+'</button>').join('')+'</div><div class="msg-context-actions"><button data-act="replyToMessage" data-id="'+esc(msg.id)+'">↪ Reply</button><button data-act="copyCloudMessage" data-id="'+esc(msg.id)+'">▢ Copy</button><button data-act="forwardCloudMessage" data-id="'+esc(msg.id)+'">➤ Forward</button><button data-act="editCloudMessage" data-id="'+esc(msg.id)+'" '+(!own||msg.message_type!=='text'?'disabled':'')+'>✎ Edit message</button><button data-act="pinCloudMessage" data-id="'+esc(msg.id)+'">⌖ '+(msg.pinnedByMe?'Unpin message':'Pin message')+'</button><button class="danger" data-act="deleteCloudMessage" data-id="'+esc(msg.id)+'" '+(!own?'disabled':'')+'>▢ Delete</button></div></div>');
+ openModal('<div class="msg-context"><div class="msg-context-preview">'+preview+'</div><div class="msg-context-reactions">'+emojis.map(e=>'<button data-act="reactToMessage" data-id="'+esc(msg.id)+'" data-emoji="'+encodeURIComponent(e)+'" aria-label="React '+e+'">'+e+'</button>').join('')+'<button data-act="moreMessageReactions" data-id="'+esc(msg.id)+'" aria-label="More reactions">＋</button></div><div class="msg-context-actions"><button data-act="replyToMessage" data-id="'+esc(msg.id)+'">↪ Reply</button><button data-act="copyCloudMessage" data-id="'+esc(msg.id)+'">▢ Copy</button><button data-act="forwardCloudMessage" data-id="'+esc(msg.id)+'">➤ Forward</button><button data-act="editCloudMessage" data-id="'+esc(msg.id)+'" '+(!own||msg.message_type!=='text'?'disabled':'')+'>✎ Edit message</button><button data-act="pinCloudMessage" data-id="'+esc(msg.id)+'">⌖ '+(msg.pinnedByMe?'Unpin message':'Pin message')+'</button><button class="danger" data-act="deleteCloudMessage" data-id="'+esc(msg.id)+'" '+(!own?'disabled':'')+'>▢ Delete</button></div></div>');
 }
+function moreCloudMessageReactions(d){const choices=['😍','🥰','🙏','🎉','💯','😢','🤔','😎','✨','💜','💙','🤝'];openModal('<h2>More reactions</h2><div class="msg-context-reactions" style="display:grid;grid-template-columns:repeat(6,1fr)">'+choices.map(e=>'<button data-act="reactToMessage" data-id="'+esc(d.id)+'" data-emoji="'+encodeURIComponent(e)+'">'+e+'</button>').join('')+'</div>')}
 async function reactToCloudMessage(d){
- if(!cloudUser||!sb)return;const emoji=decodeURIComponent(d.emoji||'');if(!['❤️','😂','🔥','👏','😮','👍'].includes(emoji))return;
+ if(!cloudUser||!sb)return;const emoji=decodeURIComponent(d.emoji||'');if(!['❤️','😂','🔥','👏','😮','👍','😍','🥰','🙏','🎉','💯','😢','🤔','😎','✨','💜','💙','🤝'].includes(emoji))return;
  const existing=await sb.from('message_reactions').select('id').eq('message_id',d.id).eq('user_id',cloudUser.id).maybeSingle();if(existing.error)return toast('Could not update reaction.');
  const result=existing.data?await sb.from('message_reactions').delete().eq('message_id',d.id).eq('user_id',cloudUser.id):await sb.from('message_reactions').insert({message_id:d.id,user_id:cloudUser.id,emoji});
  if(result.error)return toast('Could not save reaction.');closeModal();await loadCloudConversation(S.route.id);render();
@@ -3478,6 +3479,7 @@ editTurn(d){
  async confirmCollab(){await sendCollaborationRequest()},
  async respondCollab(d){await respondToCollaboration(d.id,d.status)},
  reactToMessage(d){reactToCloudMessage(d)},
+ moreMessageReactions(d){moreCloudMessageReactions(d)},
  replyToMessage(d){replyToCloudMessage(d)},
  copyCloudMessage(d){copyCloudMessage(d)},
  forwardCloudMessage(d){forwardCloudMessage(d)},
