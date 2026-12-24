@@ -609,6 +609,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .chat-tool,.chat-send{width:43px;height:43px;min-width:43px;border-radius:50%;display:grid;place-items:center;color:#bda0ff;background:#19161f;border:1px solid #30263f}
 .chat-send{background:var(--msg-purple);color:#fff;border-color:var(--msg-purple)}
 .chat-tool.recording{background:#633bba;color:#fff}
+.msg-recording-state{display:flex;align-items:center;justify-content:center;gap:12px;flex:1;min-width:0;color:#d9d0e9;font-size:13px}.msg-recording-state span{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.msg-recording-state i{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#e35c72;box-shadow:0 0 0 4px rgba(227,92,114,.13);animation:msg-record-pulse 1s infinite}.msg-recording-state b{font-variant-numeric:tabular-nums;color:#fff;font-size:14px}@keyframes msg-record-pulse{50%{opacity:.35;transform:scale(.8)}}
 .message-lightbox{position:relative;display:grid;place-items:center;min-height:55vh;background:#050506}
 .message-lightbox img{max-width:92vw;max-height:80vh;object-fit:contain}
 .message-lightbox .modal-close{position:absolute;right:12px;top:12px;color:#fff;font-size:30px}
@@ -1847,11 +1848,12 @@ function formatMessageTime(value){
  if(now-d<7*86400000)return d.toLocaleDateString([],{weekday:'short'});
  return d.toLocaleDateString([],{month:'short',day:'numeric'});
 }
+function formatMessageDuration(value){const n=Math.max(0,Math.floor(Number(value)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
 function messagePreview(m){
  if(!m)return 'Start a conversation';
  if(m.message_type==='image')return 'Sent a photo';
  if(m.message_type==='video')return 'Sent a video';
- if(m.message_type==='audio')return 'Voice message · '+(Number(m.duration_seconds||0)?'0:'+String(m.duration_seconds).padStart(2,'0'):'Audio');
+ if(m.message_type==='audio')return 'Voice message · '+(Number(m.duration_seconds||0)?formatMessageDuration(m.duration_seconds):'Audio');
  if(m.message_type==='collaboration')return 'Collaboration invitation';
  return String(m.body||'').slice(0,90);
 }
@@ -1873,7 +1875,7 @@ function updateMessageSearchResults(){
  let rows=cloudThreads.map(t=>({p:t.peer||messageProfileForId(t.peer_id),t}));
  if(q)rows=rows.filter(x=>((x.p.h+' '+x.p.n+' '+messagePreview(x.t.lastMessage)).toLowerCase().includes(q)));
  const used=new Set(rows.map(x=>x.p?.id));
- if(q)cloudMsgSearchResults.forEach(p=>{if(!used.has(p.id)&&((p.h+' '+p.n).toLowerCase().includes(q)))rows.push({p,t:null})});
+ if(q){rows=rows.filter(x=>((x.p.h+' '+x.p.n+' '+messagePreview(x.t?.lastMessage)).toLowerCase().includes(q)));cloudMsgSearchResults.forEach(p=>{if(!used.has(p.id)&&((p.h+' '+p.n).toLowerCase().includes(q)))rows.push({p,t:null})})}
  else cloudPeople.forEach(p=>{if(!used.has(p.id))rows.push({p,t:null})});
  rows=rows.filter(x=>x.p).sort((a,b)=>a.t&&b.t?new Date(b.t.updated_at)-new Date(a.t.updated_at):a.t?-1:b.t?1:a.p.n.localeCompare(b.p.n));
  el.innerHTML=rows.length?rows.map(x=>messageRow(x.p,x.t)).join(''):'<div class="msg-empty"><div class="msg-empty-icon">'+ic('mail',28)+'</div><b>No conversations yet</b><span>Start a conversation with a creator.</span><button class="btn" data-act="newMessage">New message</button></div>';
@@ -2021,17 +2023,12 @@ async function sendCloudMessage(conversationId,body,type='text',extra={}){
  if(!cloudUser||!conversationId)return;
  const textBody=String(body||'').trim();
  if(!textBody&&type==='text')return;
- const nonce=messageUUID();
+ const nonce=extra.client_nonce||messageUUID();
  const payload={conversation_id:conversationId,sender_id:cloudUser.id,body:textBody||({image:'Photo',video:'Video',audio:'Voice message',collaboration:'Collaboration invitation'}[type]||'Attachment'),message_type:type,client_nonce:nonce,delivered_at:new Date().toISOString(),...extra};
  let result=await sb.from('messages').insert(payload).select('*').single();
  if(result.error&&result.error.code==='23505')result=await sb.from('messages').select('*').eq('sender_id',cloudUser.id).eq('client_nonce',nonce).single();
  if(result.error){toast('Message could not be sent. Your text is still here—please retry.');return false}
- const thread=cloudThreads.find(x=>x.id===conversationId),recipient=thread?.peer_id;
- if(recipient){
-  const preview=type==='text'?textBody.slice(0,110):messagePreview(result.data);
-  const notice=await sb.from('notifications').insert({recipient_id:recipient,actor_id:cloudUser.id,notification_type:'message',message:preview,target_type:'conversation',target_id:conversationId,source_message_id:result.data.id});
-  if(notice.error&&notice.error.code!=='23505')console.warn('Message notification failed',notice.error.message);
- }
+ // The database message trigger creates the recipient notification exactly once.
  await loadCloudMessaging();
  await loadCloudConversation(conversationId);
  if(S.route.name==='thread'&&S.route.id===conversationId){render();setTimeout(()=>{const c=$('.chat');if(c)c.scrollTop=c.scrollHeight},20)}
@@ -2088,27 +2085,40 @@ function vThread(id){
  '<div class="chat">'+(messages.length?messages.map(m=>messageBubble(m,t?.peer_id)).join(''):'<div class="chat-first">Start a conversation with '+nm(p)+'.</div>')+'</div>'+
  '<div class="chat-compose"><input id="msg-photo" class="vh" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" aria-label="Choose a photo or video"><label class="chat-tool" for="msg-photo" aria-label="Attach photo or video">'+ic('image',21)+'</label><button class="chat-tool" data-act="toggleVoice" data-id="'+id+'" aria-label="Record voice note">'+ic('mic',21)+'</button><textarea id="msg" rows="1" maxlength="5000" placeholder="Message..." aria-label="Write a message"></textarea><button class="chat-send" data-act="sendMsg" data-id="'+id+'" aria-label="Send message">'+ic('send',19)+'</button></div></section>';
 }
-let messageRecorder=null,messageChunks=[],messageRecordTimer=null,messageRecorderTarget=null,messageRecordStartedAt=0;
+let messageRecorder=null,messageChunks=[],messageRecordTimer=null,messageRecordClock=null,messageRecorderTarget=null,messageRecordStartedAt=0,messageRecordingCancelled=false,pendingTextSend=null,messageTextSending=false;
+function stopMessageVoice(cancelled=false){
+ if(!messageRecorder)return;
+ messageRecordingCancelled=cancelled;
+ clearTimeout(messageRecordTimer);clearInterval(messageRecordClock);
+ if(messageRecorder.state!=='inactive')messageRecorder.stop();
+}
 async function toggleMessageVoice(h){
- if(messageRecorder){if(messageRecorderTarget===h)messageRecorder.stop();return}
+ if(messageRecorder){if(messageRecorderTarget===h)stopMessageVoice(false);return}
  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('Voice recording is not supported on this device.');return}
+ let stream=null;
  try{
-  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  stream=await navigator.mediaDevices.getUserMedia({audio:true});
   const mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':(MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')?'audio/ogg;codecs=opus':'');
   const rec=new MediaRecorder(stream,mime?{mimeType:mime}:{});
-  messageChunks=[];messageRecorder=rec;messageRecorderTarget=h;messageRecordStartedAt=Date.now();
-  const btn=$('[data-act="toggleVoice"]');if(btn){btn.classList.add('recording');btn.setAttribute('aria-label','Stop and send voice note');btn.textContent='■'}
+  messageChunks=[];messageRecorder=rec;messageRecorderTarget=h;messageRecordStartedAt=Date.now();messageRecordingCancelled=false;
+  const composer=$('.chat-compose');
+  if(composer)composer.innerHTML='<button class="chat-tool" data-act="cancelVoice" aria-label="Cancel recording">×</button><div class="msg-recording-state"><span><i></i> Recording voice note</span><b id="message-record-duration">0:00</b></div><button class="chat-send" data-act="sendVoice" aria-label="Send voice note">'+ic('send',19)+'</button>';
   rec.ondataavailable=e=>{if(e.data&&e.data.size)messageChunks.push(e.data)};
   rec.onstop=async()=>{
-   clearTimeout(messageRecordTimer);stream.getTracks().forEach(x=>x.stop());messageRecorder=null;messageRecorderTarget=null;
-   const blob=new Blob(messageChunks,{type:rec.mimeType||'audio/webm'});blob.duration=Math.max(1,Math.round((Date.now()-messageRecordStartedAt)/1000));messageChunks=[];
-   if(blob.size>8*1024*1024){toast('Voice note is too large. Record a shorter note.');render();return}
+   clearTimeout(messageRecordTimer);clearInterval(messageRecordClock);stream.getTracks().forEach(x=>x.stop());
+   const cancelled=messageRecordingCancelled,duration=Math.max(1,Math.round((Date.now()-messageRecordStartedAt)/1000));
+   messageRecorder=null;messageRecorderTarget=null;messageRecordingCancelled=false;
+   const blob=new Blob(messageChunks,{type:rec.mimeType||'audio/webm'});blob.duration=duration;messageChunks=[];
+   if(cancelled){render();toast('Recording cancelled');return}
+   if(blob.size>8*1024*1024){render();toast('Voice note is too large. Record a shorter note.');return}
    if(blob.size)await sendCloudAttachment(h,blob,'audio');else toast('No audio was recorded.');
-   render();
+   render();setTimeout(()=>{const c=$('.chat');if(c)c.scrollTop=c.scrollHeight},20);
   };
-  rec.start();messageRecordTimer=setTimeout(()=>{if(messageRecorder===rec)messageRecorder.stop()},60000);
-  toast('Recording… tap the microphone again to send.');
- }catch(e){messageRecorder=null;toast('Microphone permission was not granted.')}
+  rec.start(250);
+  messageRecordClock=setInterval(()=>{const el=$('#message-record-duration');if(el)el.textContent=formatMessageDuration((Date.now()-messageRecordStartedAt)/1000)},250);
+  messageRecordTimer=setTimeout(()=>{if(messageRecorder===rec)stopMessageVoice(false)},60000);
+  toast('Recording… use Send or Cancel when finished.');
+ }catch(e){if(stream)stream.getTracks().forEach(x=>x.stop());messageRecorder=null;messageRecorderTarget=null;toast('Microphone permission was not granted.')}
 }
 async function sendCollaborationRequest(){
  const t=cloudThreads.find(x=>x.id===S.route.id),peer=t?.peer_id;
@@ -3165,6 +3175,8 @@ editTurn(d){
  async respondCollabRequest(d){if(!cloudUser||!sb)return;const status=d.v==='accept'?'accepted':'declined';const q=await sb.from('collaboration_requests').update({status,updated_at:new Date().toISOString()}).eq('id',d.id).eq('recipient_id',cloudUser.id).eq('status','pending').select('id,sender_id,title').maybeSingle();if(q.error)return toast('Could not update request: '+q.error.message);if(!q.data)return toast('This request is no longer pending.');const msg=ME.n+' '+(status==='accepted'?'accepted':'declined')+' your collaboration request.';await sb.from('notifications').insert({recipient_id:q.data.sender_id,actor_id:cloudUser.id,notification_type:'collaboration_response',message:msg,target_type:'profile',target_id:cloudUser.id});if(S.activityDetail)S.activityDetail.status=status;const n=S.notes.find(x=>String(x.id)===String(S.route.id));if(n){n.pending=false;n.status=status==='accepted'?'Accepted':'Declined';}toast(status==='accepted'?'Collaboration accepted':'Request declined');render()},
  msgPeopleTab(d){S.msgPeopleTab=d.id;render()},
  toggleVoice(d){toggleMessageVoice(d.id)},
+ cancelVoice(){stopMessageVoice(true)},
+ sendVoice(){stopMessageVoice(false)},
  async thread(d){go({name:'thread',id:d.id},true);await loadCloudConversation(d.id);render();setTimeout(()=>{const c=$('.chat');if(c)c.scrollTop=c.scrollHeight},30)},
  async startThread(d){const id=await ensureCloudConversation(d.id);if(!id)return;go({name:'thread',id},true);await loadCloudConversation(id);render();setTimeout(()=>{const c=$('.chat');if(c)c.scrollTop=c.scrollHeight},30)},
  newMessage(){S.newMsgSearch='';cloudMsgSearchResults=[];go({name:'newMessage'},true)},
@@ -3172,7 +3184,7 @@ editTurn(d){
  async openMessage(d){if(d.kind==='conversation'){go({name:'thread',id:d.id},true);await loadCloudConversation(d.id);render();setTimeout(()=>{const c=$('.chat');if(c)c.scrollTop=c.scrollHeight},30)}else await ACT.startThread({id:d.id})},
  findMsg(){ACT.newMessage()},
  pickPerson(d){closeModal();ACT.startThread(d)},
- async sendMsg(d){const i=$('#msg'),t=i?.value||'';if(!t.trim())return;const ok=await sendCloudMessage(d.id,t,'text');if(ok){render();const n=$('#msg');if(n){n.focus();n.value=''}const c=$('.chat');if(c)c.scrollTop=c.scrollHeight}},
+ async sendMsg(d){const i=$('#msg'),t=i?.value||'';if(!t.trim()||messageTextSending)return;messageTextSending=true;const b=$('.chat-send');if(b)b.disabled=true;if(!pendingTextSend||pendingTextSend.conversationId!==d.id||pendingTextSend.body!==t)pendingTextSend={conversationId:d.id,body:t,nonce:messageUUID()};try{const ok=await sendCloudMessage(d.id,t,'text',{client_nonce:pendingTextSend.nonce});if(ok){pendingTextSend=null;render();const n=$('#msg');if(n)n.focus();const c=$('.chat');if(c)c.scrollTop=c.scrollHeight}}finally{messageTextSending=false;const next=$('.chat-send');if(next)next.disabled=false}},
  sendCollab(){openModal('<h2>Invite to collaborate</h2><p class="sub">Send a creative project invitation in this conversation.</p><div class="gap mt"><div class="field"><label for="collab-title">Project or invitation title</label><input id="collab-title" maxlength="100" placeholder="A new creative project"></div><div class="field"><label for="collab-message">Message</label><textarea id="collab-message" maxlength="1000" placeholder="Share your idea..."></textarea></div><button class="btn block" data-act="confirmCollab">Send invitation</button></div>')},
  async confirmCollab(){await sendCollaborationRequest()},
  async respondCollab(d){await respondToCollaboration(d.id,d.status)},
