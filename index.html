@@ -3525,19 +3525,30 @@ editTurn(d){
   const deletedId=cloudUser.id;
   const {data,error:invokeError}=await sb.functions.invoke('vantoqe-delete-account',{body:{confirmation,password}});
   if(invokeError||!data?.success){
-   let failureText=data?.error||'Account deletion failed. Please try again.';
-   let failureStatus=invokeError?.context?.status||invokeError?.status;
-   let responseText='';
+   let failureText=data?.error||data?.message||'';
+   let failureStatus=invokeError?.context?.status||invokeError?.status||0;
+   let responseBody='';
    try{
     const response=invokeError?.context;
     if(response&&typeof response.clone==='function'){
-     const body=await response.clone().json();
-     responseText=JSON.stringify(body||{});
-     failureText=body?.error||body?.message||failureText;
+     const raw=await response.clone().text();
+     responseBody=raw;
+     if(raw){
+      try{
+       const parsed=JSON.parse(raw);
+       failureText=parsed?.error||parsed?.message||parsed?.msg||failureText;
+      }catch(e){failureText=raw}
+     }
     }
    }catch(e){}
-   const passwordFailure=failureStatus===401||failureStatus===403||/invalid password|incorrect password|wrong password|invalid credentials|password.*(incorrect|invalid|wrong)/i.test(String(failureText)+' '+responseText);
-   if(error)error.textContent=passwordFailure?'Wrong password. Please try again.':failureText;
+   if(!failureText){
+    failureText=failureStatus
+     ? 'Account deletion request failed (HTTP '+failureStatus+(invokeError?.context?.statusText?' '+invokeError.context.statusText:'')+').'
+     : (invokeError?.message||'Account deletion failed. No error details were returned.');
+   }else if(failureStatus&&!/HTTP\s+\d{3}/i.test(failureText)){
+    failureText+=' (HTTP '+failureStatus+').';
+   }
+   if(error)error.textContent=failureText;
    if(button){button.disabled=false;button.textContent='Permanently delete account'}
    return;
   }
