@@ -2298,6 +2298,8 @@ async function startCloudMessagingRealtime(){
   })
   .on('postgres_changes',{event:'*',schema:'public',table:'message_reads'},async()=>{await loadCloudMessaging();if(S.route.name==='thread'&&S.route.id)await loadCloudConversation(S.route.id);if(['messages','thread'].includes(S.route.name))render()})
   .on('postgres_changes',{event:'*',schema:'public',table:'content_reactions'},async()=>{await refreshCloudReactions();if(S.route.name==='shorts'&&SV.on)refreshShort(SV.cur?.id);else if(['home','explore','profile','creator','thread'].includes(S.route.name))render()})
+  .on('postgres_changes',{event:'*',schema:'public',table:'posts'},async()=>{await loadCloudPosts();await refreshCloudReactions();if(['home','explore','profile','creator'].includes(S.route.name))render()})
+  .on('postgres_changes',{event:'*',schema:'public',table:'shorts'},async()=>{await loadCloudShorts();await refreshCloudReactions();if(S.route.name==='home')render()})
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications',filter:'recipient_id=eq.'+cloudUser.id},async()=>{await loadCloudRelayNotifications();await loadCloudMessaging();if(['messages','activity'].includes(S.route.name))render()})
   .subscribe();
 }
