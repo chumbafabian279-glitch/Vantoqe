@@ -1457,7 +1457,7 @@ function vOpen(){
   <p class="sub mt" style="margin-bottom:8px">Try a search</p>
   <div class="chips">${['Photographer','Social media content creator','Problem to solve'].map(x=>`<button class="chip" data-act="callSearchSuggest" data-id="${esc(x)}">${esc(x)}</button>`).join('')}</div>
   <div class="chips mt">${['All','Paid','Unpaid','Volunteer'].map(p=>`<button class="chip" data-act="payFilter" data-id="${p}" aria-pressed="${S.pay===p}">${p}</button>`).join('')}</div>
-  <div id="call-results">${callResults()}</div>`;
+  <div id="call-results" class="call-feature-rail call-inline-rail" aria-label="Open calls. Swipe horizontally to browse">${callResults()}</div>`;
 }
 function chCard(c){
   return `<button class="card ch" data-act="openCh" data-id="${c.id}"><span class="cv">${art(c.art)}</span><span><span class="row wrap" style="gap:6px">${stPill(c)}</span><h3>${esc(c.title)}</h3><span class="sub">${esc(c.cat)} · ${entries(c.id).length} entries<br>${when(c)}</span></span></button>`;
