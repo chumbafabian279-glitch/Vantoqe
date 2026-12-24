@@ -239,7 +239,21 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .hrow{display:flex;gap:12px;overflow-x:auto;margin:0 -20px;padding:4px 20px 8px;scrollbar-width:none}
 .hrow::-webkit-scrollbar{display:none}
 .home-flashcards{gap:12px;align-items:stretch}
-.flashcard-blank{flex:0 0 118px;width:118px;aspect-ratio:9/16;box-sizing:border-box;border-radius:22px;background:var(--card);border:1px solid var(--line);box-shadow:0 2px 10px rgba(42,33,66,.035)}
+.flashcard-content{flex:0 0 150px;width:150px;min-height:248px;box-sizing:border-box;border-radius:22px;border:1px solid var(--line);padding:14px;text-align:left;display:flex;flex-direction:column;gap:9px;overflow:hidden;white-space:normal}
+.flashcard-call{background:var(--flash-bg);color:var(--ink)}
+.flashcard-kicker{font-size:10px;font-weight:800;letter-spacing:.09em;opacity:.78}
+.flashcard-meta{font-size:11px;font-weight:700;opacity:.8}
+.flashcard-content h3{font-family:var(--serif);font-size:19px;line-height:1.08;margin:2px 0}
+.flashcard-content p{font-size:12px;line-height:1.35;margin:0;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.flashcard-foot{display:flex;align-items:center;gap:7px;margin-top:auto;min-width:0}
+.flashcard-foot>span{display:grid;min-width:0;font-size:11px}
+.flashcard-foot b,.flashcard-foot small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flashcard-foot small{font-size:10px;opacity:.75}
+.flashcard-join{margin-top:auto;align-self:flex-start}
+.flashcard-project{background:var(--card);color:var(--ink)}
+.flashcard-project-foot{font-size:11px;color:var(--mut);margin-top:auto}
+.flashcard-open{font-size:12px;font-weight:700}
+.flashcard-empty{flex:0 0 190px;min-height:248px;border:1px dashed var(--line);border-radius:22px;display:grid;place-items:center;padding:18px;text-align:center;color:var(--mut);font-size:13px}
 .mini{flex:none;width:158px;padding:16px;display:grid;gap:8px;justify-items:start}
 
 /* profile */
@@ -1460,7 +1474,28 @@ function shortsRail(){
   <div class="hrow mt"><button class="sthumb snew" data-act="newShort" aria-label="Post a short">${ic('plus',28)}<span>Post a short</span></button>${mixedShorts.map(shortThumb).join('')}</div>`;
 }
 function blankFlashcardsRail(){
-  return `<div class="hrow mt home-flashcards" aria-label="Blank horizontal flashcards">${Array.from({length:7},(_,i)=>`<div class="flashcard-blank" role="group" aria-label="Blank flashcard ${i+1}"></div>`).join('')}</div>`;
+  const calls=S.opps.filter(o=>S.pay==='All'||o.pay===S.pay);
+  const projects=S.projects.filter(x=>pVisible('project',x)&&!pjDone(x)&&!x.cancelled);
+  const callCards=calls.map(o=>{
+    const c=person(o.by)||{h:o.by||'creator',n:o.by||'Creator'};
+    const sent=S.responded.has(o.id);
+    return `<article class="flashcard-content flashcard-call" style="--flash-bg:${({plum:'#2A2142',coral:'#FBE5DF',mint:'#DDF3E9',gold:'#F8EDC9',blue:'#E2ECFA'})[o.theme]||'var(--card)'}">
+      <span class="flashcard-kicker">OPEN CALL</span><span class="flashcard-meta">${esc(o.pay||'Open')} · ${esc(o.kind||'Opportunity')}</span>
+      <h3>${esc(o.title)}</h3><p>${esc(o.desc)}</p>
+      <div class="flashcard-foot">${avatar(c,28)}<span><b>${esc(c.n||c.h)}</b><small>${esc(o.where||'')}</small></span></div>
+      ${c.me?'<span class="pill">Your call</span>':sent?'<span class="pill">Request sent</span>':`<button class="btn sm flashcard-join" data-act="respond" data-id="${o.id}">Join call</button>`}
+    </article>`;
+  }).join('');
+  const projectCards=projects.map(x=>{
+    const open=x.roles.filter(r=>!r.by).map(r=>r.role);
+    return `<button class="flashcard-content flashcard-project" data-act="openProject" data-id="${x.id}">
+      <span class="flashcard-kicker">STARTED PROJECT</span><h3>${esc(x.title)}</h3>
+      <p>${open.length?'Looking for '+open.join(', '):'Creator collaboration in progress'}</p>
+      <span class="flashcard-project-foot">${pjPeople(x).slice(0,3).map(q=>'@'+q).join(' · ')||'Open collaboration'}</span>
+      <span class="flashcard-open">View project ↗</span>
+    </button>`;
+  }).join('');
+  return `<div class="hrow mt home-flashcards" aria-label="Open calls and started projects">${callCards}${projectCards}${!calls.length&&!projects.length?'<div class="flashcard-empty">Open calls and started projects will appear here.</div>':''}</div>`;
 }
 function profileShorts(p){const l=S.shorts.filter(s=>s.by===p.h);return l.length?`<h2 class="sec mt2">Shorts</h2><div class="hrow mt">${l.map(shortThumb).join('')}</div>`:''}
 function shortActs(s){
