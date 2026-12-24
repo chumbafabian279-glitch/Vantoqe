@@ -336,12 +336,14 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 #modal.story-mode .story-stage>img,#modal.story-mode .story-stage>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#08070b}
 #modal.story-mode .story-stage>.story-media{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#08070b;opacity:0;visibility:hidden}
 #modal.story-mode .story-stage>.story-media.is-ready{opacity:1;visibility:visible}
-#modal.story-mode .story-loading{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;gap:9px;background:#08070b;pointer-events:none}
-#modal.story-mode .story-loading span{width:9px;height:9px;border-radius:50%;background:#fff;animation:story-dot-spin .8s ease-in-out infinite alternate}
-#modal.story-mode .story-loading span:nth-child(2){animation-delay:.16s}
-#modal.story-mode .story-loading span:nth-child(3){animation-delay:.32s}
+#modal.story-mode .story-loading{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;gap:0;width:100%;height:100%;background:#08070b;pointer-events:none}
+#modal.story-mode .story-loading span{position:absolute;width:9px;height:9px;border-radius:50%;background:#fff;animation:none}
+#modal.story-mode .story-loading span:nth-child(1){transform:translateY(-13px)}
+#modal.story-mode .story-loading span:nth-child(2){transform:translate(11px,7px)}
+#modal.story-mode .story-loading span:nth-child(3){transform:translate(-11px,7px)}
+#modal.story-mode .story-loading{animation:story-dots-orbit .9s linear infinite}
 #modal.story-mode .story-loading.is-gone{display:none}
-@keyframes story-dot-spin{from{transform:translateY(-7px);opacity:.5}to{transform:translateY(7px);opacity:1}}
+@keyframes story-dots-orbit{to{transform:rotate(360deg)}}
 #modal.story-mode .story-head{align-items:center}
 #modal.story-mode .story-creator-row{display:flex;align-items:center;gap:10px;min-width:0}
 #modal.story-mode .story-avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 1px 6px #000}
