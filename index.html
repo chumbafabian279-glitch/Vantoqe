@@ -2498,11 +2498,6 @@ async function deleteCloudPostRow(id){
  return true;
 }
 /* actions */
-async function beginOAuth(provider){
- if(!sb){const e=$('#err');if(e)e.textContent='Authentication is unavailable. Reload and try again.';return}
- const {error}=await sb.auth.signInWithOAuth({provider,options:{redirectTo:location.origin+location.pathname}});
- if(error){const e=$('#err');if(e)e.textContent=error.message;}
-}
 async function uploadDataUrlToBucket(bucket,dataUrl,ext='jpg',contentType='image/jpeg'){
  if(!cloudUser||!sb||!dataUrl||!dataUrl.startsWith('data:'))throw new Error('Please sign in and choose the file again.');
  const blob=await (await fetch(dataUrl)).blob(),path=cloudUser.id+'/'+crypto.randomUUID()+'.'+ext;
