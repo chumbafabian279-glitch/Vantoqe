@@ -1059,6 +1059,14 @@ function diversifyShorts(items){
 function vHome(){
   const list=shuffleCopy(S.posts.filter(p=>S.filter==='All work'||p.cat===S.filter),'home:'+S.filter);
   const mixed=list.map(postCard);
+  const feedSections=[];
+  mixed.forEach((post,i)=>{
+    feedSections.push(post);
+    if((i+1)%10===0&&i+1<mixed.length){
+      const deck=homeCollabDeck();
+      if(deck)feedSections.push(deck);
+    }
+  });
   return `  ${storiesRail()}
   ${shortsRail()}
   ${blankFlashcardsRail()}
@@ -1067,7 +1075,7 @@ function vHome(){
   <div class="row between" style="align-items:flex-start"><div><h2 class="sec">Your orbit</h2></div>
    <button class="chip" data-act="filterToggle" aria-expanded="${S.filterOpen}">${ic('filter',18)}${esc(S.filter)}</button></div>
   ${S.filterOpen?`<div class="chips mt">${['All work',...CATS].map(c=>`<button class="chip" data-act="setFilter" data-id="${esc(c)}" aria-pressed="${S.filter===c}">${esc(c)}</button>`).join('')}</div>`:''}
-  ${mixed.length?mixed.join(''):`<div class="empty mt"><div class="ico">${ic('image',30)}</div><h3>Nothing here yet.</h3><p>No posts in ${esc(S.filter)} so far. Be the first to share something.</p><button class="btn" data-act="compose">Post your work</button></div>`}`;
+  ${mixed.length?feedSections.join(''):`<div class="empty mt"><div class="ico">${ic('image',30)}</div><h3>Nothing here yet.</h3><p>No posts in ${esc(S.filter)} so far. Be the first to share something.</p><button class="btn" data-act="compose">Post your work</button></div>`}`;
 }
 
 /* explore */
@@ -1473,6 +1481,23 @@ function shortsRail(){
   return `<div class="row between mt2"><h2 class="sec">Shorts</h2><button class="chip" data-act="openShorts">${ic('play',16)}Watch</button></div>
   <div class="hrow mt"><button class="sthumb snew" data-act="newShort" aria-label="Post a short">${ic('plus',28)}<span>Post a short</span></button>${mixedShorts.map(shortThumb).join('')}</div>`;
 }
+function projectFlashcard(x){
+  const open=x.roles.filter(r=>!r.by).map(r=>r.role);
+  return `<button class="flashcard-content flashcard-project" data-act="openProject" data-id="${x.id}">
+    <span class="flashcard-kicker">COLLAB PROJECT</span><h3>${esc(x.title)}</h3>
+    <p>${open.length?'Looking for '+open.join(', '):'Creator collaboration in progress'}</p>
+    <span class="flashcard-project-foot">${pjPeople(x).slice(0,3).map(q=>'@'+q).join(' · ')||'Open collaboration'}</span>
+    <span class="flashcard-open">View project ↗</span>
+  </button>`;
+}
+function homeCollabDeck(){
+  const projects=S.projects.filter(x=>pVisible('project',x)&&!pjDone(x)&&!x.cancelled);
+  if(!projects.length)return '';
+  return `<section class="home-collab-deck">
+    <div class="row between" style="margin:0 0 8px"><h2 class="sec">Collaboration projects</h2><span class="sub">Find a project to join</span></div>
+    <div class="hrow home-flashcards" aria-label="Collaboration project cards">${projects.map(projectFlashcard).join('')}</div>
+  </section>`;
+}
 function blankFlashcardsRail(){
   const calls=S.opps.filter(o=>S.pay==='All'||o.pay===S.pay);
   const projects=S.projects.filter(x=>pVisible('project',x)&&!pjDone(x)&&!x.cancelled);
@@ -1486,15 +1511,7 @@ function blankFlashcardsRail(){
       ${c.me?'<span class="pill">Your call</span>':sent?'<span class="pill">Request sent</span>':`<button class="btn sm flashcard-join" data-act="respond" data-id="${o.id}">Join call</button>`}
     </article>`;
   }).join('');
-  const projectCards=projects.map(x=>{
-    const open=x.roles.filter(r=>!r.by).map(r=>r.role);
-    return `<button class="flashcard-content flashcard-project" data-act="openProject" data-id="${x.id}">
-      <span class="flashcard-kicker">STARTED PROJECT</span><h3>${esc(x.title)}</h3>
-      <p>${open.length?'Looking for '+open.join(', '):'Creator collaboration in progress'}</p>
-      <span class="flashcard-project-foot">${pjPeople(x).slice(0,3).map(q=>'@'+q).join(' · ')||'Open collaboration'}</span>
-      <span class="flashcard-open">View project ↗</span>
-    </button>`;
-  }).join('');
+  const projectCards=projects.map(projectFlashcard).join('');
   return `<div class="hrow mt home-flashcards" aria-label="Open calls and started projects">${callCards}${projectCards}${!calls.length&&!projects.length?'<div class="flashcard-empty">Open calls and started projects will appear here.</div>':''}</div>`;
 }
 function profileShorts(p){const l=S.shorts.filter(s=>s.by===p.h);return l.length?`<h2 class="sec mt2">Shorts</h2><div class="hrow mt">${l.map(shortThumb).join('')}</div>`:''}
