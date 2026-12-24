@@ -878,6 +878,7 @@ function renderInner(){
   if(r.name==='home')h=vHome();
   else if(r.name==='explore')h=vExplore();
   else if(r.name==='calls')h=vCalls();
+  else if(r.name==='call')h=vCallDetail(r.id);
   else if(r.name==='challenge'){go({name:'calls'},false);h=vCalls();}
   else if(r.name==='activity')h=vActivity();
   else if(r.name==='notification')h=vNotification(r.id);
@@ -1511,7 +1512,7 @@ function blankFlashcardsRail(){
   const callCards=calls.map(o=>{
     const c=person(o.by)||{h:o.by||'creator',n:o.by||'Creator'};
     const sent=S.responded.has(o.id);
-    return `<article class="flashcard-content flashcard-call" style="--flash-bg:${({plum:'#2A2142',coral:'#FBE5DF',mint:'#DDF3E9',gold:'#F8EDC9',blue:'#E2ECFA'})[o.theme]||'var(--card)'}">
+    return `<article class="flashcard-content flashcard-call" data-act="openCall" data-id="${o.id}" role="button" tabindex="0" style="--flash-bg:${({plum:'#2A2142',coral:'#FBE5DF',mint:'#DDF3E9',gold:'#F8EDC9',blue:'#E2ECFA'})[o.theme]||'var(--card)'}">
       <span class="flashcard-kicker">OPEN CALL</span><span class="flashcard-meta">${esc(o.pay||'Open')} · ${esc(o.kind||'Opportunity')}</span>
       <h3>${esc(o.title)}</h3><p>${esc(o.desc)}</p>
       <div class="flashcard-foot">${avatar(c,28)}<span><b>${esc(c.n||c.h)}</b><small>${esc(o.where||'')}</small></span></div>
@@ -1580,6 +1581,21 @@ function vCalls(){
   
   <div class="seg" role="group" aria-label="Calls and projects"><button data-act="callsTab" data-id="open" aria-pressed="${S.callsTab==='open'}">Open calls</button><button data-act="callsTab" data-id="relays" aria-pressed="${S.callsTab==='relays'}">Relays</button></div>
   <div class="mt2">${S.callsTab==='relays'?vRelays():vOpen()}</div>`;
+}
+function vCallDetail(id){
+ const o=S.opps.find(x=>String(x.id)===String(id));
+ if(!o)return '<button class="back" data-act="tab" data-id="calls">'+ic('back',20)+'Calls</button><div class="empty"><h3>This call is no longer available.</h3></div>';
+ const c=person(o.by)||{h:o.by,n:o.by};
+ const sent=S.responded.has(o.id),own=c.me;
+ return `<button class="back" data-act="backCalls">${ic('back',20)}Calls</button>
+ <div class="card pcard mt" style="padding:22px">
+  <div class="row between wrap"><span class="pill">OPEN CALL</span><span class="pill">${esc(o.pay||'Open')} · ${esc(o.kind||'Opportunity')}</span></div>
+  <h1 class="h1" style="font-size:30px;margin:20px 0 12px">${esc(o.title)}</h1>
+  <p class="bio" style="white-space:pre-wrap">${esc(o.desc)}</p>
+  <div class="row wrap mt" style="gap:14px"><span class="sub">Location: <b>${esc(o.where||'Remote')}</b></span>${o.deadline?`<span class="sub">Deadline: <b>${esc(o.deadline)}</b></span>`:''}</div>
+  <button class="who mt" data-act="creator" data-id="${esc(c.h)}">${avatar(c,42)}<span class="wt"><b>${esc(c.n||c.h)}</b><span class="hd">@${esc(c.h)}</span></span></button>
+  <div class="row wrap mt" style="gap:8px">${own?'<span class="pill">Your call</span>':sent?'<span class="pill">Request sent</span>':'<button class="btn lift" data-act="respond" data-id="${esc(o.id)}">Join call</button>'}<button class="btn ghost" data-act="shareCall" data-id="${esc(o.id)}">${ic('share',16)}Share</button></div>
+ </div>`;
 }
 const PAYC={Paid:'gold',Unpaid:'lav',Volunteer:'mint'};
 function callSearchText(o){
@@ -2198,6 +2214,8 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
    S.posts.unshift(p);S.fileUrl=null;closeModal();toast('Published and saved to Vantoqe.');go({name:'home'});await saveCloudNow();
   }catch(err){console.error('Post save failed',err);if($('#err'))$('#err').textContent='Could not save your post: '+(err.message||'Please try again.');if(b){b.disabled=false;b.textContent='Publish'}}
  },
+ openCall(d){S.callsTab='open';S.pay='All';S.callSearch='';go({name:'call',id:d.id},true)},
+ backCalls(){go({name:'calls'},false)},
  callsTab(d){S.callsTab=d.id;render()},
  callSearchSuggest(d){S.callSearch=d.id;render()},
  clearCallSearch(){S.callSearch='';render()},
