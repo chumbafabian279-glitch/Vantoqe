@@ -1279,13 +1279,19 @@ function pjPill(x){return x.cancelled?CANCEL_PILL:pjDone(x)?'<span class="pill p
 function projectCard(x){
   const f=x.roles.find(r=>r.by&&RD(r).type==='image'),prev=f?(f.c.img?`<img src="${f.c.img}" alt="">`:art(f.c.art)):`<div class="textcard" style="background:var(--plum);color:#F6F1EA;font-size:15px;padding:12px">${esc(x.title)}</div>`;
   const open=x.roles.filter(r=>!r.by).map(r=>r.role);
-  return `<div class="card ch community-card"><button class="community-open" data-act="openProject" data-id="${x.id}" data-lp="piece" data-k="project" data-copy="${esc(x.title)}"${isOwner('project',x)?' data-lp-own="1"':''}><span class="cv">${prev}</span><span><span class="row wrap" style="gap:6px">${pjPill(x)}${pjMine(x)?'<span class="pill gold">You’re in</span>':''}</span><h3>${esc(x.title)}</h3><span class="sub">${pjDone(x)?pjPeople(x).slice(0,3).map(q=>'@'+q).join(', '):'Needs '+open.join(', ')}</span></span></button>${communityBar('project',x.id,x.title)}</div>`;
+  return `<div class="card ch community-card"><button class="community-open" data-act="openProject" data-id="${x.id}" data-lp="piece" data-k="project" data-copy="${esc(x.title)}"${isOwner('project',x)?' data-lp-own="1"':''}><span class="cv">${prev}</span><span><span class="row wrap" style="gap:6px">${pjPill(x)}${pjMine(x)?'<span class="pill gold">You’re in</span>':''}</span><h3>${esc(x.title)}</h3><span class="sub">${pjDone(x)?pjPeople(x).slice(0,3).map(q=>'@'+q).join(', '):'Needs '+open.join(', ')}</span></span></button>${pjDone(x)?communityBar('project',x.id,x.title):''}</div>`;
 }
 function projectSections(){
   const v=S.projects.filter(x=>pVisible('project',x)),act=v.filter(x=>!pjDone(x)&&!x.cancelled),fin=v.filter(x=>pjDone(x)&&!x.cancelled),cx=v.filter(x=>x.cancelled);
   return `${act.length?`<h2 class="sec mt2">Collab projects</h2>${act.map(projectCard).join('')}`:''}${fin.length?`<h2 class="sec mt2">Finished projects</h2>${fin.map(projectCard).join('')}`:''}${cx.length?`<h2 class="sec mt2">Cancelled projects</h2>${cx.map(projectCard).join('')}`:''}`;
 }
-function profileProjects(q){const l=S.projects.filter(x=>(x.by===q.h||x.roles.some(r=>r.by===q.h))&&pVisible('project',x));return l.length?`<h2 class="sec mt2">Collab projects</h2><div class="mt">${l.map(projectCard).join('')}</div>`:''}
+function profileProjects(q){const l=S.projects.filter(x=>(x.by===q.h||x.roles.some(r=>r.by===q.h))&&pVisible('project',x));return l.length?'<h2 class="sec mt2">Collab projects</h2><div class="mt">'+l.map(projectCard).join('')+'</div>':''}
+function profileReposts(q){
+ if(!q.me||!cloudUser)return '';
+ const ids=[...new Set(communityRows.filter(r=>r.content_type==='project'&&r.action_type==='repost'&&r.user_id===cloudUser.id).map(r=>String(r.content_id)))];
+ const items=ids.map(id=>S.projects.find(x=>String(x.id)===id)).filter(x=>x&&pjDone(x)&&!x.cancelled&&pVisible('project',x));
+ return items.length?'<h2 class="sec mt2">Reposts</h2><div class="mt">'+items.map(x=>'<p class="sub" style="margin:12px 0 6px">Reposted project</p>'+projectCard(x)).join('')+'</div>':'';
+}
 function vProject(id){
   const x=PJ(id);if(!x)return '';
   const done=pjDone(x),n=pjFilled(x),mine=pjMine(x),isO=isOwner('project',x);
@@ -1300,6 +1306,7 @@ function vProject(id){
   <div class="row wrap mt" style="gap:8px">${pjPill(x)}<span class="pill lav">Collab project</span></div>
   <h1 class="h1" style="margin-top:12px" data-lp="project" data-id="${x.id}" data-copy="${esc(x.title+'. '+x.brief)}"${isO?' data-lp-own="1" data-lp-edit="1"':''}${isO?' data-lp-del="1"':''}>${esc(x.title)}</h1>
   ${editBtn('project',x)}
+  ${done?communityBar('project',x.id,x.title):''}
   <p style="font-size:18px;margin-bottom:12px">${esc(x.brief)}</p>
   <div class="row wrap" style="gap:8px;margin-bottom:10px"><span class="mono sub">Started by</span>${uChip(x.by)}</div>
   <div class="dots" aria-label="${n} of ${x.roles.length} roles filled">${x.roles.map((r,i)=>`<i class="${r.by?'on':''}"></i>`).join('')}</div>
@@ -1806,6 +1813,7 @@ function vProfile(p){
   <div class="mt">${shown.length?`<div class="grid2">${shown.map(w=>`<button class="work" data-act="viewWork" data-id="${w.id}" data-lp="work" data-copy="${esc((w.title||'')+(w.cap?'. '+w.cap:''))}"${S.activeId&&w.by===ME.h?' data-lp-own="1"':''}><span class="wmd">${media(w)}</span><span>${w.feat?'★ ':''}${esc(w.title||'Untitled')}</span></button>`).join('')}</div>`:`<div class="empty"><div class="ico">${ic('image',30)}</div><h3>${p.me?'Your portfolio starts with one piece.':'Nothing here yet.'}</h3><p>${p.me?'Post your first photograph, painting, or piece of writing. You can feature the best ones.':'Check back soon.'}</p>${p.me?'<button class="btn" data-act="compose">Post your work</button>':''}</div>`}</div>
   ${profileShorts(p)}
   ${profileProjects(p)}
+  ${profileReposts(p)}
   ${profileShared(p)}
   ${profileRelays(p)}
   ${p.me?`<h2 class="sec mt2">Saved</h2><div class="mt">${savedGrid()}</div>
