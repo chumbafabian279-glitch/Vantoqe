@@ -2537,6 +2537,33 @@ async function loadCloudRelays(){
 }
 async function relayUserId(handle){if(!handle)return null;const q=await sb.from('profiles').select('id').eq('username',handle.toLowerCase()).maybeSingle();if(q.error)throw q.error;if(!q.data)throw new Error('That creator could not be found.');return q.data.id}
 async function relayMediaPath(){if(!S.fileUrl)return null;if(!cloudUser||!sb)throw new Error('Sign in to upload media.');return (await uploadDataUrlToBucket('vantoqe-posts',S.fileUrl,'jpg','image/jpeg')).path}
+async function loadCloudPosts(){
+ if(!sb||!cloudUser)return;
+ const q=await sb.from('posts').select('id,author_id,category,title,caption,body,media_path,media_type,tags,visibility,status,created_at,updated_at').eq('status','published').order('created_at',{ascending:false}).limit(250);
+ if(q.error){console.warn('Published posts could not be loaded',q.error.message);return}
+ const rows=q.data||[],ids=[...new Set(rows.map(x=>x.author_id))];
+ const p=ids.length?await sb.from('profiles').select('id,username,display_name,avatar_path,creative_categories,bio,website').in('id',ids):{data:[],error:null};
+ if(p.error)console.warn('Post creator profiles could not be loaded',p.error.message);
+ const handles=new Map((p.data||[]).map(x=>[x.id,x.username]));
+ const mapped=rows.map(x=>({id:x.id,by:handles.get(x.author_id)||cloudUser.id,cat:x.category||'Photography',title:x.title||'',cap:x.caption||'',text:x.body||'',img:x.media_path?sb.storage.from('vantoqe-posts').getPublicUrl(x.media_path).data.publicUrl:null,tags:x.tags||[],likes:0,date:new Date(x.created_at).toLocaleDateString([],{month:'short',day:'numeric'}),cm:[],feat:0,mediaPath:x.media_path||null,cloud:true}));
+ const existing=new Map((S.posts||[]).map(x=>[String(x.id),x]));
+ mapped.forEach(x=>existing.set(String(x.id),{...existing.get(String(x.id)),...x}));
+ S.posts=[...mapped,...[...existing.values()].filter(x=>!mapped.some(y=>String(y.id)===String(x.id)))];
+}
+let pendingCloudShortFile=null;
+async function loadCloudShorts(){
+ if(!sb||!cloudUser)return;
+ const q=await sb.from('shorts').select('id,creator_id,caption,media_path,tags,created_at').order('created_at',{ascending:false}).limit(200);
+ if(q.error){console.warn('Published Shorts could not be loaded',q.error.message);return}
+ const rows=q.data||[],ids=[...new Set(rows.map(x=>x.creator_id))];
+ const p=ids.length?await sb.from('profiles').select('id,username').in('id',ids):{data:[],error:null};
+ if(p.error)console.warn('Short creator profiles could not be loaded',p.error.message);
+ const handles=new Map((p.data||[]).map(x=>[x.id,x.username]));
+ const mapped=rows.map(x=>({id:x.id,by:handles.get(x.creator_id)||cloudUser.id,url:sb.storage.from('vantoqe-shorts').getPublicUrl(x.media_path).data.publicUrl,type:'video/mp4',dur:0,cap:x.caption||'',tags:x.tags||[],likes:0,cm:[],mediaPath:x.media_path,cloud:true}));
+ const existing=new Map((S.shorts||[]).map(x=>[String(x.id),x]));
+ mapped.forEach(x=>existing.set(String(x.id),{...existing.get(String(x.id)),...x}));
+ S.shorts=[...mapped,...[...existing.values()].filter(x=>!mapped.some(y=>String(y.id)===String(x.id)))];
+}
 async function loadCloudFollows(){
  if(!sb||!cloudUser)return;
  const q=await sb.from('follows').select('following_id').eq('follower_id',cloudUser.id);
@@ -2572,6 +2599,7 @@ async function finishCloudSignIn(user,meta={}){
  a.h=profile.username;a.profile.n=profile.display_name;a.profile.bio=profile.bio||'';a.profile.sp=profile.creative_categories||['Creator'];a.profile.link=profile.website||'';a.profile.img=avatarUrl;a.profile.avatarPath=avatarPath;a.loggedIn=true;
  if(!a.data)a.data=freshData();
  await loadCloudFollows();
+ await loadCloudPosts();await loadCloudShorts();
  await loadCloudMessaging();await startCloudMessagingRealtime();await startCloudPresence();
  await refreshCloudReactions();await loadCloudStories();await loadCommunityInteractions();activate(a);await loadCloudRelays();await loadCloudRelayNotifications();scheduleCloudSave();toast('Welcome to Vantoqe, '+a.profile.n.split(' ')[0]);
 }
@@ -2768,11 +2796,24 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   <div class="field"><label for="v-cap">Caption</label><textarea id="v-cap" maxlength="200" placeholder="Say something about it…" style="min-height:80px"></textarea></div>
   <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="postShort">Post short</button></div>`);
  },
- postShort(){
-  const e=$('#err');if(!S.vUrl){e.textContent='Choose a video first.';return}
-  const cap=$('#v-cap').value.trim();
-  const s={id:'v'+Date.now(),by:ME.h,url:S.vUrl,type:S.vType,dur:S.vDur||1,cap,tags:[],likes:0,cm:[]};
-  S.shorts.unshift(s);S.vUrl=null;closeModal();toast('Posted');if(SV.on)closeShorts();openShorts(s.id);render();
+ async postShort(){
+  const e=$('#err');if(!pendingCloudShortFile||!S.vUrl){e.textContent='Choose a video first.';return}
+  if(!cloudUser||!sb){e.textContent='Sign in to publish Shorts and save them online.';return}
+  const file=pendingCloudShortFile,cap=$('#v-cap').value.trim(),b=$('#modal [data-act="postShort"]');
+  if(!['video/mp4','video/webm'].includes(file.type)){e.textContent='Please choose an MP4 or WebM video for Shorts.';return}
+  if(file.size>50*1024*1024){e.textContent='Choose a video under 50 MB.';return}
+  b.disabled=true;b.textContent='Uploading…';
+  const id=crypto.randomUUID(),ext=file.type==='video/webm'?'webm':'mp4',path=cloudUser.id+'/'+id+'.'+ext;
+  try{
+   const up=await sb.storage.from('vantoqe-shorts').upload(path,file,{contentType:file.type,upsert:false});
+   if(up.error)throw up.error;
+   const row=await sb.from('shorts').insert({id,creator_id:cloudUser.id,caption:cap,media_path:path,tags:[]}).select().single();
+   if(row.error){await sb.storage.from('vantoqe-shorts').remove([path]);throw row.error}
+   const url=sb.storage.from('vantoqe-shorts').getPublicUrl(path).data.publicUrl;
+   const item={id,by:ME.h,url,type:file.type,dur:S.vDur||1,cap,tags:[],likes:0,cm:[],mediaPath:path,cloud:true};
+   S.shorts.unshift(item);pendingCloudShortFile=null;S.vUrl=null;S.vDur=0;S.vType='';
+   closeModal();toast('Published');if(SV.on)closeShorts();render();openShorts(id);
+  }catch(err){console.error('Short upload failed',err);e.textContent='Could not publish this Short: '+(err.message||'Please try again.');b.disabled=false;b.textContent='Post short'}
  },
  openProject(d){go({name:'project',id:d.id},true)},
  startProject(){
@@ -3590,7 +3631,7 @@ document.addEventListener('change',e=>{
     $('#aprev').innerHTML=`<audio controls src="${S.aUrl}" style="width:100%"></audio><span class="sub">${esc(f.name)}</span>`;return;
   }
   if(e.target.id==='vfile'){
-    const f=e.target.files[0],er=$('#err');if(!f)return;
+    const f=e.target.files[0],er=$('#err');if(!f)return;pendingCloudShortFile=f;
     if(!/^video\//.test(f.type)){if(er)er.textContent='That file isn’t a supported video. Please choose another.';e.target.value='';return}
     if(f.size>80*1024*1024){if(er)er.textContent='That video is too large. Please choose a smaller one.';e.target.value='';return}
     const url=URL.createObjectURL(f),vv=document.createElement('video');vv.preload='metadata';
