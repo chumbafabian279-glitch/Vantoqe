@@ -47,9 +47,18 @@ jobs:
           source = Path("assets/icon-256.png")
           if not source.exists():
               raise SystemExit("Missing official Vantoqe icon: assets/icon-256.png")
-          icon = Image.open(source).convert("RGBA")
-          if icon.width != icon.height:
+          raw = Image.open(source).convert("RGBA")
+          if raw.width != raw.height:
               raise SystemExit("Vantoqe launcher icon must be square")
+          # Trim transparent padding, then extend the brand-matching background
+          # to every edge so Android's adaptive mask never reveals empty borders.
+          bbox = raw.getchannel("A").getbbox()
+          if bbox:
+              raw = raw.crop(bbox)
+          bg = (248, 245, 239, 255)
+          icon = Image.new("RGBA", (256, 256), bg)
+          raw.thumbnail((250, 250), Image.Resampling.LANCZOS)
+          icon.alpha_composite(raw, ((256 - raw.width) // 2, (256 - raw.height) // 2))
           res = Path("android/app/src/main/res")
           legacy = {
               "mdpi": 48,
@@ -70,9 +79,7 @@ jobs:
               "xxhdpi": 324, "xxxhdpi": 432
           }.items():
               folder = res / f"mipmap-{density}"
-              canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-              artwork = icon.resize((int(size * 0.84), int(size * 0.66)), Image.Resampling.LANCZOS)
-              canvas.alpha_composite(artwork, ((size-artwork.width)//2, (size-artwork.height)//2))
+              canvas = icon.resize((size, size), Image.Resampling.LANCZOS)
               canvas.save(folder / "ic_launcher_foreground.png")
 
           anydpi = res / "mipmap-anydpi-v26"
