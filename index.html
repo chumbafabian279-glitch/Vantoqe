@@ -460,10 +460,10 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 #modal.comments-mode .comment-compose input{min-width:0}
 #modal.comments-mode .comment-item .av{flex:none}
 /* Vantoqe loading screen */
-#app-loader{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:var(--bg,#F6F1EA);opacity:1;visibility:visible;transition:opacity .28s ease,visibility .28s ease}
+#app-loader{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;align-content:center;justify-content:center;width:100vw;height:100dvh;min-height:100vh;margin:0;padding:0;box-sizing:border-box;background:var(--bg,#F6F1EA);opacity:1;visibility:visible;transition:opacity .28s ease,visibility .28s ease}
 #app-loader.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
-#app-loader .loader-mark{position:relative;width:132px;height:132px;display:grid;place-items:center}
-#app-loader img{position:relative;z-index:1;display:block;width:76px;height:76px;object-fit:contain;border-radius:20px;filter:drop-shadow(0 10px 16px rgba(42,33,66,.2));animation:vantoqe-icon-pulse 1.5s ease-in-out infinite;will-change:transform}
+#app-loader .loader-mark{position:relative;width:168px;height:168px;margin:0;display:grid;place-items:center;justify-self:center;align-self:center}
+#app-loader img{position:relative;z-index:1;display:block;width:112px;height:112px;object-fit:contain;border-radius:26px;filter:drop-shadow(0 10px 16px rgba(42,33,66,.2));animation:vantoqe-icon-pulse 1.5s ease-in-out infinite;will-change:transform}
 #app-loader .loader-orbit{position:absolute;inset:0;border-radius:50%;animation:vantoqe-orbit 1.15s linear infinite;will-change:transform}
 #app-loader .loader-orbit i{position:absolute;display:block;width:9px;height:9px;border-radius:50%;background:var(--accent,#7257D9);box-shadow:0 2px 8px rgba(42,33,66,.18)}
 #app-loader .loader-orbit i:nth-child(1){top:3px;left:calc(50% - 4.5px)}
