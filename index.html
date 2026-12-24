@@ -3846,5 +3846,60 @@ input:focus,textarea:focus,select:focus{-webkit-user-select:text;user-select:tex
 
 
 
+
+<style>
+/* Native Vantoqe app: use the full available screen width. */
+html.capacitor #app{max-width:none;margin:0;padding-left:0;padding-right:0}
+html.capacitor .top{margin-left:0;margin-right:0}
+</style>
+<script>
+(()=> {
+  let offlineTimer=null, probeTimer=null, offlineNotice=null, probing=false;
+  const notice=()=>{
+    if(offlineNotice)return;
+    offlineNotice=document.createElement('div');
+    offlineNotice.id='vantoqe-offline-notice';
+    offlineNotice.textContent="You're offline";
+    Object.assign(offlineNotice.style,{
+      position:'fixed',left:'50%',bottom:'calc(22px + env(safe-area-inset-bottom, 0px))',
+      transform:'translateX(-50%)',zIndex:'99999',padding:'12px 20px',
+      borderRadius:'999px',background:'#211a32',color:'#fff',
+      font:'600 15px system-ui,sans-serif',boxShadow:'0 6px 24px rgba(0,0,0,.28)',
+      maxWidth:'calc(100vw - 32px)',textAlign:'center'
+    });
+    document.body.appendChild(offlineNotice);
+  };
+  const online=()=>{
+    clearTimeout(offlineTimer);
+    offlineTimer=null;
+    offlineNotice?.remove();
+    offlineNotice=null;
+  };
+  const offline=()=>{
+    if(offlineTimer||offlineNotice)return;
+    offlineTimer=setTimeout(()=>{offlineTimer=null;notice()},3000);
+  };
+  async function probe(){
+    if(probing)return;
+    probing=true;
+    try{
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),5000);
+      await fetch('https://my-vantoqe-project.vercel.app/?vantoqe_check='+Date.now(),{
+        method:'HEAD',mode:'no-cors',cache:'no-store',signal:controller.signal
+      });
+      clearTimeout(timeout);
+      online();
+    }catch(e){offline()}
+    finally{probing=false}
+  }
+  window.addEventListener('online',()=>{online();probe()});
+  window.addEventListener('offline',offline);
+  if(navigator.onLine)probe();else offline();
+  probeTimer=setInterval(()=>{if(navigator.onLine)probe();else offline()},30000);
+  window.addEventListener('pagehide',()=>{clearInterval(probeTimer);clearTimeout(offlineTimer)});
+})();
+</script>
+
 </body>
 </html>
