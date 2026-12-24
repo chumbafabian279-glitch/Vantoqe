@@ -1045,7 +1045,7 @@ function go(route,push){
   if(!S.activeId&&['activity','messages','newMessage','thread','profile','settings','saved','studio'].includes(route.name)){promptJoin('see your activity, messages and profile');return}
     if(push)S.stack.push(S.route);else S.stack=[];
   S.route=route;S.pfCat='All';S.chTab='entries';
-  render();window.scrollTo(0,0);
+  render();if(route.name==='explore')loadAllCloudCreators();window.scrollTo(0,0);
 }
 
 /* log in / create account */
@@ -1242,6 +1242,23 @@ function mapSearchProfile(profile){
  if(h)cloudActivityPeople.set(h,p);
  return p;
 }
+async function loadAllCloudCreators(){
+ if(!sb)return;
+ const seq=++cloudSearchSeq;
+ const rows=[];let from=0;const pageSize=500;
+ try{
+  while(true){
+   const result=await sb.from('profiles').select('id,username,display_name,avatar_path,creative_categories,bio,website,location').order('username',{ascending:true}).range(from,from+pageSize-1);
+   if(result.error)throw result.error;
+   const page=result.data||[];rows.push(...page);
+   if(page.length<pageSize)break;
+   from+=pageSize;
+  }
+  if(seq!==cloudSearchSeq)return;
+  cloudSearchResults=rows.map(mapSearchProfile).filter(p=>p.h);
+  if(S.route.name==='explore'){const el=$('#results');if(el)el.innerHTML=exploreResults()}
+ }catch(err){console.warn('Explore accounts could not be loaded',err.message||err)}
+}
 async function searchCloudCreators(query){
  const q=String(query||'').trim(),seq=++cloudSearchSeq;
  if(!sb||q.length<1){cloudSearchResults=[];return}
@@ -1262,11 +1279,11 @@ async function searchCloudCreators(query){
 function exploreResults(){
   const q=S.q.trim();
   const local=PPL.filter(p=>S.cat==='All'||p.cat===S.cat).map(p=>[p,score(p,q)]).filter(x=>x[1]>0);
-  const remote=q?cloudSearchResults.filter(p=>(p.h+' '+p.n+' '+p.sp.join(' ')+' '+p.bio).toLowerCase().includes(q.toLowerCase())).map(p=>[p,score(p,q)||3]):[];
+  const remote=cloudSearchResults.filter(p=>(S.cat==='All'||p.cat===S.cat)&&(!q||(p.h+' '+p.n+' '+p.sp.join(' ')+' '+p.bio).toLowerCase().includes(q.toLowerCase()))).map(p=>[p,q?(score(p,q)||3):1]);
   const merged=new Map();
   [...local,...remote].forEach(([p,sc])=>{if(!merged.has(p.h)||merged.get(p.h)[1]<sc)merged.set(p.h,[p,sc])});
   let list=[...merged.values()];
-  if(q)list.sort((a,b)=>b[1]-a[1]||a[0].h.localeCompare(b[0].h));
+  if(q)list.sort((a,b)=>b[1]-a[1]||a[0].h.localeCompare(b[0].h));else list.sort((a,b)=>a[0].h.localeCompare(b[0].h));
   if(!list.length)return `<div class="empty"><div class="ico">${ic('search',30)}</div><h3>No creators match yet.</h3><p>Nothing for “${esc(q||S.cat)}”. Try a username, creator name, or craft.</p><button class="btn ghost" data-act="clearSearch">Clear search</button></div>`;
   const fresh=!q&&S.cat==='All'?PPL.filter(p=>p.isNew||p.f<1000):[];
   return (fresh.length?`<h2 class="sec mt2">New to Vantoqe</h2><p class="sub">Fresh voices, no follower count needed.</p><div class="hrow mt">${fresh.map(p=>`<button class="card mini" data-act="creator" data-id="${p.h}">${avatar(p,52)}<b>${esc(p.n)}</b><span class="sub">${esc(p.sp[0])}${p.loc?' · '+esc(p.loc):''}</span></button>`).join('')}</div>`:'')
