@@ -77,19 +77,17 @@ jobs:
 
           anydpi = res / "mipmap-anydpi-v26"
           anydpi.mkdir(parents=True, exist_ok=True)
-          (anydpi / "ic_launcher.xml").write_text(
-              '<?xml version="1.0" encoding="utf-8"?>\\n'
-              '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\\n'
-              '    <background android:drawable="@color/ic_launcher_background"/>\\n'
-              '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\\n'
-              '</adaptive-icon>\\n'
-          )
+          (anydpi / "ic_launcher.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background"/>
+              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>
+          """)
           colors = res / "values"
           colors.mkdir(parents=True, exist_ok=True)
-          (colors / "ic_launcher_background.xml").write_text(
-              '<?xml version="1.0" encoding="utf-8"?>\\n'
-              '<resources><color name="ic_launcher_background">#F8F5EF</color></resources>\\n'
-          )
+          (colors / "ic_launcher_background.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+          <resources><color name="ic_launcher_background">#F8F5EF</color></resources>
+          """)
           print("Applied assets/icon-256.png to all Android launcher icon densities.")
           PY
       - name: Sync Capacitor
