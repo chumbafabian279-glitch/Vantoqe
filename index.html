@@ -226,6 +226,10 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .field input,.field textarea,.field select{background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:13px 16px;width:100%}
 .field textarea{min-height:110px;resize:vertical}
 .field .hint{color:var(--mut);font-size:13px}
+.password-control{position:relative}
+.password-control input{padding-right:82px!important}
+.password-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);min-width:58px;min-height:40px;padding:0 10px;border-radius:12px;color:var(--coral);font-weight:700}
+.password-toggle:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
 .err{color:var(--err);font-size:14px;font-weight:700;min-height:20px}
 .inline{display:flex;gap:8px}
 .inline input{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:10px 16px;min-width:0}
@@ -1134,7 +1138,7 @@ function vAuth(){
   <div class="gap mt2">
    ${up?`<div class="field"><label for="a-name">Name</label><input id="a-name" maxlength="40" autocomplete="name"></div>`:''}
    <div class="field"><label for="a-user">Creator username</label><input id="a-user" maxlength="30" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc(a.prefill||'')}"></div>
-   <div class="field"><label for="a-pass">Password</label><input id="a-pass" type="password" autocomplete="${up?'new-password':'current-password'}" data-enter="${up?'signUp':'signIn'}">${up?'<span class="hint">At least 8 characters.</span>':''}</div>
+   <div class="field"><label for="a-pass">Password</label><div class="password-control"><input id="a-pass" type="password" autocomplete="${up?'new-password':'current-password'}" data-enter="${up?'signUp':'signIn'}"><button class="password-toggle" type="button" data-act="togglePassword" aria-label="Show password" aria-pressed="false">Show</button></div>${up?'<span class="hint">At least 8 characters.</span>':''}</div>
    <p class="err" id="err" role="alert"></p>
    <button class="btn block lift" data-act="${up?'signUp':'signIn'}">${up?'Create account':'Log in'}</button>
    <div style="display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--mut);font-size:12px"><span style="height:1px;background:var(--line);flex:1"></span>OR CONTINUE WITH<span style="height:1px;background:var(--line);flex:1"></span></div>
@@ -2687,6 +2691,13 @@ let cloudTimer=null;
 function scheduleCloudSave(){if(!cloudUser)return;clearTimeout(cloudTimer);cloudTimer=setTimeout(saveCloudNow,900)}
 sb?.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_IN'&&session?.user&&!cloudUser){setTimeout(()=>finishCloudSignIn(session.user),0)}if(event==='SIGNED_OUT'){stopCloudMessaging();cloudUser=null;cloudThreads=[];cloudPeople=[]}});
 const ACT={
+ togglePassword(){
+  const input=$('#a-pass'),button=$('.password-toggle');if(!input||!button)return;
+  const show=input.type==='password';input.type=show?'text':'password';
+  button.textContent=show?'Hide':'Show';
+  button.setAttribute('aria-label',show?'Hide password':'Show password');
+  button.setAttribute('aria-pressed',String(show));
+ },
  recoveryPage(){S.stack.push(S.route);S.route={name:'recovery'};render();window.scrollTo(0,0)},
  async tab(d){if(d.sub)S.callsTab=d.sub;if(d.id==='activity'&&cloudUser)await loadCloudRelayNotifications();go({name:d.id})},
  privacyPage(){go({name:'privacy'},true)},
