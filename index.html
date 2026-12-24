@@ -880,6 +880,15 @@ function renderInner(){
   if(r.name!=='shared')S.sh=null;
   $('#view').innerHTML=h;chrome();if(r.name==='shared')shPending();
 }
+function returnHomeAndShuffle(){
+  feedOrderCache.clear();
+  S.stack=[];
+  S.route={name:'home'};
+  S.pfCat='All';
+  S.chTab='entries';
+  render();
+  window.scrollTo(0,0);
+}
 function go(route,push){
   if(!S.activeId&&['activity','messages','thread','profile','settings','saved','studio'].includes(route.name)){promptJoin('see your activity, messages and profile');return}
     if(push)S.stack.push(S.route);else S.stack=[];
@@ -2035,7 +2044,7 @@ const ACT={
  async tab(d){if(d.sub)S.callsTab=d.sub;if(d.id==='activity'&&cloudUser)await loadCloudRelayNotifications();go({name:d.id})},
  privacyPage(){go({name:'privacy'},true)},
  privacySet(d){const key=d.key;if(!['account','messages','profile','activity'].includes(key))return;S.privacy=S.privacy||{account:'Public',messages:'Everyone',profile:'Everyone',activity:true};S.privacy[key]=key==='activity'?d.id==='On':d.id;render();toast('Saved')},
- back(){if(S.stack.length){const r=S.stack.pop();S.route=r;render();window.scrollTo(0,0)}else go({name:'home'})},
+ back(){returnHomeAndShuffle()},
  creator(d){if(!person(d.id)){toast('This account is no longer available.');return}go(d.id===ME.h?{name:'profile'}:{name:'creator',id:d.id},true)},
  async follow(d){
   const on=!S.following.has(d.id);
@@ -2921,6 +2930,12 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.enter&&!S.activeId&&GATE[e.target.dataset.enter]){e.preventDefault();promptJoin(GATE[e.target.dataset.enter]);return}
   if(e.key==='Escape'){if($('#modal').classList.contains('on'))closeModal();else if(SV.on)closeShorts()}
   if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.enter){e.preventDefault();ACT[e.target.dataset.enter](e.target.dataset)}
+});
+/* Android/browser Back returns to Home and refreshes the feed order without reloading the document. */
+try{history.pushState({vantoqeBackGuard:true},'',location.href)}catch(e){}
+window.addEventListener('popstate',()=>{
+  returnHomeAndShuffle();
+  try{history.pushState({vantoqeBackGuard:true},'',location.href)}catch(e){}
 });
 document.addEventListener('pointerdown',e=>{
   const st=e.target.closest('.sstage.editing');if(!st||!S.sh||S.sh.id!==st.dataset.id)return;
