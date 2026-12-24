@@ -380,8 +380,11 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 #modal.comments-mode .comment-list{gap:18px}
 #modal.comments-mode .comment-item{gap:10px;font-size:13px}
 #modal.comments-mode .comment-item .av{width:38px!important;height:38px!important;border-radius:50%;overflow:hidden}
-#modal.comments-mode .cmt-author{display:grid;gap:3px;flex:1;min-width:0}
+#modal.comments-mode .comment-author-link{display:flex;align-items:center;gap:9px;flex:none;min-width:0;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
+#modal.comments-mode .comment-author-link .cmt-author{display:grid;gap:3px;min-width:0}
 #modal.comments-mode .cmt-author b{font-size:13px;font-weight:750;color:#25232a}
+#modal.comments-mode .comment-username{font-size:10px;color:#777}
+#modal.comments-mode .comment-body{display:grid;gap:4px;flex:1;min-width:0;padding-top:2px}
 #modal.comments-mode .comment-text{font-size:13px;color:#444;line-height:1.4}
 #modal.comments-mode .comment-meta{font-size:10px;color:#999}
 #modal.comments-mode .comment-heart{display:grid;justify-items:center;align-content:start;gap:3px;min-width:32px;min-height:42px;color:#777}
@@ -1688,7 +1691,7 @@ async function loadCommentReplies(rows,type,prefix){
  const {data,error}=await sb.from('comment_replies').select('id,parent_comment_ref,user_id,body,created_at').eq('parent_comment_type',type).in('parent_comment_ref',refs).order('created_at',{ascending:true});
  if(error){console.warn('Replies load failed',error.message);return}
  const all=data||[],ids=[...new Set(all.map(x=>x.user_id))];
- if(ids.length){const q=await sb.from('profiles').select('id,username,display_name,avatar_url').in('id',ids);(q.data||[]).forEach(p=>commentProfileCache[p.id]={h:p.username||'creator',n:p.display_name||p.username||'Creator',img:p.avatar_url||null})}
+ await cacheCommentProfiles(all);
  refs.forEach(ref=>{commentReplyCache[type+':'+ref]=all.filter(x=>x.parent_comment_ref===ref).map(x=>({...x,...(commentProfileCache[x.user_id]||{h:'creator',n:'Creator',img:null})}))});
  rows.forEach((r,i)=>{const key=prefix+':'+String(r.id||i),el=document.querySelector('[data-comment-row="'+CSS.escape(key)+'"] .comment-replies-link');if(el){const n=(commentReplyCache[type+':'+String(r.id||i)]||[]).length;el.textContent=n?n+' replies':'Reply'}});
 }
@@ -1728,11 +1731,27 @@ async function loadCommentLikes(rows,type,prefix){
  const list=$(type==='post'?'#post-comment-list':'#community-comment-list');if(!list)return;
  rows.forEach((r,i)=>{const key=prefix+':'+String(r.id||i),btn=list.querySelector('[data-key="'+CSS.escape(key)+'"]');if(!btn)return;const state=commentLikeState[key]||{count:0,liked:false};btn.setAttribute('aria-pressed',String(state.liked));const n=btn.querySelector('small');if(n)n.textContent=state.count});
 }
+async function cacheCommentProfiles(rows){
+ if(!sb||!rows?.length)return;
+ const ids=[...new Set(rows.map(x=>x.user_id).filter(Boolean))];
+ if(!ids.length)return;
+ const q=await sb.from('profiles').select('id,username,display_name,avatar_path,creative_categories,bio,website').in('id',ids);
+ if(q.error){console.warn('Comment profiles failed to load',q.error.message);return}
+ (q.data||[]).forEach(profile=>{
+  const handle=profile.username||'creator';
+  const img=profile.avatar_path?sb.storage.from('vantoqe-avatars').getPublicUrl(profile.avatar_path).data.publicUrl:null;
+  const mapped={h:handle,n:profile.display_name||handle,img,sp:profile.creative_categories||['Creator'],bio:profile.bio||'',link:profile.website||'',f:0,me:profile.id===cloudUser?.id};
+  commentProfileCache[profile.id]=mapped;
+  if(handle!=='creator')cloudActivityPeople.set(handle,mapped);
+ });
+}
 function commentRowHtml(row,idx,kind){
- const handle=row.h||row.username||'creator',p=row.profile||person(handle)||{h:handle,n:row.n||handle,img:null};
+ const handle=row.h||row.username||row.profile?.h||'creator',p=row.profile||person(handle)||{h:handle,n:row.n||handle,img:null};
  const ref=String(row.id||idx),key=kind+':'+ref,type=kind.startsWith('community:')?'community':'post',state=commentLikeState[key]||{count:Number(row.likes||0),liked:false},liked=state.liked,count=state.count,replyCount=(commentReplyCache[type+':'+ref]||[]).length,community=type==='community',own=!!cloudUser&&row.user_id===cloudUser.id||(!community&&!!S.activeId&&handle===ME.h);
  const lpAttrs=community?' data-lp="communityComment" data-id="'+esc(ref)+'" data-type="'+esc(kind.split(':')[1]||'')+'" data-content-id="'+esc(kind.split(':').slice(2).join(':'))+'" data-copy="'+esc(row.body||row.t||'')+'"'+(own?' data-lp-own="1"':''):' data-lp="comment" data-id="'+esc(ref)+'" data-pid="'+esc(kind.split(':').slice(1).join(':'))+'" data-copy="'+esc(row.body||row.t||'')+'"'+(own?' data-lp-own="1"':'')+(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(kind.split(':').slice(1).join(':')))&&row.user_id?' data-cloud-comment="1"':'');
- return '<div class="comment-item-wrap" data-comment-row="'+esc(key)+'"><div class="comment-item"'+lpAttrs+'>'+avatar(p,38)+'<span class="cmt-author"><b>'+esc(row.n||p.n||handle)+'</b><span class="comment-text">'+esc(row.t||row.body||'')+'</span><span class="comment-meta">Just now · <button class="comment-reply-trigger" data-act="commentReply" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" data-key="'+esc(key)+'">Reply</button></span></span><button class="comment-heart" data-act="commentHeart" data-key="'+esc(key)+'" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" aria-pressed="'+liked+'" aria-label="Like comment">'+ic('heart',18)+'<small>'+count+'</small></button></div><button class="comment-replies-link" data-act="commentReply" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" data-key="'+esc(key)+'">'+(replyCount?replyCount+' replies':'Reply')+'</button></div>';
+ const author=person(handle)||row.profile;
+ const authorLink=author?'<button class="comment-author-link" data-act="creator" data-id="'+esc(handle)+'" aria-label="Open @'+esc(handle)+' creator profile">'+avatar(p,38)+'<span class="cmt-author"><b>'+esc(row.n||p.n||handle)+'</b><span class="comment-username">@'+esc(handle)+'</span></span></button>':'<span class="comment-author-link">'+avatar(p,38)+'<span class="cmt-author"><b>'+esc(row.n||p.n||'Creator')+'</b><span class="comment-username">@'+esc(handle)+'</span></span></span>';
+ return '<div class="comment-item-wrap" data-comment-row="'+esc(key)+'"><div class="comment-item"'+lpAttrs+'>'+authorLink+'<span class="comment-body"><span class="comment-text">'+esc(row.t||row.body||'')+'</span><span class="comment-meta">Just now · <button class="comment-reply-trigger" data-act="commentReply" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" data-key="'+esc(key)+'">Reply</button></span></span><button class="comment-heart" data-act="commentHeart" data-key="'+esc(key)+'" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" aria-pressed="'+liked+'" aria-label="Like comment">'+ic('heart',18)+'<small>'+count+'</small></button></div><button class="comment-replies-link" data-act="commentReply" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" data-key="'+esc(key)+'">'+(replyCount?replyCount+' replies':'Reply')+'</button></div>';
 }
 function syncPostCommentCount(id,count){
  const p=S.posts.find(x=>String(x.id)===String(id));if(p){p.cm=Array.from({length:count},(_,i)=>p.cm?.[i]||{});}
@@ -1751,8 +1770,7 @@ async function showPostComments(id){
   const q=await sb.from('post_comments').select('id,post_id,user_id,body,created_at').eq('post_id',String(id)).order('created_at',{ascending:true});
   if(q.error){toast('Could not load comments: '+q.error.message);return}
   rows=q.data||[];
-  const ids=[...new Set(rows.map(x=>x.user_id).filter(Boolean))];
-  if(ids.length){const p=await sb.from('profiles').select('id,username,display_name').in('id',ids);(p.data||[]).forEach(x=>commentProfileCache[x.id]={h:x.username||'creator',n:x.display_name||x.username||'Creator',img:null})}
+  await cacheCommentProfiles(rows);
  }else{
   rows=(post.cm||[]).map(x=>({...x,body:x.body||x.t||'',user_id:x.user_id||null}));
  }
@@ -1765,7 +1783,7 @@ async function showPostComments(id){
 }
 async function showCommunityComments(type,id){
  const rows=communityRows.filter(x=>x.content_type===type&&x.content_id===String(id)&&x.action_type==='comment').sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
- const ids=[...new Set(rows.map(x=>x.user_id))];if(ids.length&&sb){const p=await sb.from('profiles').select('id,username,display_name,avatar_url').in('id',ids);(p.data||[]).forEach(x=>commentProfileCache[x.id]={h:x.username||'creator',n:x.display_name||x.username||'Creator',img:x.avatar_url||null})}
+ await cacheCommentProfiles(rows);
  const mapped=rows.map(x=>({...x,h:commentProfileCache[x.user_id]?.h||'creator',n:commentProfileCache[x.user_id]?.n||'Creator',profile:commentProfileCache[x.user_id]||null}));
  openModal('<div class="comment-head"><h2>Comments</h2><span class="comment-count">'+rows.length+'</span></div><div class="comment-list" id="community-comment-list">'+(mapped.map((x,i)=>commentRowHtml(x,i,'community:'+type+':'+id)).join('')||'<div class="comment-empty">Be the first to comment.</div>')+'</div>'+(cloudUser?'<div class="comment-compose"><div class="inline"><input id="community-comment-input" maxlength="1000" placeholder="Add a comment…" aria-label="Add a comment"><button class="comment-send" data-act="communityCommentAdd" data-type="'+type+'" data-id="'+esc(id)+'" aria-label="Post comment">'+ic('send',19)+'</button></div></div>':'<div class="comment-compose"><p class="sub">Sign in to join the conversation.</p></div>'));
  $('#modal').classList.add('comments-mode');
@@ -1801,6 +1819,12 @@ function composeModal(){
   <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="publish">Publish</button></div>`);
 }
 
+async function deleteCloudPostRow(id){
+ if(!cloudUser||!sb||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(id)))return true;
+ const q=await sb.from('posts').delete().eq('id',String(id)).eq('author_id',cloudUser.id);
+ if(q.error){toast('Could not delete post: '+q.error.message);return false}
+ return true;
+}
 /* actions */
 async function beginOAuth(provider){
  if(!sb){const e=$('#err');if(e)e.textContent='Authentication is unavailable. Reload and try again.';return}
@@ -1847,6 +1871,16 @@ async function loadCloudRelays(){
 }
 async function relayUserId(handle){if(!handle)return null;const q=await sb.from('profiles').select('id').eq('username',handle.toLowerCase()).maybeSingle();if(q.error)throw q.error;if(!q.data)throw new Error('That creator could not be found.');return q.data.id}
 async function relayMediaPath(){if(!S.fileUrl)return null;if(!cloudUser||!sb)throw new Error('Sign in to upload media.');return (await uploadDataUrlToBucket('vantoqe-posts',S.fileUrl,'jpg','image/jpeg')).path}
+async function loadCloudFollows(){
+ if(!sb||!cloudUser)return;
+ const q=await sb.from('follows').select('following_id').eq('follower_id',cloudUser.id);
+ if(q.error){console.warn('Could not load followed creators',q.error.message);return}
+ const ids=[...new Set((q.data||[]).map(x=>x.following_id).filter(Boolean))];
+ if(!ids.length){S.following=new Set();return}
+ const p=await sb.from('profiles').select('username').in('id',ids);
+ if(p.error){console.warn('Could not load followed creator names',p.error.message);return}
+ S.following=new Set((p.data||[]).map(x=>x.username).filter(Boolean));
+}
 async function finishCloudSignIn(user,meta={}){
  if(!user)return;
  cloudUser=user;
@@ -1870,6 +1904,7 @@ async function finishCloudSignIn(user,meta={}){
  if(!a){a={id:user.id,h:profile.username,loggedIn:true,profile:{n:profile.display_name,bio:profile.bio||'',sp:profile.creative_categories||['Creator'],link:profile.website||'',img:null},data:freshData()};S.accounts=[a];}
  a.h=profile.username;a.profile.n=profile.display_name;a.profile.bio=profile.bio||'';a.profile.sp=profile.creative_categories||['Creator'];a.profile.link=profile.website||'';a.profile.img=avatarUrl;a.profile.avatarPath=avatarPath;a.loggedIn=true;
  if(!a.data)a.data=freshData();
+ await loadCloudFollows();
  await refreshCloudReactions();await loadCloudStories();await loadCommunityInteractions();activate(a);await loadCloudRelays();await loadCloudRelayNotifications();scheduleCloudSave();toast('Welcome to Vantoqe, '+a.profile.n.split(' ')[0]);
 }
 async function refreshCloudReactions(){
@@ -1936,7 +1971,21 @@ const ACT={
  privacySet(d){const key=d.key;if(!['account','messages','profile','activity'].includes(key))return;S.privacy=S.privacy||{account:'Public',messages:'Everyone',profile:'Everyone',activity:true};S.privacy[key]=key==='activity'?d.id==='On':d.id;render();toast('Saved')},
  back(){if(S.stack.length){const r=S.stack.pop();S.route=r;render();window.scrollTo(0,0)}else go({name:'home'})},
  creator(d){if(!person(d.id)){toast('This account is no longer available.');return}go(d.id===ME.h?{name:'profile'}:{name:'creator',id:d.id},true)},
- async follow(d){const on=!S.following.has(d.id);if(cloudUser&&sb){const target=await relayUserId(d.id);if(!target)return toast('Creator not found.');const q=on?await sb.from('follows').insert({follower_id:cloudUser.id,following_id:target}):await sb.from('follows').delete().eq('follower_id',cloudUser.id).eq('following_id',target);if(q.error&&q.error.code!=='23505')return toast('Could not update follow: '+q.error.message);}on?S.following.add(d.id):S.following.delete(d.id);if(on&&!cloudUser)notifyAcct(d.id,`${ME.n} started following you.`);toast(on?'Following '+person(d.id).n:'Unfollowed');render()},
+ async follow(d){
+  const on=!S.following.has(d.id);
+  if(cloudUser&&sb){
+   try{
+    const target=await relayUserId(d.id);
+    if(!target){toast('Creator not found.');return}
+    const q=on?await sb.from('follows').insert({follower_id:cloudUser.id,following_id:target}):await sb.from('follows').delete().eq('follower_id',cloudUser.id).eq('following_id',target);
+    if(q.error&&!(on&&q.error.code==='23505')){toast('Could not update follow: '+q.error.message);return}
+   }catch(err){toast('Could not update follow: '+(err.message||'Please try again.'));return}
+  }
+  on?S.following.add(d.id):S.following.delete(d.id);
+  if(on&&!cloudUser)notifyAcct(d.id,`${ME.n} started following you.`);
+  toast(on?'Following '+(person(d.id)?.n||d.id):'Unfollowed');
+  render();
+ },
  async like(d){await toggleCloudReaction('post',d.id)},
 async communityLike(d){await communityToggle(d.type,d.id,'like')},
 async communityRepost(d){await communityToggle(d.type,d.id,'repost')},
@@ -2017,7 +2066,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
  svMute(){SV.muted=!SV.muted;document.querySelectorAll('#shorts video').forEach(v=>v.muted=SV.muted);refreshAllShorts()},
  async svLike(d){await toggleCloudReaction('short',d.id)}, 
  svSave(d){const on=!S.saved.has(d.id);on?S.saved.add(d.id):S.saved.delete(d.id);toast(on?'Saved':'Removed from saved');refreshShort(d.id)},
- svFollow(d){const on=!S.following.has(d.id);on?S.following.add(d.id):S.following.delete(d.id);if(on)notifyAcct(d.id,`${ME.n} started following you.`);document.querySelectorAll(`#shorts .svfol[data-id="${d.id}"]`).forEach(b=>b.textContent=on?'Following':'Follow')},
+ async svFollow(d){await ACT.follow({id:d.id});const label=S.following.has(d.id)?'Following':'Follow';document.querySelectorAll(`#shorts .svfol[data-id="${d.id}"]`).forEach(b=>b.textContent=label)},
  svShare(d){const s=S.shorts.find(x=>x.id===d.id);if(s)shareShort(s)},
  svCreator(d){closeModal();closeShorts();ACT.creator(d)},
  svComments(d){shortCommentsModal(d.id)},
@@ -2027,8 +2076,11 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   shortCommentsModal(d.id);refreshShort(d.id);
  },
  svDelete(d){openModal(`<h2>Delete this short?</h2><p class="sub" style="margin-bottom:18px">It will be removed for everyone. This can’t be undone.</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="svDoDelete" data-id="${esc(d.id)}">Delete</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`)},
- svDoDelete(d){
-  const i=S.shorts.findIndex(x=>x.id===d.id);if(i<0)return;S.shorts.splice(i,1);S.liked.delete(d.id);S.saved.delete(d.id);closeModal();toast('Short deleted');
+ async svDoDelete(d){
+  const i=S.shorts.findIndex(x=>x.id===d.id);if(i<0)return;
+  S.shorts.splice(i,1);S.liked.delete(d.id);S.saved.delete(d.id);closeModal();
+  if(cloudUser){clearTimeout(cloudTimer);await saveCloudNow()}else await saveNow();
+  toast('Short deleted');
   if(SV.on){if(S.shorts.length)openShorts((S.shorts[i]||S.shorts[i-1]).id);else closeShorts()}render();
  },
  newShort(){
@@ -2586,7 +2638,10 @@ editTurn(d){
  async doDel(d){
   const k=d.kind,id=d.id,pid=d.pid;
   if(k==='turn'){const r=RL(pid);if(r){const i=r.turns.findIndex(t=>t.id===id),t0=r.turns[i];if(i>=0&&(t0.by===ME.h||isOwner('relay',r))){if(!r.by)r.by=pOwner('relay',r);const rb=t0.by;r.turns.splice(i,1);if(r.done&&r.turns.length<r.max)r.done=false;if(i>=r.turns.length||!r.turns.length)r.passTo=null;if(rb!==ME.h)notifyAcct(rb,`${ME.n} removed your turn from “${r.title}”.`,{name:'relay',id:r.id});if(!r.turns.length){S.relays=S.relays.filter(x=>x.id!==pid);Object.assign(S,{route:{name:'calls'},stack:[],callsTab:'relays'})}else if(rb===ME.h&&!r.turns.some(t=>t.by===ME.h))S.badges=S.badges.filter(b=>b.ch!==pid)}}closeModal();toast('Deleted');render();return}
-  if(k==='post'){S.posts=S.posts.filter(x=>x.id!==id);S.saved.delete(id);S.liked.delete(id);S.openC.delete(id)}
+  if(k==='post'){
+   if(!await deleteCloudPostRow(id))return;
+   S.posts=S.posts.filter(x=>x.id!==id);S.saved.delete(id);S.liked.delete(id);S.openC.delete(id)
+  }
   else if(k==='comment'){const q=S.posts.find(x=>x.id===pid);if(q)q.cm=q.cm.filter(m=>m.id!==id)}
   else if(k==='call'){S.opps=S.opps.filter(o=>o.id!==id);S.deletedCalls.add(id)}
   else if(k==='request'){S.responded.delete(id)}
@@ -2594,7 +2649,9 @@ editTurn(d){
   else if(k==='collab'){S.collabs=S.collabs.filter(c=>c.id!==id)}
   else if(k==='note'){const n=S.notes.find(x=>x.id===id);if(n&&n.pending&&n.invId){const a=acctOf(n.from);if(a)a.data.invites=a.data.invites.filter(i=>i.id!==n.invId)}S.notes=S.notes.filter(x=>x.id!==id)}
   else if(k==='message'){const t=S.threads.find(x=>x.h===pid);if(t)t.msgs=t.msgs.filter(m=>m.id!==id);const a=acctOf(pid);if(a){const th=a.data.threads.find(x=>x.h===ME.h);if(th)th.msgs=th.msgs.filter(m=>m.id!==id)}}
-  closeModal();if(k==='call'){if(cloudUser){clearTimeout(cloudTimer);await saveCloudNow()}else await saveNow()}toast(k==='request'?'Request withdrawn':k==='note'?'Removed':'Deleted');render();
+  closeModal();
+  if(cloudUser){clearTimeout(cloudTimer);await saveCloudNow()}else await saveNow();
+  toast(k==='request'?'Request withdrawn':k==='note'?'Removed':'Deleted');render();
  },
  async goNote(d){const n=S.notes.find(x=>String(x.id)===String(d.id));if(!n)return;if(cloudUser&&sb&&n.targetType){await sb.from('notifications').update({is_read:true}).eq('id',d.id).eq('recipient_id',cloudUser.id);n.unread=0;}n.unread=0;S.activityDetail=null;if(n.targetType==='collaboration_request'&&n.targetId&&sb){const q=await sb.from('collaboration_requests').select('*').eq('id',n.targetId).maybeSingle();if(q.data)S.activityDetail=q.data;}go({name:'notification',id:d.id},true)},
  async respondCollabRequest(d){if(!cloudUser||!sb)return;const status=d.v==='accept'?'accepted':'declined';const q=await sb.from('collaboration_requests').update({status,updated_at:new Date().toISOString()}).eq('id',d.id).eq('recipient_id',cloudUser.id).eq('status','pending').select('id,sender_id,title').maybeSingle();if(q.error)return toast('Could not update request: '+q.error.message);if(!q.data)return toast('This request is no longer pending.');const msg=ME.n+' '+(status==='accepted'?'accepted':'declined')+' your collaboration request.';await sb.from('notifications').insert({recipient_id:q.data.sender_id,actor_id:cloudUser.id,notification_type:'collaboration_response',message:msg,target_type:'profile',target_id:cloudUser.id});if(S.activityDetail)S.activityDetail.status=status;const n=S.notes.find(x=>String(x.id)===String(S.route.id));if(n){n.pending=false;n.status=status==='accepted'?'Accepted':'Declined';}toast(status==='accepted'?'Collaboration accepted':'Request declined');render()},
@@ -2652,7 +2709,7 @@ editTurn(d){
   }catch(err){console.error('Profile save failed',err);$('#err').textContent='Could not save profile: '+(err.message||'Please try again.');if(b){b.disabled=false;b.textContent='Save changes'}}
  },
  people(d){peopleModal(d.id,d.kind)},
- pfollow(d){const on=!S.following.has(d.id);on?S.following.add(d.id):S.following.delete(d.id);if(on)notifyAcct(d.id,`${ME.n} started following you.`);peopleModal(d.h,d.kind);render()},
+ async pfollow(d){await ACT.follow({id:d.id});peopleModal(d.h,d.kind)},
  openPerson(d){closeModal();ACT.creator(d)},
  removePhoto(){S.rmPhoto=true;S.fileUrl=null;$('#prev').innerHTML=`<span class="av" style="width:84px;height:84px;background:linear-gradient(150deg,#B04BFF,#5B5BFF)">${ic('user',46)}</span>`;toast('Photo will be removed when you save')},
  pfCat(d){S.pfCat=d.id;render()},
@@ -2663,7 +2720,12 @@ editTurn(d){
   <div class="row wrap mt" style="gap:8px"><button class="btn sm ghost" data-act="saveW" data-id="${w.id}">${ic('bookmark',16)}${S.saved.has(w.id)?'Saved':'Save'}</button><button class="btn sm ghost" data-act="sharePost" data-id="${w.id}">${ic('share',16)}Share</button></div>`);
  },
  featureWork(d){const w=S.posts.find(p=>p.id===d.id);w.feat=w.feat?0:1;closeModal();toast(w.feat?'Featured':'Unfeatured');render()},
- deleteWork(d){S.posts=S.posts.filter(p=>p.id!==d.id);closeModal();toast('Deleted');render()},
+ async deleteWork(d){
+  if(!await deleteCloudPostRow(d.id))return;
+  S.posts=S.posts.filter(p=>p.id!==d.id);closeModal();
+  if(cloudUser){clearTimeout(cloudTimer);await saveCloudNow()}else await saveNow();
+  toast('Deleted');render();
+ },
  accounts(){accountsModal()},
  settings(){go({name:'settings'},true)},
  savedPage(){go({name:'saved'},true)},
