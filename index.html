@@ -2566,6 +2566,21 @@ async function loadCloudShorts(){
  mapped.forEach(x=>existing.set(String(x.id),{...existing.get(String(x.id)),...x}));
  S.shorts=[...mapped,...[...existing.values()].filter(x=>!mapped.some(y=>String(y.id)===String(x.id)))];
 }
+async function loadCloudProjects(){
+ if(!sb||!cloudUser)return;
+ const q=await sb.from('collab_projects').select('id,owner_id,title,brief,status,created_at,updated_at').order('created_at',{ascending:false}).limit(200);
+ if(q.error){console.warn('Collaboration projects could not be loaded',q.error.message);return}
+ const projects=q.data||[],ids=projects.map(x=>x.id);
+ const rr=ids.length?await sb.from('project_roles').select('id,project_id,role_name,creator_id,contribution,created_at').in('project_id',ids).order('created_at',{ascending:true}):{data:[],error:null};
+ if(rr.error){console.warn('Project roles could not be loaded',rr.error.message);return}
+ const userIds=[...new Set(projects.map(x=>x.owner_id).concat((rr.data||[]).map(x=>x.creator_id)).filter(Boolean))];
+ const pr=userIds.length?await sb.from('profiles').select('id,username').in('id',userIds):{data:[],error:null};
+ const handles=new Map((pr.data||[]).map(x=>[x.id,x.username]));
+ const mapped=projects.map(x=>({id:x.id,title:x.title,brief:x.brief,by:handles.get(x.owner_id)||x.owner_id,status:x.status,cloud:true,roles:(rr.data||[]).filter(r=>r.project_id===x.id).map(r=>({id:r.id,role:r.role_name,by:handles.get(r.creator_id)||null,c:r.contribution||null}))}));
+ const old=new Map((S.projects||[]).map(x=>[String(x.id),x]));
+ mapped.forEach(x=>old.set(String(x.id),x));
+ S.projects=[...mapped,...[...old.values()].filter(x=>!mapped.some(y=>String(y.id)===String(x.id)))];
+}
 async function loadCloudFollows(){
  if(!sb||!cloudUser)return;
  const q=await sb.from('follows').select('following_id').eq('follower_id',cloudUser.id);
@@ -2601,7 +2616,7 @@ async function finishCloudSignIn(user,meta={}){
  a.h=profile.username;a.profile.n=profile.display_name;a.profile.bio=profile.bio||'';a.profile.sp=profile.creative_categories||['Creator'];a.profile.link=profile.website||'';a.profile.img=avatarUrl;a.profile.avatarPath=avatarPath;a.loggedIn=true;
  if(!a.data)a.data=freshData();
  await loadCloudFollows();
- await loadCloudPosts();await loadCloudShorts();
+ await loadCloudPosts();await loadCloudShorts();await loadCloudProjects();
  await loadCloudMessaging();await startCloudMessagingRealtime();await startCloudPresence();
  await refreshCloudReactions();await loadCloudStories();await loadCommunityInteractions();activate(a);await loadCloudRelays();await loadCloudRelayNotifications();scheduleCloudSave();toast('Welcome to Vantoqe, '+a.profile.n.split(' ')[0]);
 }
@@ -2833,13 +2848,21 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   e.textContent='';const lb=document.createElement('label');lb.className='chip rolechk';lb.innerHTML=`<input type="checkbox" name="roles" value="${esc(name)}" data-type="${type}" checked>${esc(name)}`;
   $('#role-chips').appendChild(lb);i.value='';i.focus();
  },
- createProject(){
+ async createProject(){
   const e=$('#err'),title=$('#p-ttl').value.trim(),brief=$('#p-brief').value.trim(),inp=[...document.querySelectorAll('#modal input[name=roles]:checked')],sel=inp.map(i=>i.value);
   if(title.length<3){e.textContent='Give the project a title.';return}
   if(brief.length<10){e.textContent='Describe the idea in a sentence or two.';return}
   if(sel.length<2){e.textContent='Choose at least two roles.';return}
-  const x={id:'pj'+Date.now(),title,brief,by:ME.h,roles:inp.map((q,i)=>({id:'ro'+Date.now()+i,role:q.value,type:q.dataset.type||undefined,by:null,c:null}))};
-  S.projects.unshift(x);closeModal();S.callsTab='relays';toast('Project started');go({name:'project',id:x.id},true);
+  if(!cloudUser||!sb){e.textContent='Sign in to create a shared project.';return}
+  const b=$('#modal [data-act="createProject"]');b.disabled=true;b.textContent='Creating…';
+  try{
+   const created=await sb.from('collab_projects').insert({owner_id:cloudUser.id,title,brief,status:'open'}).select().single();
+   if(created.error)throw created.error;
+   const roleRows=await sb.from('project_roles').insert(inp.map(q=>({project_id:created.data.id,role_name:q.value,creator_id:null,contribution:null}))).select();
+   if(roleRows.error){await sb.from('collab_projects').delete().eq('id',created.data.id);throw roleRows.error}
+   const x={id:created.data.id,title,brief,by:ME.h,cloud:true,roles:(roleRows.data||[]).map((r,i)=>({id:r.id,role:r.role_name,type:inp[i]?.dataset.type||undefined,by:null,c:null}))};
+   S.projects.unshift(x);closeModal();S.callsTab='relays';toast('Project started');go({name:'project',id:x.id},true);
+  }catch(err){console.error('Project creation failed',err);e.textContent='Could not create the project: '+(err.message||'Please try again.');b.disabled=false;b.textContent='Start the project'}
  },
  takeRole(d){
   const x=PJ(d.id),r=x.roles.find(q=>q.id===d.r),R=RD(r);
@@ -2848,14 +2871,29 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   ${R.type==='image'?`${drop()}<div class="field"><label for="c-note">Note (optional)</label><input id="c-note" maxlength="80"></div>`:R.type==='text'?`<div class="field"><label for="c-text">Your writing</label><textarea id="c-text" maxlength="400" style="min-height:140px"></textarea></div>`:R.type==='video'?`<label class="drop" for="pvfile"><div id="pvprev" style="width:100%;display:grid;justify-items:center;gap:6px"><div class="ico">${ic('play',30)}</div><b>Choose a video</b></div><input id="pvfile" type="file" accept="video/mp4,video/webm,video/quicktime"></label><div class="field"><label for="c-title">Title</label><input id="c-title" maxlength="60"></div>`:`<label class="drop" for="afile"><div id="aprev" style="width:100%;display:grid;justify-items:center;gap:6px"><div class="ico">${ic('music',30)}</div><b>Choose an audio file</b></div><input id="afile" type="file" accept="audio/*"></label><div class="field"><label for="c-title">Title</label><input id="c-title" maxlength="60"></div>`}
   <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveRole" data-id="${x.id}" data-r="${r.id}">Add my part</button></div>`);
  },
- saveRole(d){
-  const x=PJ(d.id),r=x.roles.find(q=>q.id===d.r),R=RD(r),e=$('#err');
-  if(!S.activeId||r.by||pjMine(x)||isBlocked(x)||x.cancelled){e.textContent='This role isn’t available.';return}
-  let c;
-  if(R.type==='image'){if(!S.fileUrl){e.textContent='Choose an image first.';return}c={img:S.fileUrl,note:$('#c-note').value.trim()}}
+ async saveRole(d){
+  const x=PJ(d.id),r=x?.roles.find(q=>q.id===d.r),R=r&&RD(r),e=$('#err');
+  if(!x||!r||!S.activeId||r.by||pjMine(x)||isBlocked(x)||x.cancelled){e.textContent='This role isn’t available.';return}
+  if(!cloudUser||!sb||!x.cloud){e.textContent='This project is not connected to cloud storage. Refresh and try again.';return}
+  let c={},path=null;
+  if(R.type==='image'){if(!S.fileUrl){e.textContent='Choose an image first.';return}c={note:$('#c-note').value.trim()}}
   else if(R.type==='text'){const t=$('#c-text').value.trim();if(t.length<10){e.textContent='Write at least a sentence or two.';return}c={text:t}}
-  else if(R.type==='video'){if(!S.pvUrl){e.textContent='Choose a video first.';return}c={src:S.pvUrl,title:$('#c-title').value.trim()}}
-  else{if(!S.aUrl){e.textContent='Choose an audio file first.';return}c={src:S.aUrl,title:$('#c-title').value.trim()||'Soundtrack'}}
+  else if(R.type==='video'){if(!S.pvUrl||!S.pvUrl.startsWith('data:')){e.textContent='Wait for the video upload to finish reading, then try again.';return}c={title:$('#c-title').value.trim()}}
+  else{if(!S.aUrl||!S.aUrl.startsWith('data:')){e.textContent='Wait for the audio upload to finish reading, then try again.';return}c={title:$('#c-title').value.trim()||'Soundtrack'}}
+  const b=$('#modal [data-act="saveRole"]');if(b){b.disabled=true;b.textContent='Saving…'}
+  try{
+   if(R.type!=='text'){
+    const data=R.type==='image'?S.fileUrl:R.type==='video'?S.pvUrl:S.aUrl;
+    const blob=await (await fetch(data)).blob(),mime=blob.type||'application/octet-stream';
+    const bucket=R.type==='image'?'vantoqe-posts':R.type==='video'?'vantoqe-shorts':'vantoqe-audio';
+    const ext=mime.includes('webm')?'webm':mime.includes('quicktime')?'mov':mime.includes('mp4')?'mp4':mime.includes('png')?'png':mime.includes('webp')?'webp':mime.includes('mpeg')?'mp3':mime.includes('wav')?'wav':mime.includes('ogg')?'ogg':'jpg';
+    const saved=await uploadDataUrlToBucket(bucket,data,ext,mime);path=saved.path;
+    if(R.type==='image')c.img=saved.url;else c.src=saved.url;
+    c.media_path=path;c.media_type=mime;
+   }
+   const upd=await sb.from('project_roles').update({creator_id:cloudUser.id,contribution:c}).eq('id',r.id).is('creator_id',null).select().maybeSingle();
+   if(upd.error||!upd.data)throw upd.error||new Error('This role was just taken by someone else.');
+  }catch(err){if(path){const bucket=R.type==='image'?'vantoqe-posts':R.type==='video'?'vantoqe-shorts':'vantoqe-audio';await sb.storage.from(bucket).remove([path])}console.error('Project role save failed',err);e.textContent='Could not save your contribution: '+(err.message||'Please try again.');if(b){b.disabled=false;b.textContent='Add my part'}return}
   r.by=ME.h;r.c=c;r.at=fmt(new Date());
   const go2={name:'project',id:x.id},team=[...new Set([x.by,...pjPeople(x)])].filter(q=>q!==ME.h);
   if(pjDone(x)){
