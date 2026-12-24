@@ -644,7 +644,7 @@ const S={
   route:{name:'home'},stack:[],privacy:{account:'Public',messages:'Everyone',profile:'Everyone',activity:true},
   filter:'All work',filterOpen:false,liked:new Set(),saved:new Set(),openC:new Set(),
   following:new Set(['mayaokafor','kofimensah']),q:'',cat:'All',callsTab:'open',pay:'All',chTab:'entries',
-  admin:false,myVotes:new Set(),badges:[],collabs:[],responded:new Set(),file:null,fileUrl:null,pfCat:'All',
+  admin:false,myVotes:new Set(),badges:[],collabs:[],responded:new Set(),deletedCalls:new Set(),file:null,fileUrl:null,pfCat:'All',
   posts:[
    {id:'p1',by:'mayaokafor',cat:'Objects & craft',title:'Tri-branch vase',cap:'Cobalt glaze, fired twice because the first one cracked.',tags:['ceramics','cobalt'],likes:312,date:'Sep 8',art:{k:'vase',c:['#EADFCB','#D6C3A4','#2336B8']},cm:[{h:'kofimensah',t:'That blue. Wow.'}],feat:1},
    {id:'p2',by:'kofimensah',cat:'Photography',title:'Makola, 6:40pm',cap:'Gold hour behind the market. Everyone was heading home.',tags:['streetphotography','accra'],likes:128,date:'Dec 5',art:{k:'sun',c:['#F5CB5C','#E1503A','#FFF3C7']},cm:[],feat:1},
@@ -998,7 +998,7 @@ function vHome(){
   const mixed=list.map(postCard);
   return `  ${storiesRail()}
   ${shortsRail()}
-  ${homeCommunitySections()}
+
   <hr class="rule" style="margin-top:20px">
   <div class="row between" style="align-items:flex-start"><div><h2 class="sec">Your orbit</h2></div>
    <button class="chip" data-act="filterToggle" aria-expanded="${S.filterOpen}">${ic('filter',18)}${esc(S.filter)}</button></div>
@@ -1906,10 +1906,12 @@ async function toggleCloudReaction(type,id){
 function applyCloudState(o){
  if(!o||o.sig!==SEED_SIG)return;
  o=JSON.parse(JSON.stringify(o),jsonRev);
+ S.deletedCalls=o.deletedCalls instanceof Set?o.deletedCalls:new Set(o.deletedCalls||[]);
  const f=freshData();
  const accounts=Array.isArray(o.accounts)?o.accounts.filter(a=>a&&a.id===cloudUser?.id):[];
  S.accounts=accounts.map(a=>({...a,pass:undefined,loggedIn:true,data:{...f,...(a.data||{})}}));
  ['posts','shorts','relays','projects','ents','chs','opps','shared'].forEach(k=>{if(Array.isArray(o[k]))S[k]=o[k]});
+ S.opps=S.opps.filter(x=>!S.deletedCalls.has(x.id));
  rebuildShadows();
 }
 function cloudStateObject(){
@@ -2581,18 +2583,18 @@ editTurn(d){
   if(!T)return ACT.doDel(d);
   openModal(`<h2>${T[0]}</h2><p class="sub" style="margin-bottom:18px">${T[1]}</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="doDel" data-kind="${esc(d.kind)}" data-id="${esc(d.id||'')}" data-pid="${esc(d.pid||'')}">Delete</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`);
  },
- doDel(d){
+ async doDel(d){
   const k=d.kind,id=d.id,pid=d.pid;
   if(k==='turn'){const r=RL(pid);if(r){const i=r.turns.findIndex(t=>t.id===id),t0=r.turns[i];if(i>=0&&(t0.by===ME.h||isOwner('relay',r))){if(!r.by)r.by=pOwner('relay',r);const rb=t0.by;r.turns.splice(i,1);if(r.done&&r.turns.length<r.max)r.done=false;if(i>=r.turns.length||!r.turns.length)r.passTo=null;if(rb!==ME.h)notifyAcct(rb,`${ME.n} removed your turn from “${r.title}”.`,{name:'relay',id:r.id});if(!r.turns.length){S.relays=S.relays.filter(x=>x.id!==pid);Object.assign(S,{route:{name:'calls'},stack:[],callsTab:'relays'})}else if(rb===ME.h&&!r.turns.some(t=>t.by===ME.h))S.badges=S.badges.filter(b=>b.ch!==pid)}}closeModal();toast('Deleted');render();return}
   if(k==='post'){S.posts=S.posts.filter(x=>x.id!==id);S.saved.delete(id);S.liked.delete(id);S.openC.delete(id)}
   else if(k==='comment'){const q=S.posts.find(x=>x.id===pid);if(q)q.cm=q.cm.filter(m=>m.id!==id)}
-  else if(k==='call'){S.opps=S.opps.filter(o=>o.id!==id)}
+  else if(k==='call'){S.opps=S.opps.filter(o=>o.id!==id);S.deletedCalls.add(id)}
   else if(k==='request'){S.responded.delete(id)}
   else if(k==='entry'){const e=ENT(id);if(e){S.ents=S.ents.filter(x=>x.id!==id);S.myVotes.delete(id);if(!entries(e.ch).some(x=>x.by===ME.h))S.badges=S.badges.filter(b=>!(b.ch===e.ch&&b.t==='Participant'))}}
   else if(k==='collab'){S.collabs=S.collabs.filter(c=>c.id!==id)}
   else if(k==='note'){const n=S.notes.find(x=>x.id===id);if(n&&n.pending&&n.invId){const a=acctOf(n.from);if(a)a.data.invites=a.data.invites.filter(i=>i.id!==n.invId)}S.notes=S.notes.filter(x=>x.id!==id)}
   else if(k==='message'){const t=S.threads.find(x=>x.h===pid);if(t)t.msgs=t.msgs.filter(m=>m.id!==id);const a=acctOf(pid);if(a){const th=a.data.threads.find(x=>x.h===ME.h);if(th)th.msgs=th.msgs.filter(m=>m.id!==id)}}
-  closeModal();toast(k==='request'?'Request withdrawn':k==='note'?'Removed':'Deleted');render();
+  closeModal();if(k==='call'){if(cloudUser){clearTimeout(cloudTimer);await saveCloudNow()}else await saveNow()}toast(k==='request'?'Request withdrawn':k==='note'?'Removed':'Deleted');render();
  },
  async goNote(d){const n=S.notes.find(x=>String(x.id)===String(d.id));if(!n)return;if(cloudUser&&sb&&n.targetType){await sb.from('notifications').update({is_read:true}).eq('id',d.id).eq('recipient_id',cloudUser.id);n.unread=0;}n.unread=0;S.activityDetail=null;if(n.targetType==='collaboration_request'&&n.targetId&&sb){const q=await sb.from('collaboration_requests').select('*').eq('id',n.targetId).maybeSingle();if(q.data)S.activityDetail=q.data;}go({name:'notification',id:d.id},true)},
  async respondCollabRequest(d){if(!cloudUser||!sb)return;const status=d.v==='accept'?'accepted':'declined';const q=await sb.from('collaboration_requests').update({status,updated_at:new Date().toISOString()}).eq('id',d.id).eq('recipient_id',cloudUser.id).eq('status','pending').select('id,sender_id,title').maybeSingle();if(q.error)return toast('Could not update request: '+q.error.message);if(!q.data)return toast('This request is no longer pending.');const msg=ME.n+' '+(status==='accepted'?'accepted':'declined')+' your collaboration request.';await sb.from('notifications').insert({recipient_id:q.data.sender_id,actor_id:cloudUser.id,notification_type:'collaboration_response',message:msg,target_type:'profile',target_id:cloudUser.id});if(S.activityDetail)S.activityDetail.status=status;const n=S.notes.find(x=>String(x.id)===String(S.route.id));if(n){n.pending=false;n.status=status==='accepted'?'Accepted':'Declined';}toast(status==='accepted'?'Collaboration accepted':'Request declined');render()},
@@ -2883,7 +2885,7 @@ const jsonRev=(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?(Array.isArray(v.
 const isBlob=u=>typeof u==='string'&&u.startsWith('blob:');
 function stateText(){
   saveSession();
-  const o=JSON.parse(JSON.stringify({sig:SEED_SIG,activeId:S.activeId,accounts:S.accounts,posts:S.posts,shorts:S.shorts,relays:S.relays,projects:S.projects,ents:S.ents,chs:S.chs,opps:S.opps,shared:S.shared},jsonRep));
+  const o=JSON.parse(JSON.stringify({sig:SEED_SIG,activeId:S.activeId,accounts:S.accounts,posts:S.posts,shorts:S.shorts,relays:S.relays,projects:S.projects,ents:S.ents,chs:S.chs,opps:S.opps,deletedCalls:S.deletedCalls,shared:S.shared},jsonRep));
   o.accounts=(o.accounts||[]).map(a=>{const x={...a};delete x.pass;return x});
   o.shorts=o.shorts.filter(s=>!isBlob(s.url));
   o.shared=o.shared.filter(x=>!(x.media.type==='video'&&isBlob(x.media.src)));
