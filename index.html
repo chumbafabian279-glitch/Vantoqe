@@ -1949,8 +1949,8 @@ async function loadCloudConversation(conversationId){
    const mark=await sb.from('message_reads').upsert(receipts,{onConflict:'message_id,user_id'});
    if(mark.error)console.warn('Read receipts failed',mark.error.message);
    else if(thread)thread.unreadCount=0;
-   await sb.from('notifications').update({is_read:true}).eq('recipient_id',cloudUser.id).eq('target_type','conversation').eq('target_id',conversationId).eq('notification_type','message');
   }
+  await sb.from('notifications').update({is_read:true}).eq('recipient_id',cloudUser.id).eq('target_type','conversation').eq('target_id',conversationId).eq('notification_type','message');
  }catch(e){console.warn('Could not load messages',e.message||e);toast('Could not load this conversation. Please try again.')}
  finally{activeMessageLoad=null}
 }
@@ -1965,14 +1965,20 @@ async function ensureCloudConversation(handle){
  if(found.error){toast('Could not open conversation: '+found.error.message);return null}
  let conversation=found.data;
  if(!conversation){
-  const created=await sb.from('conversations').insert({created_by:cloudUser.id,direct_key:key}).select('id,updated_at,direct_key').single();
+  const newId=messageUUID();
+  const created=await sb.from('conversations').insert({id:newId,created_by:cloudUser.id,direct_key:key});
   if(created.error){
    if(created.error.code==='23505'){const retry=await sb.from('conversations').select('id,updated_at,direct_key').eq('direct_key',key).maybeSingle();conversation=retry.data}
    else{toast('Could not start conversation: '+created.error.message);return null}
-  }else conversation=created.data;
-  if(conversation){
-   const add=await sb.from('conversation_members').insert(ids.map(user_id=>({conversation_id:conversation.id,user_id})));
-   if(add.error&&add.error.code!=='23505'){console.warn('Conversation participants failed',add.error.message);toast('Could not add the conversation participant.');return null}
+  }else conversation={id:newId,direct_key:key,updated_at:new Date().toISOString()};
+ }
+ if(conversation){
+  const existingMembers=await sb.from('conversation_members').select('user_id').eq('conversation_id',conversation.id);
+  const existingIds=new Set((existingMembers.data||[]).map(x=>x.user_id));
+  const missingIds=ids.filter(id=>!existingIds.has(id));
+  if(missingIds.length){
+   const add=await sb.from('conversation_members').insert(missingIds.map(user_id=>({conversation_id:conversation.id,user_id})));
+   if(add.error){console.warn('Conversation participants failed',add.error.message);toast('Could not add the conversation participant.');return null}
   }
  }
  await loadCloudMessaging();
