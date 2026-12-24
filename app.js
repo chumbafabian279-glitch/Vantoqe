@@ -111,14 +111,14 @@ const CATART={'Photography':'sun','Digital art':'waves','Painting & drawing':'ar
 const S={
   route:{name:'home'},stack:[],
   filter:'All work',filterOpen:false,liked:new Set(),saved:new Set(),openC:new Set(),
-  following:new Set(['mayaokafor','kofimensah']),q:'',cat:'All',callsTab:'open',pay:'All',chTab:'entries',
+  following:new Set(),q:'',cat:'All',callsTab:'open',pay:'All',chTab:'entries',
   admin:false,myVotes:new Set(),badges:[],collabs:[],responded:new Set(),file:null,fileUrl:null,pfCat:'All',
   posts:[],
   chs:[],
   ents:[],
   opps:[],
   notes:[],
-  threads:[{h:'mayaokafor',msgs:[{me:0,t:'Your light studies are lovely. Open to a joint set on color and objects?'}]}]
+  threads:[]
 };
 const others=h=>PPL.filter(x=>x.h!==h&&!x.acct);
 const acctFollowers=h=>S.accounts.filter(a=>a.id!==S.activeId&&a.h!==h&&a.data.following.has(h)).map(a=>person(a.h)).filter(Boolean);
@@ -131,8 +131,7 @@ const SESSION_KEYS=['following','myVotes','badges','collabs','liked','saved','op
 const snapshot=()=>{const d={};SESSION_KEYS.forEach(k=>d[k]=S[k]);return d};
 const freshData=()=>({following:new Set(),myVotes:new Set(),badges:[],collabs:[],liked:new Set(),saved:new Set(),openC:new Set(),responded:new Set(),threads:[],notes:[{id:'n'+Date.now(),t:'info',text:'Welcome to Vantoqe. Post your first piece to start your portfolio.',unread:1,ago:'now'}],admin:false,invites:[]});
 S.invites=[];
-S.accounts=[{id:'a1',h:ME.h,pass:'vantoqe123',loggedIn:true,profile:{n:ME.n,bio:ME.bio,sp:ME.sp,link:ME.link,img:null},data:snapshot()}];
-S.activeId='a1';S.auth=null;
+S.accounts=[];S.activeId=null;S.auth=null;
 S.posts.forEach(p=>p.cm.forEach((m,i)=>{if(!m.id)m.id=p.id+'c'+i}));S.threads.forEach(t=>t.msgs.forEach((m,i)=>{if(!m.id)m.id='m'+i}));
 const acctOf=h=>S.accounts.find(a=>a.h===h&&a.id!==S.activeId);
 const computeF=h=>S.accounts.filter(a=>a.id!==S.activeId&&a.h!==h&&a.data.following.has(h)).length;
@@ -158,61 +157,12 @@ function enterGuest(){
 function promptJoin(what){
   openModal(`<h2>Join vantoqe.</h2><p class="sub" style="margin-bottom:18px">Create a free account to ${what}.</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="goAuth" data-id="up">Create account</button><button class="btn ghost block" data-act="goAuth" data-id="in">Sign in</button><button class="btn ghost block" data-act="closeModal" style="border:0">Keep browsing</button></div>`);
 }
-S.accounts[0].loggedIn=true;loadSession(S.accounts[0]);rebuildShadows();
+enterGuest();
 /* Pass the Piece: creators build one piece together, a turn at a time */
-S.shorts=[
- {id:'v1',by:'mayaokafor',clip:'c1',dur:4,cap:'Throwing the cobalt vase, start to finish.',tags:['ceramics','wheel'],likes:428,cm:[{id:'vc1',h:'kofimensah',t:'The wobble near the end is so satisfying.'}]},
- {id:'v2',by:'kofimensah',clip:'c2',dur:4,cap:'Chasing the last light at Makola.',tags:['goldenhour','accra'],likes:213,cm:[]},
- {id:'v3',by:'amaradiallo',clip:'c3',dur:4,cap:'Four a.m. thoughts, one line at a time.',tags:['poetry'],likes:96,cm:[{id:'vc2',h:'nanaamoah',t:'Reading it again.'}]},
- {id:'v4',by:'tendaimoyo',clip:'c4',dur:4,cap:'A pattern that breathes. Bakery branding in motion.',tags:['pattern','motion'],likes:71,cm:[]},
- {id:'v5',by:'zurikamau',clip:'c5',dur:4,cap:'The lagoon, as I keep painting it.',tags:['digitalpainting'],likes:154,cm:[]}
-];
-S.relays=[
- {id:'r4',title:'Rooms we left',kind:'words',max:4,passTo:'chumbafabian',done:false,turns:[{id:'t401',by:'lindiwed',text:'The light stayed longer than the people did.',at:'Dec 8'}]},
- {id:'r1',title:'Letters to the harbour',kind:'words',max:5,passTo:null,done:false,turns:[
-  {id:'t101',by:'amaradiallo',text:'The harbour kept every letter I never sent.',at:'Dec 4'},
-  {id:'t102',by:'nanaamoah',text:'Some were addressed to men who had already sailed.',at:'Dec 5'},
-  {id:'t103',by:'kofimensah',text:'At dawn the gulls read them aloud to the fishermen.',at:'Dec 7'},
-  {id:'t104',by:'chumbafabian',text:'The only reply came folded inside a boat.',at:'Dec 9',sugg:[{id:'sg1',by:'amaradiallo',text:'The only reply arrived folded inside a small paper boat.',note:'A little more rhythm?',at:'Dec 10'}]}]},
- {id:'r2',title:'Blue things, Lagos',kind:'image',max:4,passTo:null,done:false,turns:[
-  {id:'t201',by:'mayaokafor',art:{k:'vase',c:['#EADFCB','#D6C3A4','#2336B8']},note:'A cobalt vase to begin.',at:'Dec 3'},
-  {id:'t202',by:'sadebello',art:{k:'portrait',c:['#D9D0EA','#2336B8','#2A2142']},note:'Blue scarf, Mile 12.',at:'Dec 5'},
-  {id:'t203',by:'lindiwed',art:{k:'arch',c:['#F4C9BA','#2336B8','#2A2142']},note:'A doorway the colour of evening.',at:'Dec 7'}]},
- {id:'r3',title:'Market song',kind:'words',max:4,passTo:null,done:true,turns:[
-  {id:'t301',by:'zurikamau',text:'Mangoes stacked like small suns on the table.',at:'Nov 20'},
-  {id:'t302',by:'tendaimoyo',text:'The scale sings when the bargaining begins.',at:'Nov 21'},
-  {id:'t303',by:'lindiwed',text:'A grandmother laughs, and the price falls anyway.',at:'Nov 23'},
-  {id:'t304',by:'amaradiallo',text:'By dusk the whole street smells of oranges and rain.',at:'Nov 24'}]}
-];
-S.projects=[
- {id:'pj1',title:'Lagos rooftop, 6am',brief:'One morning on a rooftop, told with a photograph, a few lines, a drawing and a soundtrack.',by:'kofimensah',roles:[
-  {id:'ro11',role:'Photographer',by:'kofimensah',c:{art:{k:'sun',c:['#F5CB5C','#E1503A','#FFF3C7']},note:'First light over the antennas.'},at:'Dec 8'},
-  {id:'ro12',role:'Writer',by:'amaradiallo',c:{text:'The city hums before it speaks. Somewhere below, a kettle begins its small argument with the morning.'},at:'Dec 9'},
-  {id:'ro13',role:'Illustrator',by:null,c:null},
-  {id:'ro14',role:'Musician',by:null,c:null}]},
- {id:'pj3',title:'Salt, a small story',brief:'A tiny story about salt, with a cover design and a theme tune.',by:'tendaimoyo',roles:[
-  {id:'ro31',role:'Designer',by:'tendaimoyo',c:{art:{k:'grid',c:['#F6E4B6','#E1503A','#2A2142'],s:4},note:'Cover pattern, grains and waves.'},at:'Dec 6'},
-  {id:'ro32',role:'Writer',by:null,c:null},
-  {id:'ro33',role:'Musician',by:null,c:null}]},
- {id:'pj2',title:'Harmattan',brief:'The dry wind season, in four voices.',by:'sadebello',roles:[
-  {id:'ro21',role:'Photographer',by:'sadebello',c:{art:{k:'portrait',c:['#F4C9BA','#E1503A','#2A2142']},note:'Dust in the afternoon light.'},at:'Nov 18'},
-  {id:'ro22',role:'Illustrator',by:'lindiwed',c:{art:{k:'arch',c:['#F6E4B6','#7A4B8C','#2A2142']},note:'A doorway left open to the wind.'},at:'Nov 20'},
-  {id:'ro23',role:'Writer',by:'nanaamoah',c:{text:'Every year the sky turns the colour of old paper, and the whole street writes its name on the windows.'},at:'Nov 22'},
-  {id:'ro24',role:'Musician',by:'zurikamau',c:{src:window.AUDIO.a1,title:'Harmattan theme'},at:'Nov 25'}]}
-];
-S.shared=[
- {id:'sh1',title:'Rooftop, golden hour',note:'Add anything: words, a drawing, a sticker, a colour mood.',by:'kofimensah',media:{type:'image',art:{k:'sun',c:['#F5CB5C','#E1503A','#FFF3C7']}},done:false,layers:[
-  {id:'ly1',type:'filter',name:'Warm',by:'tendaimoyo',at:'Dec 9'},
-  {id:'ly2',type:'text',text:'Four a.m. thoughts',x:50,y:22,size:7,color:'#FFFFFF',by:'amaradiallo',at:'Dec 9'},
-  {id:'ly3',type:'draw',by:'zurikamau',at:'Dec 10',strokes:[{color:'#F5CB5C',w:1.6,pts:'8,108 22,100 36,110 50,100 64,110 78,100 92,108'}]},
-  {id:'ly4',type:'sticker',emoji:'🌅',x:80,y:30,size:14,by:'mayaokafor',at:'Dec 10'}]},
- {id:'sh2',title:'Last light at the market',note:'',by:'mayaokafor',media:{type:'video',clip:'c2'},done:false,layers:[
-  {id:'ly5',type:'text',text:'Makola, 6:40pm',x:50,y:112,size:8,color:'#FFFFFF',by:'kofimensah',at:'Dec 11'}]}
-];
-S.shared.push({id:'sh3',title:'My studio window',note:'Add anything you like.',by:'chumbafabian',media:{type:'image',art:{k:'arch',c:['#F6E4B6','#7A4B8C','#2A2142']}},done:false,layers:[
-  {id:'ly6',type:'text',text:'Soft light today',x:50,y:20,size:7,color:'#FFFFFF',by:'tendaimoyo',at:'Dec 10'},
-  {id:'ly7',type:'sticker',emoji:'🌿',x:20,y:100,size:14,by:'amaradiallo',at:'Dec 11'},
-  {id:'ly8',type:'draw',by:'zurikamau',at:'Dec 11',strokes:[{color:'#F5CB5C',w:1.6,pts:'10,110 30,104 50,112 70,104 90,110'}]}]});
+S.shorts=[];
+S.relays=[];
+S.projects=[];
+S.shared=[];
 const RL=id=>S.relays.find(r=>r.id===id);
 const lastTurn=r=>r.turns[r.turns.length-1];
 const PIECE=(k,id)=>k==='shared'?S.shared.find(x=>x.id===id):k==='relay'?S.relays.find(x=>x.id===id):S.projects.find(x=>x.id===id);
