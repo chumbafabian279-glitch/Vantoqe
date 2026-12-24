@@ -699,6 +699,21 @@ const followersOf=h=>{let l=isAcct(h)?[]:others(h).filter((x,i)=>(x.h.length+h.l
 const followingOf=h=>{if(h===ME.h)return PPL.filter(x=>S.following.has(x.h));const a=S.accounts.find(x=>x.h===h&&x.id!==S.activeId);if(a)return [...a.data.following].map(person).filter(Boolean);return others(h).filter((x,i)=>(x.h.length*2+h.length+i)%2===0)};
 
 /* accounts: several people can use the app on one device */
+const DEVICE_ACCOUNTS_KEY='vantoqe-device-accounts-v1';
+function readDeviceAccounts(){
+ try{const v=JSON.parse(localStorage.getItem(DEVICE_ACCOUNTS_KEY)||'[]');return Array.isArray(v)?v.filter(a=>a&&a.id&&a.h):[]}catch(e){return[]}
+}
+function rememberDeviceAccount(profile,id){
+ if(!profile||!id)return;
+ const list=readDeviceAccounts().filter(a=>a.id!==id);
+ list.unshift({id,h:profile.username,n:profile.display_name||profile.username,img:profile.avatar_path?sb.storage.from('vantoqe-avatars').getPublicUrl(profile.avatar_path).data.publicUrl:null,avatarPath:profile.avatar_path||null});
+ try{localStorage.setItem(DEVICE_ACCOUNTS_KEY,JSON.stringify(list.slice(0,12)))}catch(e){console.warn('Could not save device account list',e)}
+}
+function deviceAccountRows(){
+ const rows=readDeviceAccounts();
+ if(cloudUser&&!rows.some(a=>a.id===cloudUser.id))rows.unshift({id:cloudUser.id,h:ME.h,n:ME.n,img:ME.img});
+ return rows;
+}
 const SESSION_KEYS=['following','myVotes','badges','collabs','liked','saved','openC','responded','threads','notes','admin','invites'];
 const snapshot=()=>{const d={};SESSION_KEYS.forEach(k=>d[k]=S[k]);return d};
 const freshData=()=>({following:new Set(),myVotes:new Set(),badges:[],collabs:[],liked:new Set(),saved:new Set(),openC:new Set(),responded:new Set(),threads:[],notes:[{id:'n'+Date.now(),t:'info',text:'Welcome to Vantoqe. Post your first piece to start your portfolio.',unread:1,ago:'now'}],admin:false,invites:[]});
@@ -951,9 +966,10 @@ function vPrivacy(){
 }
 
 function accountsModal(){
-  openModal(`<h2>Accounts</h2><p class="sub" style="margin-bottom:14px">Switch between accounts on this device.</p>
-  <div class="gap" style="gap:8px">${S.accounts.map(a=>{const act=a.id===S.activeId;return `<div class="row" style="gap:10px"><span class="who" style="flex:1">${avatar(act?ME:person(a.h),46)}<span class="wt"><b>${esc(act?ME.n:a.profile.n)}</b><span class="hd"><span class="hl">@${a.h}</span></span></span></span>${act?'<span class="pill mint">Active</span>':`<button class="btn sm ${a.loggedIn?'':'ghost'}" data-act="pickAcct" data-id="${a.id}">Switch</button>`}</div>`}).join('')}</div>
-  <div class="gap mt2" style="gap:10px"><button class="btn ghost block" data-act="addAccount">${ic('plus',18)}Add another account</button><button class="btn ghost block" data-act="logout">Log out of @${ME.h}</button></div>`);
+ const rows=deviceAccountRows();
+ openModal(`<h2>Switch accounts</h2><p class="sub" style="margin-bottom:14px">Choose an account saved on this device.</p>
+ <div class="gap" style="gap:8px">${rows.length?rows.map(a=>{const active=a.id===cloudUser?.id;const p={h:a.h,n:a.n||a.h,img:a.img||null};return `<div class="row" style="gap:10px"><span class="who" style="flex:1">${avatar(p,46)}<span class="wt"><b>${esc(p.n)}</b><span class="hd"><span class="hl">@${esc(a.h)}</span></span></span></span>${active?'<span class="pill mint">Active</span>':`<button class="btn sm" data-act="pickAcct" data-id="${esc(a.id)}">Switch</button>`}</div>`}).join(''):'<div class="empty"><p>No other accounts saved on this device yet.</p></div>'}</div>
+ <div class="gap mt2" style="gap:10px"><button class="btn ghost block" data-act="addAccount">${ic('plus',18)}Add another account</button>${cloudUser?'<button class="btn ghost block" data-act="logout">Log out of @'+esc(ME.h)+'</button>':''}</div>`);
 }
 
 /* home */
@@ -1900,8 +1916,9 @@ async function finishCloudSignIn(user,meta={}){
  if(cloud?.state){try{const o=typeof cloud.state==='string'?JSON.parse(cloud.state):cloud.state;applyCloudState(o);}catch(err){console.warn('Could not restore cloud state',err)}}
  const avatarPath=profile.avatar_path||null;
  const avatarUrl=avatarPath?sb.storage.from('vantoqe-avatars').getPublicUrl(avatarPath).data.publicUrl:null;
+ rememberDeviceAccount(profile,user.id);
  let a=S.accounts.find(x=>x.id===user.id);
- if(!a){a={id:user.id,h:profile.username,loggedIn:true,profile:{n:profile.display_name,bio:profile.bio||'',sp:profile.creative_categories||['Creator'],link:profile.website||'',img:null},data:freshData()};S.accounts=[a];}
+ if(!a){a={id:user.id,h:profile.username,loggedIn:true,profile:{n:profile.display_name,bio:profile.bio||'',sp:profile.creative_categories||['Creator'],link:profile.website||'',img:null},data:freshData()};S.accounts=[...S.accounts,a];}
  a.h=profile.username;a.profile.n=profile.display_name;a.profile.bio=profile.bio||'';a.profile.sp=profile.creative_categories||['Creator'];a.profile.link=profile.website||'';a.profile.img=avatarUrl;a.profile.avatarPath=avatarPath;a.loggedIn=true;
  if(!a.data)a.data=freshData();
  await loadCloudFollows();
@@ -2734,9 +2751,12 @@ editTurn(d){
  goAuth(d){closeModal();S.auth={mode:d.id};render();window.scrollTo(0,0)},
  addAccount(){closeModal();S.auth={mode:'in',adding:true};render();window.scrollTo(0,0)},
  pickAcct(d){
-  closeModal();const a=S.accounts.find(x=>x.id===d.id);if(!a)return;
-  if(a.loggedIn){activate(a);toast('Switched to @'+a.h)}
-  else{S.auth={mode:'in',prefill:a.h,adding:!!(S.auth&&S.auth.adding)||!!S.activeId};render();setTimeout(()=>{const f=$('#a-pass');if(f)f.focus()},0)}
+  const a=deviceAccountRows().find(x=>x.id===d.id);if(!a)return;
+  if(a.id===cloudUser?.id){closeModal();toast('You are already using @'+a.h);return}
+  closeModal();
+  S.auth={mode:'in',prefill:a.h,adding:true};
+  render();window.scrollTo(0,0);
+  setTimeout(()=>{const f=$('#a-pass');if(f)f.focus()},0);
  },
  switchAcc(d){ACT.pickAcct(d)},
  async sendRecoveryEmail(){
