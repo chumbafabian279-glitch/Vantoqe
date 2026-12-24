@@ -1141,9 +1141,7 @@ function vAuth(){
    <div class="field"><label for="a-pass">Password</label><div class="password-control"><input id="a-pass" type="password" autocomplete="${up?'new-password':'current-password'}" data-enter="${up?'signUp':'signIn'}"><button class="password-toggle" type="button" data-act="togglePassword" aria-label="Show password" aria-pressed="false">Show</button></div>${up?'<span class="hint">At least 8 characters.</span>':''}</div>
    <p class="err" id="err" role="alert"></p>
    <button class="btn block lift" data-act="${up?'signUp':'signIn'}">${up?'Create account':'Log in'}</button>
-   <div style="display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--mut);font-size:12px"><span style="height:1px;background:var(--line);flex:1"></span>OR CONTINUE WITH<span style="height:1px;background:var(--line);flex:1"></span></div>
-   <button class="btn block" style="border:1px solid var(--line);background:var(--card);margin-bottom:9px" data-act="oauthGoogle">Continue with Google</button>
-   <button class="btn block" style="border:1px solid var(--line);background:var(--card)" data-act="oauthApple">Continue with Apple</button>
+
   </div>
   ${!up&&S.accounts.length?`<h2 class="sec mt2" style="font-size:22px">On this device</h2><div class="mt">${S.accounts.map(x=>`<button class="card th" data-act="pickAcct" data-id="${x.id}">${avatar(x.id===S.activeId?ME:person(x.h),48)}<span class="wt"><b>${esc(x.profile.n)}</b><span class="hd"><span class="hl">@${x.h}</span></span></span><span class="pill ${x.loggedIn?'mint':''}" style="margin-left:auto">${x.loggedIn?'Continue':'Log in'}</span></button>`).join('')}</div>`:''}
   <p class="mt2" style="text-align:center"><button class="btn ghost" data-act="authCancel">${S.activeId?'Cancel':'Keep browsing'}</button></p>
@@ -3571,8 +3569,6 @@ editTurn(d){
   if(sessionError){e.textContent='Your account was created, but login could not be completed. Please log in with your username and password.';return}
   await finishCloudSignIn(sessionData.user||data.user,{username:u,display_name:n});
  },
- async oauthGoogle(){await beginOAuth('google')},
- async oauthApple(){await beginOAuth('apple')},
  async logout(){
   saveSession();if(sb){await sb.auth.signOut();cloudUser=null;}const a=S.accounts.find(x=>x.id===S.activeId);if(a)a.loggedIn=false;
   S.activeId=null;enterGuest();rebuildShadows();closeModal();S.auth=null;render();window.scrollTo(0,0);toast('Logged out');
