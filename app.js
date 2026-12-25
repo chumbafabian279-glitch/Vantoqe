@@ -866,15 +866,48 @@ function peopleModal(h,kind){
   ${list.length?`<div class="gap" style="gap:8px">${list.map(p=>`<div class="row" style="gap:10px"><button class="who" style="flex:1" data-act="openPerson" data-id="${p.h}">${avatar(p,46)}<span class="wt"><b>${nm(p)}</b><span class="hd"><span class="hl">@${p.h}</span></span></span></button>${p.me?'<span class="sub">You</span>':`<button class="btn sm ${S.following.has(p.h)?'following':''}" data-act="pfollow" data-id="${p.h}" data-h="${h}" data-kind="${kind}">${S.following.has(p.h)?'Following':'Follow'}</button>`}</div>`).join('')}</div>${more?`<p class="sub mt">and ${fol(more)} more</p>`:''}`:`<div class="empty"><h3 style="font-size:24px">${isF?'No followers yet.':'Not following anyone yet.'}</h3><p>${isF?'Share your portfolio and post your work to be found.':'Find creators in Explore.'}</p></div>`}`;
   if(m&&$('#modal').classList.contains('on'))m.innerHTML=`<button class="ibtn x" data-act="closeModal" aria-label="Close">${ic('x',22)}</button>`+html;else openModal(html);
 }
+function creationMenu(){
+  openModal(`<div class="creation-menu">
+    <p class="eyebrow">MAKE SOMETHING</p><h2>Create</h2>
+    <p class="creation-intro">Choose what you'd like to share with the Vantoqe community.</p>
+    <div class="creation-options">
+      <button class="create-option" data-act="createPost">
+        <span class="create-icon post-icon">${ic('image',25)}</span>
+        <span class="create-copy"><b>Create a post</b><small>Share a photo, artwork or writing</small></span><span class="create-arrow">${ic('chev',18)}</span>
+      </button>
+      <button class="create-option" data-act="newShort">
+        <span class="create-icon short-icon">${ic('play',25)}</span>
+        <span class="create-copy"><b>Create a Short</b><small>Share a vertical video</small></span><span class="create-arrow">${ic('chev',18)}</span>
+      </button>
+      <button class="create-option" data-act="goLive">
+        <span class="create-icon live-icon">${ic('volume',25)}</span>
+        <span class="create-copy"><b>Go live</b><small>Broadcast to your audience</small></span><span class="create-arrow">${ic('chev',18)}</span>
+      </button>
+    </div>
+  </div>`);
+}
 function composeModal(){
   S.file=null;S.fileUrl=null;
-  openModal(`<h2>Put it in the world.</h2><p class="sub" style="margin-bottom:16px">Share a photograph, artwork, or a piece of writing.</p>
-  <div class="seg" style="margin-bottom:16px"><button aria-pressed="true">Photo or writing</button><button data-act="newShort" aria-pressed="false">Short video</button></div>
-  <div class="gap">${drop()}
-  <div class="field"><label for="p-title">Title</label><input id="p-title" maxlength="60" placeholder="Name this piece"></div>
-  <div class="field"><label for="p-cap">Caption</label><textarea id="p-cap" maxlength="400" placeholder="Write a caption…"></textarea></div>
-  <div class="field"><label for="p-cat">Category</label><select id="p-cat">${catOpts('Photography')}</select></div>
-  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="publish">Publish</button></div>`);
+  openModal(`<div class="creation-form">
+    <p class="eyebrow">SHARE YOUR WORK</p><h2>Create a post</h2>
+    <p class="creation-intro">Give your work a place to be seen.</p>
+    ${drop()}
+    <div class="field"><label for="p-title">Title</label><input id="p-title" maxlength="60" placeholder="Name this piece"></div>
+    <div class="field"><label for="p-cap">Caption</label><textarea id="p-cap" maxlength="400" placeholder="Tell people about your work…"></textarea></div>
+    <div class="field"><label for="p-cat">Category</label><select id="p-cat">${catOpts('Photography')}</select></div>
+    <p class="err" id="err" role="alert"></p><button class="btn block lift creation-submit" data-act="publish">Publish</button>
+  </div>`);
+}
+function liveSetupModal(){
+  openModal(`<div class="creation-form live-setup">
+    <p class="eyebrow">CONNECT WITH YOUR COMMUNITY</p><h2>Go live</h2>
+    <p class="creation-intro">Set up your broadcast before inviting viewers in.</p>
+    <div class="live-preview"><span class="live-orbit">${ic('volume',42)}</span><span class="live-tag"><i></i> LIVE BROADCAST</span></div>
+    <div class="field"><label for="live-title">Live title</label><input id="live-title" maxlength="100" placeholder="What are you sharing?"></div>
+    <div class="field"><label for="live-audience">Who can watch?</label><select id="live-audience"><option value="followers">Followers only</option><option value="public">Everyone</option></select></div>
+    <p class="live-note">${ic('users',18)} <span>Your audience setting controls who can see your live session.</span></p>
+    <p class="err" id="err" role="alert"></p><button class="btn block lift creation-submit" data-act="startLive">Start live</button>
+  </div>`);
 }
 
 /* actions */
@@ -892,7 +925,10 @@ const ACT={
  setCat(d){S.cat=d.id;render()},
  suggest(d){S.q=d.id;render()},
  clearSearch(){S.q='';S.cat='All';render()},
- compose(){composeModal()},
+ compose(){creationMenu()},
+ createPost(){composeModal()},
+ goLive(){liveSetupModal()},
+ startLive(){const title=$('#live-title').value.trim(),e=$('#err');if(!title){e.textContent='Add a title for your live session.';return}e.textContent='Live broadcasting is not connected to this screen yet. The setup is ready, but the LiveKit start flow still needs to be wired.';},
  publish(){
   const t=$('#p-title').value.trim(),cap=$('#p-cap').value.trim(),cat=$('#p-cat').value,e=$('#err');
   if(t.length<2){e.textContent='Add a title.';return}
@@ -925,11 +961,13 @@ const ACT={
  },
  newShort(){
   S.vUrl=null;S.vDur=0;S.vType='';
-  openModal(`<h2>Put it in the world.</h2>
-  <div class="seg" style="margin-bottom:16px"><button data-act="compose" aria-pressed="false">Photo or writing</button><button aria-pressed="true">Short video</button></div>
-  <div class="gap"><label class="drop" for="vfile"><div id="vprev" style="width:100%;display:grid;justify-items:center;gap:6px"><div class="ico">${ic('play',30)}</div><b>Choose a video</b></div><input id="vfile" type="file" accept="video/mp4,video/webm,video/quicktime"></label>
-  <div class="field"><label for="v-cap">Caption</label><textarea id="v-cap" maxlength="200" placeholder="Say something about it…" style="min-height:80px"></textarea></div>
-  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="postShort">Post short</button></div>`);
+  openModal(`<div class="creation-form short-creation">
+    <p class="eyebrow">VIDEO STORYTELLING</p><h2>Create a Short</h2>
+    <p class="creation-intro">Choose a vertical video and add a little context.</p>
+    <label class="drop short-drop" for="vfile"><div id="vprev" style="width:100%;display:grid;justify-items:center;gap:8px"><div class="ico">${ic('play',30)}</div><b>Choose a video</b><span class="sub">MP4, WebM or MOV · up to 60 seconds</span></div><input id="vfile" type="file" accept="video/mp4,video/webm,video/quicktime"></label>
+    <div class="field"><label for="v-cap">Caption</label><textarea id="v-cap" maxlength="200" placeholder="Say something about your Short…"></textarea></div>
+    <p class="err" id="err" role="alert"></p><button class="btn block lift creation-submit" data-act="postShort">Post Short</button>
+  </div>`);
  },
  postShort(){
   const e=$('#err');if(!S.vUrl){e.textContent='Choose a video first.';return}
