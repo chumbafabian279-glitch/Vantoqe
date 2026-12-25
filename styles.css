@@ -314,3 +314,19 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 @keyframes vantoqeSlideInFromRight{from{opacity:.65;transform:translateX(34px)}to{opacity:1;transform:translateX(0)}}
 @keyframes vantoqeSlideInFromLeft{from{opacity:.65;transform:translateX(-34px)}to{opacity:1;transform:translateX(0)}}
 @media(prefers-reduced-motion:reduce){#view.swipe-next>*,#view.swipe-prev>*{animation:none}}
+
+
+/* Vantoqe: hide visible scrollbar tracks and thumbs throughout the app.
+   Scrolling and touch/trackpad gestures remain fully functional. */
+* {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+*::-webkit-scrollbar,
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-thumb {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
