@@ -3065,11 +3065,9 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   ${!all.length?'<p class="sub">You haven’t added anything here yet.</p>':''}`);
  },
  stFilter(d){S.stF=d.id;render()},
- newLive(){
-  openModal(`<div class="gap"><div class="row" style="align-items:center;gap:10px">${ic('video',24)}<h2>Go live</h2></div><p class="sub">Live streaming is not connected yet, so broadcasts cannot start at this time. This option will open the live setup once the streaming service is connected.</p><p class="sub">Your live audience will follow your account privacy setting.</p><button class="btn block ghost" data-act="closeModal">Close</button></div>`);
- },
+
  addMenu(){
-  const O=[['Post','image','compose'],['Short video','play','newShort'],['Live stream','video','newLive'],['Shared post','users','startShared'],['Pass the Piece','pencil','startRelay'],['Collab project','star','startProject'],['Open call','briefcase','newCall']];
+  const O=[['Post','image','compose'],['Short video','play','newShort'],['Shared post','users','startShared'],['Pass the Piece','pencil','startRelay'],['Collab project','star','startProject'],['Open call','briefcase','newCall']];
   openModal(`<p class="lpt">Add something</p><div class="gap" style="gap:8px">${O.map(o=>`<button class="lpb" data-act="${o[2]}" data-close="1">${ic(o[1],22)}${o[0]}</button>`).join('')}</div>`);
  },
  editShort(d){
