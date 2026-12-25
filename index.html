@@ -3598,7 +3598,7 @@ editTurn(d){
       }
      }
     }catch(e){}
-     if(!message)message='Sign-in could not be completed. Please try again.';
+     if(!message||/edge function returned a non-2xx status code/i.test(message))message='Sign-in could not be completed. Please try again.';
      message=message.replace(/\\s*\\(HTTP\\s+\\d{3}[^)]*\\)/gi,'').trim();
      e.textContent=message;
     if(button){button.disabled=false;button.textContent='Sign in'}
