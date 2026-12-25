@@ -3558,14 +3558,9 @@ editTurn(d){
      }
     }
    }catch(e){}
-   if(!failureText){
-    failureText=failureStatus
-     ? 'Account deletion request failed (HTTP '+failureStatus+(invokeError?.context?.statusText?' '+invokeError.context.statusText:'')+').'
-     : (invokeError?.message||'Account deletion failed. No error details were returned.');
-   }else if(failureStatus&&!/HTTP\s+\d{3}/i.test(failureText)){
-    failureText+=' (HTTP '+failureStatus+').';
-   }
-   if(error)error.textContent=failureText;
+    if(!failureText)failureText='Account deletion could not be completed. Please try again.';
+    failureText=failureText.replace(/\\s*\\(HTTP\\s+\\d{3}[^)]*\\)/gi,'').trim();
+    if(error)error.textContent=failureText;
    if(button){button.disabled=false;button.textContent='Permanently delete account'}
    return;
   }
@@ -3603,11 +3598,9 @@ editTurn(d){
       }
      }
     }catch(e){}
-    if(!message)message=status
-      ? 'Sign-in failed (HTTP '+status+(invokeError?.context?.statusText?' '+invokeError.context.statusText:'')+').'
-      : (invokeError?.message||'Sign-in failed. The server returned no error details.');
-    else if(status&&!/HTTP\s+\d{3}/i.test(message))message+=' (HTTP '+status+').';
-    e.textContent=message;
+     if(!message)message='Sign-in could not be completed. Please try again.';
+     message=message.replace(/\\s*\\(HTTP\\s+\\d{3}[^)]*\\)/gi,'').trim();
+     e.textContent=message;
     if(button){button.disabled=false;button.textContent='Sign in'}
     return;
    }
