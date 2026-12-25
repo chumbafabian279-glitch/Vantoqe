@@ -39,14 +39,17 @@ jobs:
         run: npx cap add android
       - name: Apply official Vantoqe launcher icon
         run: |
-          python -m pip install --quiet Pillow
+          python -m pip install --quiet Pillow cairosvg
           python <<'PY'
           from PIL import Image
           from pathlib import Path
 
-          source = Path("assets/icon-256.png")
-          if not source.exists():
-              raise SystemExit("Missing official Vantoqe icon: assets/icon-256.png")
+          svg_source = Path("assets/vantoqe-orbit.svg")
+          if not svg_source.exists():
+              raise SystemExit("Missing official Vantoqe icon: assets/vantoqe-orbit.svg")
+          import cairosvg
+          source = Path("assets/vantoqe-orbit-generated.png")
+          cairosvg.svg2png(url=str(svg_source), write_to=str(source), output_width=1024, output_height=1024)
           raw = Image.open(source).convert("RGBA")
           if raw.width != raw.height:
               raise SystemExit("Vantoqe launcher icon must be square")
@@ -55,7 +58,7 @@ jobs:
           bbox = raw.getchannel("A").getbbox()
           if bbox:
               raw = raw.crop(bbox)
-          bg = (248, 245, 239, 255)
+          bg = (0, 0, 0, 255)
           icon = Image.new("RGBA", (256, 256), bg)
           raw.thumbnail((250, 250), Image.Resampling.LANCZOS)
           icon.alpha_composite(raw, ((256 - raw.width) // 2, (256 - raw.height) // 2))
@@ -93,9 +96,9 @@ jobs:
           colors = res / "values"
           colors.mkdir(parents=True, exist_ok=True)
           (colors / "ic_launcher_background.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
-          <resources><color name="ic_launcher_background">#F8F5EF</color></resources>
+          <resources><color name="ic_launcher_background">#000000</color></resources>
           """)
-          print("Applied assets/icon-256.png to all Android launcher icon densities.")
+          print("Applied the V Orbit SVG to all Android launcher icon densities.")
           PY
       - name: Sync Capacitor
         run: npx cap sync android
