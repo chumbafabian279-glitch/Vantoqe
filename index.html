@@ -991,7 +991,7 @@ const ICON=document.querySelector('link[rel="icon"]').href;
 function chrome(){
   const r=S.route.name,u=unread();
   const callsBtn=`<button class="ibtn" data-act="tab" data-id="calls" aria-label="Calls" ${['calls','challenge','relay','project','shared','studio'].includes(r)?'aria-current="true"':''}>${ic('briefcase',24)}</button>`;
-  const navItem=(t,cur,u)=>t[0]==='fab'?`<button class="fab" data-act="compose" aria-label="Post your work">${ic('plus',28)}</button>`:t[0]==='shorts'?`<button class="tab" data-act="openShorts">${ic('play',22)}<span>Shorts</span></button>`:`<button class="tab" data-act="tab" data-id="${t[0]}" ${cur===t[0]?'aria-current="page"':''}>${ic(t[2],22)}<span>${t[1]}</span>${t[0]==='activity'&&u?'<span class="dot"></span>':''}</button>`;
+  const navItem=(t,cur,u)=>t[0]==='fab'?`<button class="fab" data-act="addMenu" aria-label="Create">${ic('plus',28)}</button>`:t[0]==='shorts'?`<button class="tab" data-act="openShorts">${ic('play',22)}<span>Shorts</span></button>`:`<button class="tab" data-act="tab" data-id="${t[0]}" ${cur===t[0]?'aria-current="page"':''}>${ic(t[2],22)}<span>${t[1]}</span>${t[0]==='activity'&&u?'<span class="dot"></span>':''}</button>`;
   if(!S.activeId){
     $('#top').innerHTML=`<button class="brand" data-act="tab" data-id="home" aria-label="Vantoqe home"><img class="logo-img" src="${ICON}" alt="" width="40" height="40"><span class="wm1">vantoqe</span></button>${callsBtn}<button class="btn ghost sm" data-act="goAuth" data-id="in">Sign in</button><button class="btn sm" data-act="goAuth" data-id="up">Join</button>`;
     const gc=({creator:'explore',challenge:'calls',relay:'calls',project:'calls',shared:'calls'})[r]||r;
@@ -2678,10 +2678,13 @@ async function openLiveRoom(payload,isHost){
  const appendComment=async row=>{
   if(!commentBox||commentBox.querySelector('[data-comment-id="'+row.id+'"]'))return;
   const {data:p}=await sb.from('profiles').select('username,display_name').eq('id',row.author_id).maybeSingle();
-  const div=document.createElement('div');div.dataset.commentId=row.id;div.style.cssText='font-size:13px;line-height:1.4';
+  const div=document.createElement('div');div.dataset.commentId=row.id;div.style.cssText='font-size:13px;line-height:1.4;display:flex;gap:6px;align-items:flex-start';
+  const text=document.createElement('span');text.style.flex='1';
   const name=document.createElement('b');name.textContent=p?.display_name||p?.username||'Creator';
   const body=document.createElement('span');body.textContent=' '+row.body;
-  div.append(name,body);commentBox.appendChild(div);commentBox.scrollTop=commentBox.scrollHeight;
+  text.append(name,body);div.appendChild(text);
+  if(liveHostMode){const remove=document.createElement('button');remove.className='chip';remove.style.padding='2px 7px';remove.textContent='Remove';remove.dataset.act='deleteLiveComment';remove.dataset.id=row.id;div.appendChild(remove)}
+  commentBox.appendChild(div);commentBox.scrollTop=commentBox.scrollHeight;
  };
  const {data:existing}=await sb.from('live_comments').select('id,author_id,body,created_at').eq('stream_id',liveStreamId).order('created_at',{ascending:true}).limit(100);
  for(const row of existing||[])await appendComment(row);
@@ -3149,6 +3152,11 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   const {data,error}=await sb.functions.invoke('vantoqe-live',{body:{action:'join',streamId:d.id}});
   if(error||data?.error){toast(data?.error||'This live session is unavailable.');return}
   await openLiveRoom(data,false);
+ },
+ async deleteLiveComment(d){
+  const {error}=await sb.from('live_comments').delete().eq('id',d.id);
+  if(error){toast('Could not remove that comment.');return}
+  const row=$('#live-comments [data-comment-id="'+d.id+'"]');row?.remove();
  },
  async sendLiveComment(){
   const input=$('#live-comment'),body=input?.value.trim();
