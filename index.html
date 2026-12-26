@@ -4155,6 +4155,44 @@ html.capacitor .top{margin-left:0;margin-right:0}
 @media(min-width:600px){#modal .sheet:has(.creation-screen){top:20px;bottom:20px;height:auto;max-height:calc(100dvh - 40px);border-radius:30px;width:min(calc(100% - 40px),560px);padding:22px 24px}}
 @media(max-height:700px){.short-camera-stage{min-height:330px}.post-photo-stage{height:190px}.live-broadcast-art{height:170px}}
 
+
+/* Full-viewport Short composer: keep preview and primary action inside the screen */
+#modal .sheet:has(.short-screen){
+  position:absolute;inset:0;top:0;bottom:0;left:0;right:0;
+  transform:none;width:100%;height:100dvh;min-height:0;max-height:none;
+  box-sizing:border-box;display:flex;flex-direction:column;
+  overflow:hidden;overscroll-behavior:none;
+  padding:calc(8px + env(safe-area-inset-top)) 14px calc(8px + env(safe-area-inset-bottom));
+  border:0;border-radius:0;background:#fff8f2;box-shadow:none;
+}
+#modal .sheet:has(.short-screen)>.x{display:none}
+#modal .sheet:has(.short-screen) .short-screen{
+  height:100%;min-height:0;flex:1 1 auto;gap:10px;overflow:hidden;
+}
+#modal .sheet:has(.short-screen) .creation-screen-head{
+  height:46px;min-height:46px;flex:0 0 46px;
+}
+#modal .sheet:has(.short-screen) .short-camera-stage{
+  flex:1 1 0;min-height:0;max-height:none;height:auto;width:100%;
+  border-radius:22px;overflow:hidden;
+}
+#modal .sheet:has(.short-screen) .short-caption-field{
+  flex:0 0 auto;gap:5px;
+}
+#modal .sheet:has(.short-screen) .short-caption-field textarea{
+  min-height:48px;height:52px;max-height:64px;resize:none;
+}
+#modal .sheet:has(.short-screen) .creation-submit{
+  flex:0 0 56px;height:56px;min-height:56px;margin:0 0 2px;
+}
+#modal .sheet:has(.short-screen) .err:empty{display:none}
+@media(max-height:700px){
+  #modal .sheet:has(.short-screen){padding-top:4px;padding-bottom:calc(5px + env(safe-area-inset-bottom))}
+  #modal .sheet:has(.short-screen) .creation-screen-head{height:40px;min-height:40px;flex-basis:40px}
+  #modal .sheet:has(.short-screen) .short-caption-field textarea{height:44px;min-height:44px}
+  #modal .sheet:has(.short-screen) .creation-submit{height:50px;min-height:50px;flex-basis:50px}
+}
+
 </style>
 <script>
 (()=> {
