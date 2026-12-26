@@ -4036,6 +4036,262 @@ window.addEventListener('pagehide',()=>{clearTimeout(SAVE_T);saveNow()});
   try{await Promise.race([restore(),t])}catch(e){}
   BOOTED=true;render();paintNote();
 })();
+const SHORT_CREATOR_MAX_SECONDS=1200,SHORT_CREATOR_MAX_BYTES=50*1024*1024;
+let shortCreatorRecorder=null,shortCreatorCameraStream=null,shortCreatorAudioTrack=null,shortCreatorRecordStream=null,shortCreatorCanvas=null,shortCreatorDrawRaf=0;
+let shortCreatorChunks=[],shortCreatorClips=[],shortCreatorClipDurations=[],shortCreatorClipPreviewUrl=null,shortCreatorStartedAt=0,shortCreatorElapsed=0,shortCreatorClock=null,shortCreatorPausedAt=0,shortCreatorPausedTotal=0,shortCreatorDiscardOnStop=false,shortCreatorFacingMode='user';
+function shortCreatorFormat(n){n=Math.max(0,Math.floor(n||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
+function shortCreatorReleaseMedia(){
+ if(shortCreatorDrawRaf)cancelAnimationFrame(shortCreatorDrawRaf);shortCreatorDrawRaf=0;
+ if(shortCreatorClock){clearInterval(shortCreatorClock);shortCreatorClock=null}
+ [shortCreatorCameraStream,shortCreatorRecordStream].forEach(s=>s&&s.getTracks().forEach(t=>{try{t.stop()}catch(_){}}));
+ if(shortCreatorAudioTrack)try{shortCreatorAudioTrack.stop()}catch(_){}
+ shortCreatorCameraStream=null;shortCreatorAudioTrack=null;shortCreatorRecordStream=null;shortCreatorCanvas=null;
+}
+function shortCreatorStopCleanup(){
+ shortCreatorDiscardOnStop=true;
+ if(shortCreatorRecorder&&shortCreatorRecorder.state!=='inactive'){try{shortCreatorRecorder.stop()}catch(_){}}
+ else shortCreatorReleaseMedia();
+ shortCreatorChunks=[];
+}
+function shortCreatorStartMenu(){
+ shortCreatorStopCleanup();S.shortDraft=null;shortCreatorClips=[];shortCreatorClipDurations=[];if(shortCreatorClipPreviewUrl){URL.revokeObjectURL(shortCreatorClipPreviewUrl);shortCreatorClipPreviewUrl=null}
+ openModal('<div class="creation-form short-creator-create"><p class="eyebrow">VIDEO STORYTELLING</p><h2>Create a Short</h2><p class="creation-intro">Record a new video or choose one from your gallery.</p><button class="short-creator-choice" data-act="startShortRecord"><span class="short-creator-choice-icon">'+ic('camera',26)+'</span><span><b>Record</b><small>Use your phone camera</small></span>'+ic('chev',18)+'</button><button class="short-creator-choice" data-act="chooseShortUpload"><span class="short-creator-choice-icon">'+ic('image',26)+'</span><span><b>Upload</b><small>Choose an existing video</small></span>'+ic('chev',18)+'</button><input id="short-creator-file" type="file" accept="video/mp4,video/webm,video/quicktime" hidden><p class="err" id="err" role="alert"></p></div>');
+}
+function shortCreatorDrawCameraFrame(){
+ const v=$('#short-creator-camera-preview'),c=shortCreatorCanvas;
+ if(c&&v&&v.readyState>=2&&v.videoWidth&&v.videoHeight){
+  const x=c.getContext('2d'),scale=Math.max(c.width/v.videoWidth,c.height/v.videoHeight),w=c.width/scale,h=c.height/scale;
+  x.drawImage(v,(v.videoWidth-w)/2,(v.videoHeight-h)/2,w,h,0,0,c.width,c.height);
+ }
+ if(shortCreatorRecorder&&shortCreatorRecorder.state!=='inactive')shortCreatorDrawRaf=requestAnimationFrame(shortCreatorDrawCameraFrame);
+}
+async function shortCreatorStartRecording(){
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('Camera recording is not supported on this device.');return}
+ try{
+  if(window.vantoqeRequestAppPermissions)await window.vantoqeRequestAppPermissions(['camera','microphone']);
+  const raw=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:shortCreatorFacingMode},width:{ideal:720},height:{ideal:1280}},audio:{echoCancellation:true,noiseSuppression:true}});
+  shortCreatorCameraStream=new MediaStream(raw.getVideoTracks());shortCreatorAudioTrack=raw.getAudioTracks()[0]||null;
+  shortCreatorCanvas=document.createElement('canvas');shortCreatorCanvas.width=720;shortCreatorCanvas.height=1280;
+  if(!shortCreatorCanvas.captureStream)throw new Error('Camera video recording is not supported by this Android WebView. Update Android System WebView and try again.');
+  shortCreatorRecordStream=shortCreatorCanvas.captureStream(30);if(shortCreatorAudioTrack)shortCreatorRecordStream.addTrack(shortCreatorAudioTrack);
+  shortCreatorChunks=[];shortCreatorElapsed=0;shortCreatorPausedAt=0;shortCreatorPausedTotal=0;shortCreatorStartedAt=Date.now();shortCreatorDiscardOnStop=false;
+  openModal('<div class="short-creator-recorder"><div class="row between"><h2>Record a Short</h2><b class="short-creator-rec-indicator">● REC</b></div><video id="short-creator-camera-preview" autoplay muted playsinline></video><div class="row between"><strong id="short-creator-record-time" class="short-creator-record-time">00:00</strong><button class="btn ghost sm" data-act="flipShortCamera">Flip camera</button></div><div class="short-creator-record-actions"><button class="btn ghost" data-act="pauseShortRecord">Pause</button><button class="btn lift" data-act="stopShortRecord">Finish</button><button class="btn ghost" data-act="cancelShortRecord">Cancel</button></div><p class="sub">Pause and resume to record in sections.</p><p class="err" id="err" role="alert"></p></div>');
+  const preview=$('#short-creator-camera-preview');if(!preview)throw new Error('Camera preview could not be opened.');
+  preview.srcObject=shortCreatorCameraStream;await preview.play();
+  const mime=['video/webm;codecs=vp8,opus','video/webm;codecs=vp8','video/webm','video/mp4'].find(x=>MediaRecorder.isTypeSupported(x))||'';
+  const rec=new MediaRecorder(shortCreatorRecordStream,mime?{mimeType:mime,videoBitsPerSecond:900000,audioBitsPerSecond:96000}:{videoBitsPerSecond:900000,audioBitsPerSecond:96000});
+  shortCreatorRecorder=rec;rec.ondataavailable=e=>{if(e.data?.size)shortCreatorChunks.push(e.data)};
+  rec.onerror=()=>{const er=$('#err');if(er)er.textContent='Recording stopped because the browser reported an error.'};
+  rec.onstop=()=>{
+   const blob=new Blob(shortCreatorChunks,{type:rec.mimeType||'video/webm'}),duration=Math.min(SHORT_CREATOR_MAX_SECONDS,Math.max(1,Math.round((Date.now()-shortCreatorStartedAt-shortCreatorPausedTotal)/1000))),discard=shortCreatorDiscardOnStop;
+   shortCreatorRecorder=null;shortCreatorChunks=[];shortCreatorReleaseMedia();if(discard)return;
+   if(!blob.size){toast('No video was recorded. Please try again.');return}
+   shortCreatorClips.push(blob);shortCreatorClipDurations.push(duration);shortCreatorClipReview();
+  };
+  rec.start(1000);shortCreatorDrawCameraFrame();
+  shortCreatorClock=setInterval(()=>{
+   if(!shortCreatorRecorder||shortCreatorRecorder.state==='inactive')return;
+   if(shortCreatorRecorder.state==='recording')shortCreatorElapsed=(Date.now()-shortCreatorStartedAt-shortCreatorPausedTotal)/1000;
+   const t=$('#short-creator-record-time');if(t)t.textContent=shortCreatorFormat(shortCreatorElapsed);
+   if(shortCreatorClipDurations.reduce((a,b)=>a+b,0)+shortCreatorElapsed>=SHORT_CREATOR_MAX_SECONDS){toast('Video too long.');shortCreatorStopRecording()}
+  },250);
+ }catch(e){shortCreatorReleaseMedia();shortCreatorRecorder=null;const er=$('#err');if(er)er.textContent=e.message||'Camera and microphone permission is needed to record.'}
+}
+function shortCreatorClipReview(){
+ const total=shortCreatorClipDurations.reduce((a,b)=>a+b,0),last=shortCreatorClips[shortCreatorClips.length-1];
+ if(shortCreatorClipPreviewUrl){URL.revokeObjectURL(shortCreatorClipPreviewUrl);shortCreatorClipPreviewUrl=null}
+ const preview=last?(shortCreatorClipPreviewUrl=URL.createObjectURL(last)):'';
+ openModal('<div class="short-creator-clip-review"><p class="eyebrow">VIDEO STORYTELLING</p><h2>Your Short clips</h2><p class="sub">'+shortCreatorClips.length+' clip'+(shortCreatorClips.length===1?'':'s')+' · '+shortCreatorFormat(total)+' total</p>'+(preview?'<video class="short-creator-clip-preview" src="'+preview+'" controls playsinline></video>':'<div class="short-creator-clip-empty">Record your first clip to begin.</div>')+'<div class="short-creator-clip-actions">'+(total<SHORT_CREATOR_MAX_SECONDS?'<button class="btn ghost" data-act="addShortClip">Add another clip</button>':'')+(shortCreatorClips.length?'<button class="btn ghost" data-act="deleteLastShortClip">Delete last clip</button>':'')+'<button class="btn lift" data-act="continueShortClips" '+(!shortCreatorClips.length?'disabled':'')+'>Preview and edit</button></div><button class="btn ghost block" data-act="cancelShortClipFlow">Cancel</button><p class="err" id="err" role="alert"></p></div>');
+}
+function shortCreatorAddClip(){if(shortCreatorClipDurations.reduce((a,b)=>a+b,0)>=SHORT_CREATOR_MAX_SECONDS){toast('Video too long.');return}shortCreatorStartRecording()}
+function shortCreatorDeleteLastClip(){if(!shortCreatorClips.length)return;shortCreatorClips.pop();shortCreatorClipDurations.pop();shortCreatorClipReview()}
+async function shortCreatorCombineClips(clips){
+ if(clips.length===1)return clips[0];
+ if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw new Error('This device cannot combine video clips. Update Android System WebView and try again.');
+ const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1280;
+ const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Video editing is unavailable on this device.');
+ const stream=canvas.captureStream(30),AudioCtx=window.AudioContext||window.webkitAudioContext;
+ let audioCtx=null,destination=null,recorder=null,raf=0;
+ if(AudioCtx){audioCtx=new AudioCtx();destination=audioCtx.createMediaStreamDestination();destination.stream.getAudioTracks().forEach(t=>stream.addTrack(t));await audioCtx.resume()}
+ const mime=['video/webm;codecs=vp8,opus','video/webm;codecs=vp8','video/webm','video/mp4'].find(x=>MediaRecorder.isTypeSupported(x))||'';
+ const parts=[];
+ try{
+  recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:850000,audioBitsPerSecond:96000}:{videoBitsPerSecond:850000,audioBitsPerSecond:96000});
+  recorder.ondataavailable=e=>{if(e.data?.size)parts.push(e.data)};
+  const stopped=new Promise(resolve=>recorder.onstop=()=>resolve(new Blob(parts,{type:recorder.mimeType||mime||'video/webm'})));
+  recorder.start(1000);
+  for(const clip of clips){
+   const url=URL.createObjectURL(clip),video=document.createElement('video');video.preload='auto';video.playsInline=true;video.src=url;
+   await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('A recorded clip could not be opened.'))});
+   let source=null;if(audioCtx&&destination){try{source=audioCtx.createMediaElementSource(video);source.connect(destination)}catch(_){}}
+   const ended=new Promise((resolve,reject)=>{video.onended=resolve;video.onerror=()=>reject(new Error('A recorded clip could not be played.'))});
+   const draw=()=>{if(video.readyState>=2&&video.videoWidth&&video.videoHeight){const scale=Math.max(canvas.width/video.videoWidth,canvas.height/video.videoHeight),w=canvas.width/scale,h=canvas.height/scale;ctx.drawImage(video,(video.videoWidth-w)/2,(video.videoHeight-h)/2,w,h,0,0,canvas.width,canvas.height)}if(!video.ended)raf=requestAnimationFrame(draw)};
+   await video.play();draw();await ended;if(raf)cancelAnimationFrame(raf);raf=0;
+   try{source?.disconnect()}catch(_){}video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(url);
+  }
+  recorder.stop();const blob=await stopped;if(!blob.size)throw new Error('The clips could not be combined. Please try again.');return blob;
+ }finally{
+  if(raf)cancelAnimationFrame(raf);if(recorder&&recorder.state!=='inactive')try{recorder.stop()}catch(_){}
+  stream.getTracks().forEach(t=>t.stop());if(destination)destination.stream.getTracks().forEach(t=>t.stop());if(audioCtx)try{await audioCtx.close()}catch(_){}
+ }
+}
+async function shortCreatorContinueClips(){
+ if(!shortCreatorClips.length)return;
+ const button=$('[data-act="continueShortClips"]'),err=$('#err');if(button){button.disabled=true;button.textContent='Combining clips…'}
+ try{
+  const blob=await shortCreatorCombineClips(shortCreatorClips);if(blob.size>SHORT_CREATOR_MAX_BYTES)throw new Error('The combined video is larger than the 50 MB upload limit. Record shorter clips.');
+  const type=blob.type||shortCreatorClips[0].type||'video/webm',duration=shortCreatorClipDurations.reduce((a,b)=>a+b,0),url=URL.createObjectURL(blob);
+  if(shortCreatorClipPreviewUrl){URL.revokeObjectURL(shortCreatorClipPreviewUrl);shortCreatorClipPreviewUrl=null}
+  S.shortDraft={blob,url,type,duration,caption:'',text:'',sticker:'',textPosition:{x:8,y:38},stickerPosition:{x:8,y:38},textSize:24,stickerSize:42,filter:'none',glitter:false,trimStart:0,trimEnd:duration,musicUrl:'',musicName:'',originalVolume:100,musicVolume:70};
+  shortCreatorClips=[];shortCreatorClipDurations=[];shortCreatorRenderEditor();
+ }catch(e){if(err)err.textContent=e.message||'Could not combine clips.';if(button){button.disabled=false;button.textContent='Preview and edit'}}
+}
+function shortCreatorCancelClipFlow(){shortCreatorClips=[];shortCreatorClipDurations=[];if(shortCreatorClipPreviewUrl){URL.revokeObjectURL(shortCreatorClipPreviewUrl);shortCreatorClipPreviewUrl=null}closeModal()}
+function shortCreatorPauseRecording(){if(shortCreatorRecorder?.state==='recording'){shortCreatorPausedAt=Date.now();shortCreatorRecorder.pause();const b=document.querySelector('[data-act="pauseShortRecord"]');if(b){b.dataset.act='resumeShortRecord';b.textContent='Resume'}}}
+function shortCreatorResumeRecording(){if(shortCreatorRecorder?.state==='paused'){shortCreatorPausedTotal+=Date.now()-shortCreatorPausedAt;shortCreatorPausedAt=0;shortCreatorRecorder.resume();const b=document.querySelector('[data-act="resumeShortRecord"]');if(b){b.dataset.act='pauseShortRecord';b.textContent='Pause'}}}
+function shortCreatorStopRecording(){if(!shortCreatorRecorder||shortCreatorRecorder.state==='inactive')return;if(shortCreatorRecorder.state==='paused'&&shortCreatorPausedAt){shortCreatorPausedTotal+=Date.now()-shortCreatorPausedAt;shortCreatorPausedAt=0}if(shortCreatorClock){clearInterval(shortCreatorClock);shortCreatorClock=null}shortCreatorRecorder.stop()}
+function shortCreatorCancelRecording(){shortCreatorStopCleanup();closeModal()}
+async function shortCreatorFlipCamera(){
+ if(!shortCreatorCameraStream)return;
+ try{shortCreatorFacingMode=shortCreatorFacingMode==='user'?'environment':'user';const next=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:shortCreatorFacingMode},width:{ideal:720},height:{ideal:1280}},audio:false});const old=shortCreatorCameraStream;shortCreatorCameraStream=new MediaStream(next.getVideoTracks());old.getTracks().forEach(t=>t.stop());const v=$('#short-creator-camera-preview');if(v){v.srcObject=shortCreatorCameraStream;await v.play().catch(()=>{})}}
+ catch(_){toast('Could not switch cameras. Check camera permission and try again.')}
+}
+function shortCreatorLoadFile(f,input){
+ const er=$('#err');if(!f)return;
+ if(String(f.type||'').indexOf('video/')!==0){if(er)er.textContent='Choose an MP4, WebM or QuickTime video.';input.value='';return}
+ if(f.size>SHORT_CREATOR_MAX_BYTES){if(er)er.textContent='This video is larger than the current 50 MB upload limit.';input.value='';return}
+ const url=URL.createObjectURL(f),v=document.createElement('video');v.preload='metadata';
+ v.onloadedmetadata=()=>{const duration=Number(v.duration)||0;if(duration>SHORT_CREATOR_MAX_SECONDS){if(er)er.textContent='Video too long.';URL.revokeObjectURL(url);input.value='';return}if(!duration||!Number.isFinite(duration)){if(er)er.textContent='This video could not be read.';URL.revokeObjectURL(url);return}S.shortDraft={blob:f,url,type:f.type,duration,caption:'',text:'',sticker:'',textPosition:{x:8,y:38},stickerPosition:{x:8,y:38},textSize:24,stickerSize:42,filter:'none',glitter:false,trimStart:0,trimEnd:duration,musicUrl:'',musicName:'',originalVolume:100,musicVolume:70};shortCreatorRenderEditor()};
+ v.onerror=()=>{if(er)er.textContent='This video could not be opened.';URL.revokeObjectURL(url)};v.src=url;
+}
+function shortCreatorOpenTool(name){
+ const d=S.shortDraft,p=$('#short-creator-tool-panel');if(!d||!p)return;
+ const html={
+  text:'<label for="short-creator-text-input">Text on video</label><input id="short-creator-text-input" maxlength="90" value="'+esc(d.text)+'" placeholder="Add text"><button class="btn sm" data-act="shortApplyTool" data-id="text">Apply text</button><p class="sub">Drag text to move it; use its corner handle to resize.</p>',
+  captions:'<label for="short-creator-caption-input">Caption</label><textarea id="short-creator-caption-input" maxlength="200" placeholder="Write a caption">'+esc(d.videoCaption||'')+'</textarea><button class="btn sm" data-act="shortApplyTool" data-id="captions">Apply caption</button><p class="sub">Captions stay fixed at the bottom-left and cannot be resized.</p>',
+  stickers:'<p class="sub">Choose a sticker</p><div class="short-creator-sticker-grid">'+['✨','❤️','⭐','🔥','👏','🌈','🎨','🌸','😂','💫','🎵','🙌'].map(x=>'<button class="short-creator-sticker" data-act="shortApplyTool" data-id="sticker:'+x+'">'+x+'</button>').join('')+'</div><p class="sub">Drag a sticker to move it; resize it with the corner handle.</p>',
+  glitter:'<p>Glitter effect</p><button class="btn sm" data-act="shortApplyTool" data-id="glitter">'+(d.glitter?'Turn glitter off':'Turn glitter on')+'</button>',
+  filters:'<p class="sub">Choose a look</p><div class="short-creator-filter-grid">'+['none','warm','mono','dream','vivid'].map(x=>'<button class="chip" data-act="shortApplyTool" data-id="filter:'+x+'">'+(x==='none'?'Original':x[0].toUpperCase()+x.slice(1))+'</button>').join('')+'</div>',
+  music:'<button class="btn sm ghost" data-act="shortUseLibraryTrack">Use Vantoqe soundtrack</button><label for="short-creator-music-file">Or choose music or a sound file</label><input id="short-creator-music-file" type="file" accept="audio/*"><p class="sub">'+(d.musicName?'Selected: '+esc(d.musicName):'Choose the built-in Vantoqe track or add a sound file from your device.')+'</p><label for="short-creator-original-volume">Original video volume</label><input id="short-creator-original-volume" type="range" min="0" max="100" value="'+d.originalVolume+'"><label for="short-creator-music-volume">Music volume</label><input id="short-creator-music-volume" type="range" min="0" max="100" value="'+d.musicVolume+'"><button class="btn sm" data-act="shortApplyTool" data-id="music">Preview music mix</button><p class="sub">Music and original sound are mixed into the published video.</p>'
+ };
+ p.innerHTML=html[name]||'';p.dataset.tool=name;
+}
+function shortCreatorApply(action){
+ const d=S.shortDraft;if(!d)return;
+ if(action==='text')d.text=$('#short-creator-text-input')?.value.trim()||'';
+ else if(action==='captions')d.videoCaption=$('#short-creator-caption-input')?.value.trim()||'';
+ else if(action.indexOf('sticker:')===0)d.sticker=action.slice(8);
+ else if(action==='glitter')d.glitter=!d.glitter;
+ else if(action.indexOf('filter:')===0)d.filter=action.slice(7);
+ else if(action==='music'){d.originalVolume=Number($('#short-creator-original-volume')?.value||100);d.musicVolume=Number($('#short-creator-music-volume')?.value||70);const v=$('#short-creator-preview');if(v)v.volume=d.originalVolume/100;if(d.musicUrl){const au=new Audio(d.musicUrl);au.volume=d.musicVolume/100;au.play().catch(()=>{});setTimeout(()=>{au.pause();au.currentTime=0},2500)}}
+ shortCreatorRenderEditor();if(action.indexOf('sticker:')===0)shortCreatorOpenTool('stickers');if(action.indexOf('filter:')===0)shortCreatorOpenTool('filters');if(action==='music')shortCreatorOpenTool('music');
+}
+function shortCreatorRenderEditor(){
+ const d=S.shortDraft;if(!d)return;
+ const toolbar=[['text','book','Text'],['captions','book','Captions'],['stickers','shapes','Stickers'],['glitter','star','Glitter'],['filters','filter','Filters'],['music','music','Music']];
+ const tools=toolbar.map(x=>'<button data-act="shortTool" data-id="'+x[0]+'" aria-label="'+x[2]+'"><span>'+ic(x[1],19)+'</span><small>'+x[2]+'</small></button>').join('');
+ const tp=d.textPosition||{x:8,y:38},sp=d.stickerPosition||{x:8,y:38};
+ const text=d.text?'<div class="short-creator-movable short-creator-text" data-movable="text" style="left:'+tp.x+'%;top:'+tp.y+'%;font-size:'+d.textSize+'px">'+esc(d.text)+'<span class="short-creator-resize">↘</span></div>':'';
+ const sticker=d.sticker?'<div class="short-creator-movable short-creator-sticker-overlay" data-movable="sticker" style="left:'+sp.x+'%;top:'+sp.y+'%;font-size:'+d.stickerSize+'px">'+esc(d.sticker)+'<span class="short-creator-resize">↘</span></div>':'';
+ const caption=d.videoCaption?'<div class="short-creator-caption-overlay">'+esc(d.videoCaption)+'</div>':'';
+ openModal('<div class="short-creator-editor"><div class="row between"><div><p class="eyebrow">SHORTS EDITOR</p><h2>Preview your Short</h2></div><button class="btn sm ghost" data-act="shortCancel">Discard</button></div><div class="short-creator-stage-wrap"><div class="short-creator-stage filter-'+esc(d.filter)+' '+(d.glitter?'has-glitter':'')+'" id="short-creator-stage"><video id="short-creator-preview" src="'+d.url+'" playsinline controls></video>'+text+sticker+caption+'</div><div class="short-creator-toolbar">'+tools+'</div></div><div class="short-creator-trim"><div class="row between"><b>Trim video</b><span class="sub">'+shortCreatorFormat(d.trimStart)+' – '+shortCreatorFormat(d.trimEnd)+'</span></div><label>Start<input id="short-creator-trim-start" type="range" min="0" max="'+d.duration+'" step=".1" value="'+d.trimStart+'"></label><label>End<input id="short-creator-trim-end" type="range" min="0" max="'+d.duration+'" step=".1" value="'+d.trimEnd+'"></label></div><div id="short-creator-tool-panel" class="short-creator-tool-panel"></div><p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="shortEditorNext">Next</button></div>');
+ const v=$('#short-creator-preview');if(v)v.volume=d.originalVolume/100;
+}
+async function shortCreatorExportTrim(d){
+ const needsEdit=d.trimStart>.05||d.trimEnd<d.duration-.15||!!d.musicUrl||!!d.text||!!d.sticker||!!d.videoCaption||d.filter!=='none'||!!d.glitter;
+ if(!needsEdit)return d.blob;
+ const video=document.createElement('video');video.src=d.url;video.playsInline=true;video.preload='auto';
+ await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Video could not be prepared for export.'))});
+ const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1280;const ctx=canvas.getContext('2d');
+ const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!ctx||!canvas.captureStream||!window.MediaRecorder)throw new Error('Video editing export is not supported on this device.');
+ const audioCtx=AudioCtx?new AudioCtx():null,stream=canvas.captureStream(30),parts=[];let destination=null,musicElement=null,raf=0,recorder=null;
+ if(audioCtx){destination=audioCtx.createMediaStreamDestination();try{const src=audioCtx.createMediaElementSource(video),gain=audioCtx.createGain();gain.gain.value=(d.originalVolume==null?100:d.originalVolume)/100;src.connect(gain);gain.connect(destination)}catch(e){console.warn('Original audio mix unavailable',e)}
+ if(d.musicUrl){musicElement=new Audio(d.musicUrl);musicElement.loop=true;try{const src=audioCtx.createMediaElementSource(musicElement),gain=audioCtx.createGain();gain.gain.value=(d.musicVolume==null?70:d.musicVolume)/100;src.connect(gain);gain.connect(destination)}catch(e){console.warn('Music mix unavailable',e)}}
+ destination.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+ }else if(typeof video.captureStream==='function'){try{video.captureStream().getAudioTracks().forEach(t=>stream.addTrack(t))}catch(_){}}
+ const mime=['video/webm;codecs=vp8,opus','video/webm;codecs=vp8','video/webm','video/mp4'].find(x=>MediaRecorder.isTypeSupported(x))||'';
+ recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:1000000,audioBitsPerSecond:128000}:{videoBitsPerSecond:1000000,audioBitsPerSecond:128000});
+ recorder.ondataavailable=e=>{if(e.data?.size)parts.push(e.data)};const stopped=new Promise(resolve=>recorder.onstop=()=>resolve(new Blob(parts,{type:recorder.mimeType||mime||'video/webm'})));
+ const filter=({none:'none',warm:'sepia(.25) saturate(1.3)',mono:'grayscale(1)',dream:'brightness(1.12) saturate(.75)',vivid:'saturate(1.6) contrast(1.08)'})[d.filter]||'none';
+ try{if(audioCtx)await audioCtx.resume();video.currentTime=d.trimStart;await new Promise(resolve=>{if(Math.abs(video.currentTime-d.trimStart)<.02)return resolve();video.onseeked=resolve});
+ const draw=()=>{if(video.readyState>=2&&video.videoWidth&&video.videoHeight){const scale=Math.max(canvas.width/video.videoWidth,canvas.height/video.videoHeight),w=canvas.width/scale,h=canvas.height/scale;
+ ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.filter=filter;ctx.drawImage(video,(video.videoWidth-w)/2,(video.videoHeight-h)/2,w,h,0,0,canvas.width,canvas.height);ctx.restore();
+ if(d.text){const p=d.textPosition||{x:8,y:38},x=p.x/100*canvas.width,y=p.y/100*canvas.height;ctx.save();ctx.textAlign='left';ctx.textBaseline='middle';ctx.font='800 '+(d.textSize||24)*2+'px system-ui';ctx.lineWidth=7;ctx.strokeStyle='#000b';ctx.strokeText(d.text,x,y);ctx.fillStyle='#fff';ctx.fillText(d.text,x,y);ctx.restore()}
+ if(d.sticker){const p=d.stickerPosition||{x:8,y:38};ctx.save();ctx.font=(d.stickerSize||42)*2+'px system-ui';ctx.fillText(d.sticker,p.x/100*canvas.width,p.y/100*canvas.height);ctx.restore()}
+ if(d.videoCaption){ctx.save();ctx.font='bold 30px system-ui';ctx.textAlign='left';ctx.textBaseline='bottom';ctx.lineWidth=5;ctx.strokeStyle='#000b';ctx.strokeText(d.videoCaption,24,canvas.height-45,canvas.width*.76);ctx.fillStyle='#fff';ctx.fillText(d.videoCaption,24,canvas.height-45,canvas.width*.76);ctx.restore()}
+ if(d.glitter){ctx.save();ctx.font='36px system-ui';ctx.fillStyle='#fff3b0';ctx.shadowColor='#fff';ctx.shadowBlur=18;['✦','✧','✦','✧'].forEach((x,i)=>ctx.fillText(x,70+i*150,180+(i%2)*90));ctx.restore()}}
+ if(video.currentTime>=d.trimEnd||video.ended){video.pause();if(musicElement)musicElement.pause();if(recorder.state!=='inactive')recorder.stop();return}raf=requestAnimationFrame(draw)};
+ recorder.start(1000);await video.play();if(musicElement)await musicElement.play().catch(()=>{});draw();const blob=await stopped;if(!blob.size)throw new Error('The edited video could not be exported. Please try again.');return blob;
+ }finally{if(raf)cancelAnimationFrame(raf);video.pause();if(musicElement)musicElement.pause();if(recorder&&recorder.state!=='inactive')try{recorder.stop()}catch(_){}stream.getTracks().forEach(t=>t.stop());if(destination)destination.stream.getTracks().forEach(t=>t.stop());try{video.removeAttribute('src');video.load()}catch(_){}if(audioCtx)try{await audioCtx.close()}catch(_){}}
+}
+function shortCreatorNext(){const d=S.shortDraft;if(!d)return;if(d.trimEnd<=d.trimStart){const e=$('#err');if(e)e.textContent='Choose a valid video section.';return}const duration=Math.max(0,d.trimEnd-d.trimStart);openModal('<div class="creation-form short-creator-caption-step"><div class="row between"><button class="btn ghost sm" data-act="shortBackToEditor">'+ic('chev',20)+' Back</button><h2>Create a Short</h2><button class="ibtn" data-act="shortCancel" aria-label="Close">'+ic('x',20)+'</button></div><div class="short-ready-card"><div class="short-ready-icon">'+ic('play',24)+'</div><div class="short-ready-copy"><b>Your Short is ready</b><span>'+shortCreatorFormat(duration)+' video selected</span></div>'+ic('check',20)+'</div><label for="short-upload-caption"><b>Add caption (optional)</b></label><textarea id="short-upload-caption" maxlength="200" placeholder="Write a caption…">'+esc(d.caption||'')+'</textarea><p class="err" id="err" role="alert"></p><button class="btn block lift creation-submit" data-act="postShort">'+ic('upload',20)+' Upload</button></div>')}
+function shortCreatorOverlayMeta(raw,pos,size){try{const o=JSON.parse(raw);if(o&&typeof o==='object'&&Object.prototype.hasOwnProperty.call(o,'text'))return o}catch(_){}return {text:raw||'',position:pos,size:size}}
+function shortCreatorCancel(){const d=S.shortDraft;S.shortDraft=null;shortCreatorStopCleanup();shortCreatorClips=[];shortCreatorClipDurations=[];if(shortCreatorClipPreviewUrl){URL.revokeObjectURL(shortCreatorClipPreviewUrl);shortCreatorClipPreviewUrl=null}if(d)try{URL.revokeObjectURL(d.url);if(d.musicUrl)URL.revokeObjectURL(d.musicUrl)}catch(_){}closeModal()}
+document.addEventListener('input',e=>{
+ if(e.target.id==='short-creator-trim-start'&&S.shortDraft){S.shortDraft.trimStart=Math.min(Number(e.target.value),S.shortDraft.trimEnd-.2);const v=$('#short-creator-preview');if(v)v.currentTime=S.shortDraft.trimStart;const t=document.querySelector('.short-creator-trim .sub');if(t)t.textContent=shortCreatorFormat(S.shortDraft.trimStart)+' – '+shortCreatorFormat(S.shortDraft.trimEnd)}
+ if(e.target.id==='short-creator-trim-end'&&S.shortDraft){S.shortDraft.trimEnd=Math.max(Number(e.target.value),S.shortDraft.trimStart+.2);const t=document.querySelector('.short-creator-trim .sub');if(t)t.textContent=shortCreatorFormat(S.shortDraft.trimStart)+' – '+shortCreatorFormat(S.shortDraft.trimEnd)}
+ if(e.target.id==='short-creator-original-volume'&&S.shortDraft){S.shortDraft.originalVolume=Number(e.target.value);const v=$('#short-creator-preview');if(v)v.volume=Number(e.target.value)/100}
+ if(e.target.id==='short-creator-music-volume'&&S.shortDraft)S.shortDraft.musicVolume=Number(e.target.value);
+});
+document.addEventListener('change',e=>{
+ if(e.target.id==='short-creator-file'){const f=e.target.files&&e.target.files[0];if(f)shortCreatorLoadFile(f,e.target)}
+ if(e.target.id==='short-creator-music-file'){const f=e.target.files&&e.target.files[0];if(f&&S.shortDraft){if(S.shortDraft.musicUrl)URL.revokeObjectURL(S.shortDraft.musicUrl);S.shortDraft.musicUrl=URL.createObjectURL(f);S.shortDraft.musicName=f.name;shortCreatorOpenTool('music')}}
+});
+document.addEventListener('pointerdown',e=>{
+ const item=e.target.closest('.short-creator-movable');if(!item||!S.shortDraft)return;
+ const d=S.shortDraft,k=item.dataset.movable,sx=e.clientX,sy=e.clientY,stage=$('#short-creator-stage').getBoundingClientRect(),resize=e.target.classList.contains('short-creator-resize'),pos=k==='text'?(d.textPosition||(d.textPosition={x:8,y:38})):(d.stickerPosition||(d.stickerPosition={x:8,y:38})),base=k==='text'?(d.textSize||24):(d.stickerSize||42);e.preventDefault();
+ const move=ev=>{if(resize){const z=Math.max(16,Math.min(100,base+(ev.clientX-sx)*.35));item.style.fontSize=z+'px';if(k==='text')d.textSize=z;else d.stickerSize=z}else{pos.x=Math.max(0,Math.min(88,pos.x+(ev.clientX-sx)/stage.width*100));pos.y=Math.max(0,Math.min(92,pos.y+(ev.clientY-sy)/stage.height*100));item.style.left=pos.x+'%';item.style.top=pos.y+'%'}};
+ const up=()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up)};document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
+});
+async function shortCreatorUploadFile(blob,path,mime,button){
+ if(blob.size<=6*1024*1024){
+  const result=await sb.storage.from('vantoqe-shorts').upload(path,blob,{contentType:mime,upsert:false});
+  if(result.error)throw result.error;
+  if(button)button.textContent='Uploading…';
+  return;
+ }
+ const {data,error}=await sb.auth.getSession();
+ if(error||!data?.session?.access_token)throw new Error('Your sign-in session expired. Sign in again and upload your Short.');
+ const {Upload}=await import('https://esm.sh/tus-js-client@4.3.1');
+ const endpoint=SUPABASE_URL.replace('.supabase.co','.storage.supabase.co')+'/storage/v1/upload/resumable';
+ await new Promise((resolve,reject)=>{
+  const upload=new Upload(blob,{
+   endpoint,retryDelays:[0,1000,3000,5000,10000,20000],
+   headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+data.session.access_token,'x-upsert':'false'},
+   uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
+   metadata:{bucketName:'vantoqe-shorts',objectName:path,contentType:mime,cacheControl:'3600'},
+   onError:reject,
+   onProgress:(sent,total)=>{if(button)button.textContent='Uploading '+Math.min(100,Math.round(sent/Math.max(1,total)*100))+'%'},
+   onSuccess:resolve
+  });
+  upload.findPreviousUploads().then(previous=>{if(previous.length)upload.resumeFromPreviousUpload(previous[0]);upload.start()}).catch(reject);
+ });
+}
+async function shortCreatorPublish(){
+ const d=S.shortDraft,e=$('#err');if(!d)return;d.caption=($('#short-upload-caption')?.value||'').trim();
+ if(!cloudUser||!sb){if(e)e.textContent='Sign in to publish Shorts and save them online.';return}
+ if(d.trimEnd<=d.trimStart){if(e)e.textContent='Choose a valid video section.';return}
+ const b=$('[data-act="postShort"]');if(b){b.disabled=true;b.textContent='Preparing video…'}let path=null;
+ try{const blob=await shortCreatorExportTrim(d);if(blob.size>SHORT_CREATOR_MAX_BYTES)throw new Error('This edited video is too large to upload. Shorten it or choose a smaller source video.');
+ const mime=(blob.type||d.type||'video/webm').split(';')[0].toLowerCase(),ext=mime==='video/mp4'?'mp4':mime==='video/quicktime'?'mov':'webm',id=crypto.randomUUID();path=cloudUser.id+'/'+id+'.'+ext;if(b)b.textContent='Uploading…';
+ await shortCreatorUploadFile(blob,path,mime,b);if(b)b.textContent='Saving Short…';
+ const rowData={id,creator_id:cloudUser.id,caption:d.caption||'',media_path:path,tags:[],text_overlay:JSON.stringify({text:d.text||'',position:d.textPosition||{x:8,y:38},size:d.textSize||24}),sticker:JSON.stringify({text:d.sticker||'',position:d.stickerPosition||{x:8,y:38},size:d.stickerSize||42}),filter:d.filter||'none',glitter:!!d.glitter,duration_seconds:Math.round(d.trimEnd-d.trimStart):d.videoCaption||''};
+ let saved=await sb.from('shorts').insert(rowData).select().single();if(saved.error&&/column|schema cache|PGRST204/i.test(saved.error.message||''))saved=await sb.from('shorts').insert({id,creator_id:cloudUser.id,caption:d.caption||'',media_path:path,tags:[]}).select().single();if(saved.error)throw saved.error;
+ const url=sb.storage.from('vantoqe-shorts').getPublicUrl(path).data.publicUrl,item={id,by:ME.h,url,type:mime,dur:rowData.duration_seconds,cap:d.caption||'',tags:[],likes:0,cm:[],mediaPath:path,cloud:true,textOverlay:rowData.text_overlay,sticker:rowData.sticker,filter:rowData.filter,glitter:rowData.glitter};
+ S.shorts.unshift(item);S.shortDraft=null;try{if(d.url&&d.url.startsWith('blob:'))URL.revokeObjectURL(d.url);if(d.musicUrl&&d.musicUrl.startsWith('blob:'))URL.revokeObjectURL(d.musicUrl)}catch(_){}
+ closeModal();toast('Short uploaded and published');if(SV.on)closeShorts();render();openShorts(id);
+ }catch(err){if(path)try{await sb.storage.from('vantoqe-shorts').remove([path])}catch(_){}console.error('Short publishing failed',err);if(e)e.textContent=err.message||'Could not upload this Short. Check your connection and try again.';if(b){b.disabled=false;b.textContent='Upload'}}
+}
+
+function shortCreatorPublishedOverlays(s){
+ const parse=(raw,defaults)=>{if(raw&&typeof raw==='object')return raw;try{const x=JSON.parse(raw||'');if(x&&typeof x==='object')return x}catch(_){}return {text:raw||'',position:defaults.position,size:defaults.size}};
+ const t=parse(s.textOverlay,{position:{x:8,y:38},size:24}),st=parse(s.sticker,{position:{x:8,y:38},size:42});let out='';
+ if(t.text)out+='<div class="sv-published-text" style="left:'+Number(t.position?.x??8)+'%;top:'+Number(t.position?.y??38)+'%;font-size:'+Number(t.size||24)+'px">'+esc(t.text)+'</div>';
+ if(st.text)out+='<div class="sv-published-sticker" style="left:'+Number(st.position?.x??8)+'%;top:'+Number(st.position?.y??38)+'%;font-size:'+Number(st.size||42)+'px">'+esc(st.text)+'</div>';
+ if(s.videoCaption)out+='<div class="sv-published-caption">'+esc(s.videoCaption)+'</div>';if(s.glitter)out+='<div class="sv-published-glitter">✦ · ✧ · ✦ · ✧</div>';return out;
+}
+
+
 })();
 </script>
 <script>
@@ -4771,261 +5027,6 @@ document.addEventListener('click',e=>{
 window.addEventListener('pagehide',()=>{if(shortRecorder&&shortRecorder.state!=='inactive')finishShortRecording();else stopShortCamera()});
 
 /* Vantoqe Shorts — clean recording, editing and publishing flow */
-const SHORT_CREATOR_MAX_SECONDS=1200,SHORT_CREATOR_MAX_BYTES=50*1024*1024;
-let shortCreatorRecorder=null,shortCreatorCameraStream=null,shortCreatorAudioTrack=null,shortCreatorRecordStream=null,shortCreatorCanvas=null,shortCreatorDrawRaf=0;
-let shortCreatorChunks=[],shortCreatorClips=[],shortCreatorClipDurations=[],shortCreatorClipPreviewUrl=null,shortCreatorStartedAt=0,shortCreatorElapsed=0,shortCreatorClock=null,shortCreatorPausedAt=0,shortCreatorPausedTotal=0,shortCreatorDiscardOnStop=false,shortCreatorFacingMode='user';
-function shortCreatorFormat(n){n=Math.max(0,Math.floor(n||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
-function shortCreatorReleaseMedia(){
- if(shortCreatorDrawRaf)cancelAnimationFrame(shortCreatorDrawRaf);shortCreatorDrawRaf=0;
- if(shortCreatorClock){clearInterval(shortCreatorClock);shortCreatorClock=null}
- [shortCreatorCameraStream,shortCreatorRecordStream].forEach(s=>s&&s.getTracks().forEach(t=>{try{t.stop()}catch(_){}}));
- if(shortCreatorAudioTrack)try{shortCreatorAudioTrack.stop()}catch(_){}
- shortCreatorCameraStream=null;shortCreatorAudioTrack=null;shortCreatorRecordStream=null;shortCreatorCanvas=null;
-}
-function shortCreatorStopCleanup(){
- shortCreatorDiscardOnStop=true;
- if(shortCreatorRecorder&&shortCreatorRecorder.state!=='inactive'){try{shortCreatorRecorder.stop()}catch(_){}}
- else shortCreatorReleaseMedia();
- shortCreatorChunks=[];
-}
-function shortCreatorStartMenu(){
- shortCreatorStopCleanup();S.shortDraft=null;shortCreatorClips=[];shortCreatorClipDurations=[];if(shortCreatorClipPreviewUrl){URL.revokeObjectURL(shortCreatorClipPreviewUrl);shortCreatorClipPreviewUrl=null}
- openModal('<div class="creation-form short-creator-create"><p class="eyebrow">VIDEO STORYTELLING</p><h2>Create a Short</h2><p class="creation-intro">Record a new video or choose one from your gallery.</p><button class="short-creator-choice" data-act="startShortRecord"><span class="short-creator-choice-icon">'+ic('camera',26)+'</span><span><b>Record</b><small>Use your phone camera</small></span>'+ic('chev',18)+'</button><button class="short-creator-choice" data-act="chooseShortUpload"><span class="short-creator-choice-icon">'+ic('image',26)+'</span><span><b>Upload</b><small>Choose an existing video</small></span>'+ic('chev',18)+'</button><input id="short-creator-file" type="file" accept="video/mp4,video/webm,video/quicktime" hidden><p class="err" id="err" role="alert"></p></div>');
-}
-function shortCreatorDrawCameraFrame(){
- const v=$('#short-creator-camera-preview'),c=shortCreatorCanvas;
- if(c&&v&&v.readyState>=2&&v.videoWidth&&v.videoHeight){
-  const x=c.getContext('2d'),scale=Math.max(c.width/v.videoWidth,c.height/v.videoHeight),w=c.width/scale,h=c.height/scale;
-  x.drawImage(v,(v.videoWidth-w)/2,(v.videoHeight-h)/2,w,h,0,0,c.width,c.height);
- }
- if(shortCreatorRecorder&&shortCreatorRecorder.state!=='inactive')shortCreatorDrawRaf=requestAnimationFrame(shortCreatorDrawCameraFrame);
-}
-async function shortCreatorStartRecording(){
- if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('Camera recording is not supported on this device.');return}
- try{
-  if(window.vantoqeRequestAppPermissions)await window.vantoqeRequestAppPermissions(['camera','microphone']);
-  const raw=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:shortCreatorFacingMode},width:{ideal:720},height:{ideal:1280}},audio:{echoCancellation:true,noiseSuppression:true}});
-  shortCreatorCameraStream=new MediaStream(raw.getVideoTracks());shortCreatorAudioTrack=raw.getAudioTracks()[0]||null;
-  shortCreatorCanvas=document.createElement('canvas');shortCreatorCanvas.width=720;shortCreatorCanvas.height=1280;
-  if(!shortCreatorCanvas.captureStream)throw new Error('Camera video recording is not supported by this Android WebView. Update Android System WebView and try again.');
-  shortCreatorRecordStream=shortCreatorCanvas.captureStream(30);if(shortCreatorAudioTrack)shortCreatorRecordStream.addTrack(shortCreatorAudioTrack);
-  shortCreatorChunks=[];shortCreatorElapsed=0;shortCreatorPausedAt=0;shortCreatorPausedTotal=0;shortCreatorStartedAt=Date.now();shortCreatorDiscardOnStop=false;
-  openModal('<div class="short-creator-recorder"><div class="row between"><h2>Record a Short</h2><b class="short-creator-rec-indicator">● REC</b></div><video id="short-creator-camera-preview" autoplay muted playsinline></video><div class="row between"><strong id="short-creator-record-time" class="short-creator-record-time">00:00</strong><button class="btn ghost sm" data-act="flipShortCamera">Flip camera</button></div><div class="short-creator-record-actions"><button class="btn ghost" data-act="pauseShortRecord">Pause</button><button class="btn lift" data-act="stopShortRecord">Finish</button><button class="btn ghost" data-act="cancelShortRecord">Cancel</button></div><p class="sub">Pause and resume to record in sections.</p><p class="err" id="err" role="alert"></p></div>');
-  const preview=$('#short-creator-camera-preview');if(!preview)throw new Error('Camera preview could not be opened.');
-  preview.srcObject=shortCreatorCameraStream;await preview.play();
-  const mime=['video/webm;codecs=vp8,opus','video/webm;codecs=vp8','video/webm','video/mp4'].find(x=>MediaRecorder.isTypeSupported(x))||'';
-  const rec=new MediaRecorder(shortCreatorRecordStream,mime?{mimeType:mime,videoBitsPerSecond:900000,audioBitsPerSecond:96000}:{videoBitsPerSecond:900000,audioBitsPerSecond:96000});
-  shortCreatorRecorder=rec;rec.ondataavailable=e=>{if(e.data?.size)shortCreatorChunks.push(e.data)};
-  rec.onerror=()=>{const er=$('#err');if(er)er.textContent='Recording stopped because the browser reported an error.'};
-  rec.onstop=()=>{
-   const blob=new Blob(shortCreatorChunks,{type:rec.mimeType||'video/webm'}),duration=Math.min(SHORT_CREATOR_MAX_SECONDS,Math.max(1,Math.round((Date.now()-shortCreatorStartedAt-shortCreatorPausedTotal)/1000))),discard=shortCreatorDiscardOnStop;
-   shortCreatorRecorder=null;shortCreatorChunks=[];shortCreatorReleaseMedia();if(discard)return;
-   if(!blob.size){toast('No video was recorded. Please try again.');return}
-   shortCreatorClips.push(blob);shortCreatorClipDurations.push(duration);shortCreatorClipReview();
-  };
-  rec.start(1000);shortCreatorDrawCameraFrame();
-  shortCreatorClock=setInterval(()=>{
-   if(!shortCreatorRecorder||shortCreatorRecorder.state==='inactive')return;
-   if(shortCreatorRecorder.state==='recording')shortCreatorElapsed=(Date.now()-shortCreatorStartedAt-shortCreatorPausedTotal)/1000;
-   const t=$('#short-creator-record-time');if(t)t.textContent=shortCreatorFormat(shortCreatorElapsed);
-   if(shortCreatorClipDurations.reduce((a,b)=>a+b,0)+shortCreatorElapsed>=SHORT_CREATOR_MAX_SECONDS){toast('Video too long.');shortCreatorStopRecording()}
-  },250);
- }catch(e){shortCreatorReleaseMedia();shortCreatorRecorder=null;const er=$('#err');if(er)er.textContent=e.message||'Camera and microphone permission is needed to record.'}
-}
-function shortCreatorClipReview(){
- const total=shortCreatorClipDurations.reduce((a,b)=>a+b,0),last=shortCreatorClips[shortCreatorClips.length-1];
- if(shortCreatorClipPreviewUrl){URL.revokeObjectURL(shortCreatorClipPreviewUrl);shortCreatorClipPreviewUrl=null}
- const preview=last?(shortCreatorClipPreviewUrl=URL.createObjectURL(last)):'';
- openModal('<div class="short-creator-clip-review"><p class="eyebrow">VIDEO STORYTELLING</p><h2>Your Short clips</h2><p class="sub">'+shortCreatorClips.length+' clip'+(shortCreatorClips.length===1?'':'s')+' · '+shortCreatorFormat(total)+' total</p>'+(preview?'<video class="short-creator-clip-preview" src="'+preview+'" controls playsinline></video>':'<div class="short-creator-clip-empty">Record your first clip to begin.</div>')+'<div class="short-creator-clip-actions">'+(total<SHORT_CREATOR_MAX_SECONDS?'<button class="btn ghost" data-act="addShortClip">Add another clip</button>':'')+(shortCreatorClips.length?'<button class="btn ghost" data-act="deleteLastShortClip">Delete last clip</button>':'')+'<button class="btn lift" data-act="continueShortClips" '+(!shortCreatorClips.length?'disabled':'')+'>Preview and edit</button></div><button class="btn ghost block" data-act="cancelShortClipFlow">Cancel</button><p class="err" id="err" role="alert"></p></div>');
-}
-function shortCreatorAddClip(){if(shortCreatorClipDurations.reduce((a,b)=>a+b,0)>=SHORT_CREATOR_MAX_SECONDS){toast('Video too long.');return}shortCreatorStartRecording()}
-function shortCreatorDeleteLastClip(){if(!shortCreatorClips.length)return;shortCreatorClips.pop();shortCreatorClipDurations.pop();shortCreatorClipReview()}
-async function shortCreatorCombineClips(clips){
- if(clips.length===1)return clips[0];
- if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw new Error('This device cannot combine video clips. Update Android System WebView and try again.');
- const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1280;
- const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Video editing is unavailable on this device.');
- const stream=canvas.captureStream(30),AudioCtx=window.AudioContext||window.webkitAudioContext;
- let audioCtx=null,destination=null,recorder=null,raf=0;
- if(AudioCtx){audioCtx=new AudioCtx();destination=audioCtx.createMediaStreamDestination();destination.stream.getAudioTracks().forEach(t=>stream.addTrack(t));await audioCtx.resume()}
- const mime=['video/webm;codecs=vp8,opus','video/webm;codecs=vp8','video/webm','video/mp4'].find(x=>MediaRecorder.isTypeSupported(x))||'';
- const parts=[];
- try{
-  recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:850000,audioBitsPerSecond:96000}:{videoBitsPerSecond:850000,audioBitsPerSecond:96000});
-  recorder.ondataavailable=e=>{if(e.data?.size)parts.push(e.data)};
-  const stopped=new Promise(resolve=>recorder.onstop=()=>resolve(new Blob(parts,{type:recorder.mimeType||mime||'video/webm'})));
-  recorder.start(1000);
-  for(const clip of clips){
-   const url=URL.createObjectURL(clip),video=document.createElement('video');video.preload='auto';video.playsInline=true;video.src=url;
-   await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('A recorded clip could not be opened.'))});
-   let source=null;if(audioCtx&&destination){try{source=audioCtx.createMediaElementSource(video);source.connect(destination)}catch(_){}}
-   const ended=new Promise((resolve,reject)=>{video.onended=resolve;video.onerror=()=>reject(new Error('A recorded clip could not be played.'))});
-   const draw=()=>{if(video.readyState>=2&&video.videoWidth&&video.videoHeight){const scale=Math.max(canvas.width/video.videoWidth,canvas.height/video.videoHeight),w=canvas.width/scale,h=canvas.height/scale;ctx.drawImage(video,(video.videoWidth-w)/2,(video.videoHeight-h)/2,w,h,0,0,canvas.width,canvas.height)}if(!video.ended)raf=requestAnimationFrame(draw)};
-   await video.play();draw();await ended;if(raf)cancelAnimationFrame(raf);raf=0;
-   try{source?.disconnect()}catch(_){}video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(url);
-  }
-  recorder.stop();const blob=await stopped;if(!blob.size)throw new Error('The clips could not be combined. Please try again.');return blob;
- }finally{
-  if(raf)cancelAnimationFrame(raf);if(recorder&&recorder.state!=='inactive')try{recorder.stop()}catch(_){}
-  stream.getTracks().forEach(t=>t.stop());if(destination)destination.stream.getTracks().forEach(t=>t.stop());if(audioCtx)try{await audioCtx.close()}catch(_){}
- }
-}
-async function shortCreatorContinueClips(){
- if(!shortCreatorClips.length)return;
- const button=$('[data-act="continueShortClips"]'),err=$('#err');if(button){button.disabled=true;button.textContent='Combining clips…'}
- try{
-  const blob=await shortCreatorCombineClips(shortCreatorClips);if(blob.size>SHORT_CREATOR_MAX_BYTES)throw new Error('The combined video is larger than the 50 MB upload limit. Record shorter clips.');
-  const type=blob.type||shortCreatorClips[0].type||'video/webm',duration=shortCreatorClipDurations.reduce((a,b)=>a+b,0),url=URL.createObjectURL(blob);
-  if(shortCreatorClipPreviewUrl){URL.revokeObjectURL(shortCreatorClipPreviewUrl);shortCreatorClipPreviewUrl=null}
-  S.shortDraft={blob,url,type,duration,caption:'',text:'',sticker:'',textPosition:{x:8,y:38},stickerPosition:{x:8,y:38},textSize:24,stickerSize:42,filter:'none',glitter:false,trimStart:0,trimEnd:duration,musicUrl:'',musicName:'',originalVolume:100,musicVolume:70};
-  shortCreatorClips=[];shortCreatorClipDurations=[];shortCreatorRenderEditor();
- }catch(e){if(err)err.textContent=e.message||'Could not combine clips.';if(button){button.disabled=false;button.textContent='Preview and edit'}}
-}
-function shortCreatorCancelClipFlow(){shortCreatorClips=[];shortCreatorClipDurations=[];if(shortCreatorClipPreviewUrl){URL.revokeObjectURL(shortCreatorClipPreviewUrl);shortCreatorClipPreviewUrl=null}closeModal()}
-function shortCreatorPauseRecording(){if(shortCreatorRecorder?.state==='recording'){shortCreatorPausedAt=Date.now();shortCreatorRecorder.pause();const b=document.querySelector('[data-act="pauseShortRecord"]');if(b){b.dataset.act='resumeShortRecord';b.textContent='Resume'}}}
-function shortCreatorResumeRecording(){if(shortCreatorRecorder?.state==='paused'){shortCreatorPausedTotal+=Date.now()-shortCreatorPausedAt;shortCreatorPausedAt=0;shortCreatorRecorder.resume();const b=document.querySelector('[data-act="resumeShortRecord"]');if(b){b.dataset.act='pauseShortRecord';b.textContent='Pause'}}}
-function shortCreatorStopRecording(){if(!shortCreatorRecorder||shortCreatorRecorder.state==='inactive')return;if(shortCreatorRecorder.state==='paused'&&shortCreatorPausedAt){shortCreatorPausedTotal+=Date.now()-shortCreatorPausedAt;shortCreatorPausedAt=0}if(shortCreatorClock){clearInterval(shortCreatorClock);shortCreatorClock=null}shortCreatorRecorder.stop()}
-function shortCreatorCancelRecording(){shortCreatorStopCleanup();closeModal()}
-async function shortCreatorFlipCamera(){
- if(!shortCreatorCameraStream)return;
- try{shortCreatorFacingMode=shortCreatorFacingMode==='user'?'environment':'user';const next=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:shortCreatorFacingMode},width:{ideal:720},height:{ideal:1280}},audio:false});const old=shortCreatorCameraStream;shortCreatorCameraStream=new MediaStream(next.getVideoTracks());old.getTracks().forEach(t=>t.stop());const v=$('#short-creator-camera-preview');if(v){v.srcObject=shortCreatorCameraStream;await v.play().catch(()=>{})}}
- catch(_){toast('Could not switch cameras. Check camera permission and try again.')}
-}
-function shortCreatorLoadFile(f,input){
- const er=$('#err');if(!f)return;
- if(String(f.type||'').indexOf('video/')!==0){if(er)er.textContent='Choose an MP4, WebM or QuickTime video.';input.value='';return}
- if(f.size>SHORT_CREATOR_MAX_BYTES){if(er)er.textContent='This video is larger than the current 50 MB upload limit.';input.value='';return}
- const url=URL.createObjectURL(f),v=document.createElement('video');v.preload='metadata';
- v.onloadedmetadata=()=>{const duration=Number(v.duration)||0;if(duration>SHORT_CREATOR_MAX_SECONDS){if(er)er.textContent='Video too long.';URL.revokeObjectURL(url);input.value='';return}if(!duration||!Number.isFinite(duration)){if(er)er.textContent='This video could not be read.';URL.revokeObjectURL(url);return}S.shortDraft={blob:f,url,type:f.type,duration,caption:'',text:'',sticker:'',textPosition:{x:8,y:38},stickerPosition:{x:8,y:38},textSize:24,stickerSize:42,filter:'none',glitter:false,trimStart:0,trimEnd:duration,musicUrl:'',musicName:'',originalVolume:100,musicVolume:70};shortCreatorRenderEditor()};
- v.onerror=()=>{if(er)er.textContent='This video could not be opened.';URL.revokeObjectURL(url)};v.src=url;
-}
-function shortCreatorOpenTool(name){
- const d=S.shortDraft,p=$('#short-creator-tool-panel');if(!d||!p)return;
- const html={
-  text:'<label for="short-creator-text-input">Text on video</label><input id="short-creator-text-input" maxlength="90" value="'+esc(d.text)+'" placeholder="Add text"><button class="btn sm" data-act="shortApplyTool" data-id="text">Apply text</button><p class="sub">Drag text to move it; use its corner handle to resize.</p>',
-  captions:'<label for="short-creator-caption-input">Caption</label><textarea id="short-creator-caption-input" maxlength="200" placeholder="Write a caption">'+esc(d.videoCaption||'')+'</textarea><button class="btn sm" data-act="shortApplyTool" data-id="captions">Apply caption</button><p class="sub">Captions stay fixed at the bottom-left and cannot be resized.</p>',
-  stickers:'<p class="sub">Choose a sticker</p><div class="short-creator-sticker-grid">'+['✨','❤️','⭐','🔥','👏','🌈','🎨','🌸','😂','💫','🎵','🙌'].map(x=>'<button class="short-creator-sticker" data-act="shortApplyTool" data-id="sticker:'+x+'">'+x+'</button>').join('')+'</div><p class="sub">Drag a sticker to move it; resize it with the corner handle.</p>',
-  glitter:'<p>Glitter effect</p><button class="btn sm" data-act="shortApplyTool" data-id="glitter">'+(d.glitter?'Turn glitter off':'Turn glitter on')+'</button>',
-  filters:'<p class="sub">Choose a look</p><div class="short-creator-filter-grid">'+['none','warm','mono','dream','vivid'].map(x=>'<button class="chip" data-act="shortApplyTool" data-id="filter:'+x+'">'+(x==='none'?'Original':x[0].toUpperCase()+x.slice(1))+'</button>').join('')+'</div>',
-  music:'<button class="btn sm ghost" data-act="shortUseLibraryTrack">Use Vantoqe soundtrack</button><label for="short-creator-music-file">Or choose music or a sound file</label><input id="short-creator-music-file" type="file" accept="audio/*"><p class="sub">'+(d.musicName?'Selected: '+esc(d.musicName):'Choose the built-in Vantoqe track or add a sound file from your device.')+'</p><label for="short-creator-original-volume">Original video volume</label><input id="short-creator-original-volume" type="range" min="0" max="100" value="'+d.originalVolume+'"><label for="short-creator-music-volume">Music volume</label><input id="short-creator-music-volume" type="range" min="0" max="100" value="'+d.musicVolume+'"><button class="btn sm" data-act="shortApplyTool" data-id="music">Preview music mix</button><p class="sub">Music and original sound are mixed into the published video.</p>'
- };
- p.innerHTML=html[name]||'';p.dataset.tool=name;
-}
-function shortCreatorApply(action){
- const d=S.shortDraft;if(!d)return;
- if(action==='text')d.text=$('#short-creator-text-input')?.value.trim()||'';
- else if(action==='captions')d.videoCaption=$('#short-creator-caption-input')?.value.trim()||'';
- else if(action.indexOf('sticker:')===0)d.sticker=action.slice(8);
- else if(action==='glitter')d.glitter=!d.glitter;
- else if(action.indexOf('filter:')===0)d.filter=action.slice(7);
- else if(action==='music'){d.originalVolume=Number($('#short-creator-original-volume')?.value||100);d.musicVolume=Number($('#short-creator-music-volume')?.value||70);const v=$('#short-creator-preview');if(v)v.volume=d.originalVolume/100;if(d.musicUrl){const au=new Audio(d.musicUrl);au.volume=d.musicVolume/100;au.play().catch(()=>{});setTimeout(()=>{au.pause();au.currentTime=0},2500)}}
- shortCreatorRenderEditor();if(action.indexOf('sticker:')===0)shortCreatorOpenTool('stickers');if(action.indexOf('filter:')===0)shortCreatorOpenTool('filters');if(action==='music')shortCreatorOpenTool('music');
-}
-function shortCreatorRenderEditor(){
- const d=S.shortDraft;if(!d)return;
- const toolbar=[['text','book','Text'],['captions','book','Captions'],['stickers','shapes','Stickers'],['glitter','star','Glitter'],['filters','filter','Filters'],['music','music','Music']];
- const tools=toolbar.map(x=>'<button data-act="shortTool" data-id="'+x[0]+'" aria-label="'+x[2]+'"><span>'+ic(x[1],19)+'</span><small>'+x[2]+'</small></button>').join('');
- const tp=d.textPosition||{x:8,y:38},sp=d.stickerPosition||{x:8,y:38};
- const text=d.text?'<div class="short-creator-movable short-creator-text" data-movable="text" style="left:'+tp.x+'%;top:'+tp.y+'%;font-size:'+d.textSize+'px">'+esc(d.text)+'<span class="short-creator-resize">↘</span></div>':'';
- const sticker=d.sticker?'<div class="short-creator-movable short-creator-sticker-overlay" data-movable="sticker" style="left:'+sp.x+'%;top:'+sp.y+'%;font-size:'+d.stickerSize+'px">'+esc(d.sticker)+'<span class="short-creator-resize">↘</span></div>':'';
- const caption=d.videoCaption?'<div class="short-creator-caption-overlay">'+esc(d.videoCaption)+'</div>':'';
- openModal('<div class="short-creator-editor"><div class="row between"><div><p class="eyebrow">SHORTS EDITOR</p><h2>Preview your Short</h2></div><button class="btn sm ghost" data-act="shortCancel">Discard</button></div><div class="short-creator-stage-wrap"><div class="short-creator-stage filter-'+esc(d.filter)+' '+(d.glitter?'has-glitter':'')+'" id="short-creator-stage"><video id="short-creator-preview" src="'+d.url+'" playsinline controls></video>'+text+sticker+caption+'</div><div class="short-creator-toolbar">'+tools+'</div></div><div class="short-creator-trim"><div class="row between"><b>Trim video</b><span class="sub">'+shortCreatorFormat(d.trimStart)+' – '+shortCreatorFormat(d.trimEnd)+'</span></div><label>Start<input id="short-creator-trim-start" type="range" min="0" max="'+d.duration+'" step=".1" value="'+d.trimStart+'"></label><label>End<input id="short-creator-trim-end" type="range" min="0" max="'+d.duration+'" step=".1" value="'+d.trimEnd+'"></label></div><div id="short-creator-tool-panel" class="short-creator-tool-panel"></div><p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="shortEditorNext">Next</button></div>');
- const v=$('#short-creator-preview');if(v)v.volume=d.originalVolume/100;
-}
-async function shortCreatorExportTrim(d){
- const needsEdit=d.trimStart>.05||d.trimEnd<d.duration-.15||!!d.musicUrl||!!d.text||!!d.sticker||!!d.videoCaption||d.filter!=='none'||!!d.glitter;
- if(!needsEdit)return d.blob;
- const video=document.createElement('video');video.src=d.url;video.playsInline=true;video.preload='auto';
- await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Video could not be prepared for export.'))});
- const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1280;const ctx=canvas.getContext('2d');
- const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!ctx||!canvas.captureStream||!window.MediaRecorder)throw new Error('Video editing export is not supported on this device.');
- const audioCtx=AudioCtx?new AudioCtx():null,stream=canvas.captureStream(30),parts=[];let destination=null,musicElement=null,raf=0,recorder=null;
- if(audioCtx){destination=audioCtx.createMediaStreamDestination();try{const src=audioCtx.createMediaElementSource(video),gain=audioCtx.createGain();gain.gain.value=(d.originalVolume==null?100:d.originalVolume)/100;src.connect(gain);gain.connect(destination)}catch(e){console.warn('Original audio mix unavailable',e)}
- if(d.musicUrl){musicElement=new Audio(d.musicUrl);musicElement.loop=true;try{const src=audioCtx.createMediaElementSource(musicElement),gain=audioCtx.createGain();gain.gain.value=(d.musicVolume==null?70:d.musicVolume)/100;src.connect(gain);gain.connect(destination)}catch(e){console.warn('Music mix unavailable',e)}}
- destination.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
- }else if(typeof video.captureStream==='function'){try{video.captureStream().getAudioTracks().forEach(t=>stream.addTrack(t))}catch(_){}}
- const mime=['video/webm;codecs=vp8,opus','video/webm;codecs=vp8','video/webm','video/mp4'].find(x=>MediaRecorder.isTypeSupported(x))||'';
- recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:1000000,audioBitsPerSecond:128000}:{videoBitsPerSecond:1000000,audioBitsPerSecond:128000});
- recorder.ondataavailable=e=>{if(e.data?.size)parts.push(e.data)};const stopped=new Promise(resolve=>recorder.onstop=()=>resolve(new Blob(parts,{type:recorder.mimeType||mime||'video/webm'})));
- const filter=({none:'none',warm:'sepia(.25) saturate(1.3)',mono:'grayscale(1)',dream:'brightness(1.12) saturate(.75)',vivid:'saturate(1.6) contrast(1.08)'})[d.filter]||'none';
- try{if(audioCtx)await audioCtx.resume();video.currentTime=d.trimStart;await new Promise(resolve=>{if(Math.abs(video.currentTime-d.trimStart)<.02)return resolve();video.onseeked=resolve});
- const draw=()=>{if(video.readyState>=2&&video.videoWidth&&video.videoHeight){const scale=Math.max(canvas.width/video.videoWidth,canvas.height/video.videoHeight),w=canvas.width/scale,h=canvas.height/scale;
- ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.filter=filter;ctx.drawImage(video,(video.videoWidth-w)/2,(video.videoHeight-h)/2,w,h,0,0,canvas.width,canvas.height);ctx.restore();
- if(d.text){const p=d.textPosition||{x:8,y:38},x=p.x/100*canvas.width,y=p.y/100*canvas.height;ctx.save();ctx.textAlign='left';ctx.textBaseline='middle';ctx.font='800 '+(d.textSize||24)*2+'px system-ui';ctx.lineWidth=7;ctx.strokeStyle='#000b';ctx.strokeText(d.text,x,y);ctx.fillStyle='#fff';ctx.fillText(d.text,x,y);ctx.restore()}
- if(d.sticker){const p=d.stickerPosition||{x:8,y:38};ctx.save();ctx.font=(d.stickerSize||42)*2+'px system-ui';ctx.fillText(d.sticker,p.x/100*canvas.width,p.y/100*canvas.height);ctx.restore()}
- if(d.videoCaption){ctx.save();ctx.font='bold 30px system-ui';ctx.textAlign='left';ctx.textBaseline='bottom';ctx.lineWidth=5;ctx.strokeStyle='#000b';ctx.strokeText(d.videoCaption,24,canvas.height-45,canvas.width*.76);ctx.fillStyle='#fff';ctx.fillText(d.videoCaption,24,canvas.height-45,canvas.width*.76);ctx.restore()}
- if(d.glitter){ctx.save();ctx.font='36px system-ui';ctx.fillStyle='#fff3b0';ctx.shadowColor='#fff';ctx.shadowBlur=18;['✦','✧','✦','✧'].forEach((x,i)=>ctx.fillText(x,70+i*150,180+(i%2)*90));ctx.restore()}}
- if(video.currentTime>=d.trimEnd||video.ended){video.pause();if(musicElement)musicElement.pause();if(recorder.state!=='inactive')recorder.stop();return}raf=requestAnimationFrame(draw)};
- recorder.start(1000);await video.play();if(musicElement)await musicElement.play().catch(()=>{});draw();const blob=await stopped;if(!blob.size)throw new Error('The edited video could not be exported. Please try again.');return blob;
- }finally{if(raf)cancelAnimationFrame(raf);video.pause();if(musicElement)musicElement.pause();if(recorder&&recorder.state!=='inactive')try{recorder.stop()}catch(_){}stream.getTracks().forEach(t=>t.stop());if(destination)destination.stream.getTracks().forEach(t=>t.stop());try{video.removeAttribute('src');video.load()}catch(_){}if(audioCtx)try{await audioCtx.close()}catch(_){}}
-}
-function shortCreatorNext(){const d=S.shortDraft;if(!d)return;if(d.trimEnd<=d.trimStart){const e=$('#err');if(e)e.textContent='Choose a valid video section.';return}const duration=Math.max(0,d.trimEnd-d.trimStart);openModal('<div class="creation-form short-creator-caption-step"><div class="row between"><button class="btn ghost sm" data-act="shortBackToEditor">'+ic('chev',20)+' Back</button><h2>Create a Short</h2><button class="ibtn" data-act="shortCancel" aria-label="Close">'+ic('x',20)+'</button></div><div class="short-ready-card"><div class="short-ready-icon">'+ic('play',24)+'</div><div class="short-ready-copy"><b>Your Short is ready</b><span>'+shortCreatorFormat(duration)+' video selected</span></div>'+ic('check',20)+'</div><label for="short-upload-caption"><b>Add caption (optional)</b></label><textarea id="short-upload-caption" maxlength="200" placeholder="Write a caption…">'+esc(d.caption||'')+'</textarea><p class="err" id="err" role="alert"></p><button class="btn block lift creation-submit" data-act="postShort">'+ic('upload',20)+' Upload</button></div>')}
-function shortCreatorOverlayMeta(raw,pos,size){try{const o=JSON.parse(raw);if(o&&typeof o==='object'&&Object.prototype.hasOwnProperty.call(o,'text'))return o}catch(_){}return {text:raw||'',position:pos,size:size}}
-function shortCreatorCancel(){const d=S.shortDraft;S.shortDraft=null;shortCreatorStopCleanup();shortCreatorClips=[];shortCreatorClipDurations=[];if(shortCreatorClipPreviewUrl){URL.revokeObjectURL(shortCreatorClipPreviewUrl);shortCreatorClipPreviewUrl=null}if(d)try{URL.revokeObjectURL(d.url);if(d.musicUrl)URL.revokeObjectURL(d.musicUrl)}catch(_){}closeModal()}
-document.addEventListener('input',e=>{
- if(e.target.id==='short-creator-trim-start'&&S.shortDraft){S.shortDraft.trimStart=Math.min(Number(e.target.value),S.shortDraft.trimEnd-.2);const v=$('#short-creator-preview');if(v)v.currentTime=S.shortDraft.trimStart;const t=document.querySelector('.short-creator-trim .sub');if(t)t.textContent=shortCreatorFormat(S.shortDraft.trimStart)+' – '+shortCreatorFormat(S.shortDraft.trimEnd)}
- if(e.target.id==='short-creator-trim-end'&&S.shortDraft){S.shortDraft.trimEnd=Math.max(Number(e.target.value),S.shortDraft.trimStart+.2);const t=document.querySelector('.short-creator-trim .sub');if(t)t.textContent=shortCreatorFormat(S.shortDraft.trimStart)+' – '+shortCreatorFormat(S.shortDraft.trimEnd)}
- if(e.target.id==='short-creator-original-volume'&&S.shortDraft){S.shortDraft.originalVolume=Number(e.target.value);const v=$('#short-creator-preview');if(v)v.volume=Number(e.target.value)/100}
- if(e.target.id==='short-creator-music-volume'&&S.shortDraft)S.shortDraft.musicVolume=Number(e.target.value);
-});
-document.addEventListener('change',e=>{
- if(e.target.id==='short-creator-file'){const f=e.target.files&&e.target.files[0];if(f)shortCreatorLoadFile(f,e.target)}
- if(e.target.id==='short-creator-music-file'){const f=e.target.files&&e.target.files[0];if(f&&S.shortDraft){if(S.shortDraft.musicUrl)URL.revokeObjectURL(S.shortDraft.musicUrl);S.shortDraft.musicUrl=URL.createObjectURL(f);S.shortDraft.musicName=f.name;shortCreatorOpenTool('music')}}
-});
-document.addEventListener('pointerdown',e=>{
- const item=e.target.closest('.short-creator-movable');if(!item||!S.shortDraft)return;
- const d=S.shortDraft,k=item.dataset.movable,sx=e.clientX,sy=e.clientY,stage=$('#short-creator-stage').getBoundingClientRect(),resize=e.target.classList.contains('short-creator-resize'),pos=k==='text'?(d.textPosition||(d.textPosition={x:8,y:38})):(d.stickerPosition||(d.stickerPosition={x:8,y:38})),base=k==='text'?(d.textSize||24):(d.stickerSize||42);e.preventDefault();
- const move=ev=>{if(resize){const z=Math.max(16,Math.min(100,base+(ev.clientX-sx)*.35));item.style.fontSize=z+'px';if(k==='text')d.textSize=z;else d.stickerSize=z}else{pos.x=Math.max(0,Math.min(88,pos.x+(ev.clientX-sx)/stage.width*100));pos.y=Math.max(0,Math.min(92,pos.y+(ev.clientY-sy)/stage.height*100));item.style.left=pos.x+'%';item.style.top=pos.y+'%'}};
- const up=()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up)};document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
-});
-async function shortCreatorUploadFile(blob,path,mime,button){
- if(blob.size<=6*1024*1024){
-  const result=await sb.storage.from('vantoqe-shorts').upload(path,blob,{contentType:mime,upsert:false});
-  if(result.error)throw result.error;
-  if(button)button.textContent='Uploading…';
-  return;
- }
- const {data,error}=await sb.auth.getSession();
- if(error||!data?.session?.access_token)throw new Error('Your sign-in session expired. Sign in again and upload your Short.');
- const {Upload}=await import('https://esm.sh/tus-js-client@4.3.1');
- const endpoint=SUPABASE_URL.replace('.supabase.co','.storage.supabase.co')+'/storage/v1/upload/resumable';
- await new Promise((resolve,reject)=>{
-  const upload=new Upload(blob,{
-   endpoint,retryDelays:[0,1000,3000,5000,10000,20000],
-   headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+data.session.access_token,'x-upsert':'false'},
-   uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
-   metadata:{bucketName:'vantoqe-shorts',objectName:path,contentType:mime,cacheControl:'3600'},
-   onError:reject,
-   onProgress:(sent,total)=>{if(button)button.textContent='Uploading '+Math.min(100,Math.round(sent/Math.max(1,total)*100))+'%'},
-   onSuccess:resolve
-  });
-  upload.findPreviousUploads().then(previous=>{if(previous.length)upload.resumeFromPreviousUpload(previous[0]);upload.start()}).catch(reject);
- });
-}
-async function shortCreatorPublish(){
- const d=S.shortDraft,e=$('#err');if(!d)return;d.caption=($('#short-upload-caption')?.value||'').trim();
- if(!cloudUser||!sb){if(e)e.textContent='Sign in to publish Shorts and save them online.';return}
- if(d.trimEnd<=d.trimStart){if(e)e.textContent='Choose a valid video section.';return}
- const b=$('[data-act="postShort"]');if(b){b.disabled=true;b.textContent='Preparing video…'}let path=null;
- try{const blob=await shortCreatorExportTrim(d);if(blob.size>SHORT_CREATOR_MAX_BYTES)throw new Error('This edited video is too large to upload. Shorten it or choose a smaller source video.');
- const mime=(blob.type||d.type||'video/webm').split(';')[0].toLowerCase(),ext=mime==='video/mp4'?'mp4':mime==='video/quicktime'?'mov':'webm',id=crypto.randomUUID();path=cloudUser.id+'/'+id+'.'+ext;if(b)b.textContent='Uploading…';
- await shortCreatorUploadFile(blob,path,mime,b);if(b)b.textContent='Saving Short…';
- const rowData={id,creator_id:cloudUser.id,caption:d.caption||'',media_path:path,tags:[],text_overlay:JSON.stringify({text:d.text||'',position:d.textPosition||{x:8,y:38},size:d.textSize||24}),sticker:JSON.stringify({text:d.sticker||'',position:d.stickerPosition||{x:8,y:38},size:d.stickerSize||42}),filter:d.filter||'none',glitter:!!d.glitter,duration_seconds:Math.round(d.trimEnd-d.trimStart):d.videoCaption||''};
- let saved=await sb.from('shorts').insert(rowData).select().single();if(saved.error&&/column|schema cache|PGRST204/i.test(saved.error.message||''))saved=await sb.from('shorts').insert({id,creator_id:cloudUser.id,caption:d.caption||'',media_path:path,tags:[]}).select().single();if(saved.error)throw saved.error;
- const url=sb.storage.from('vantoqe-shorts').getPublicUrl(path).data.publicUrl,item={id,by:ME.h,url,type:mime,dur:rowData.duration_seconds,cap:d.caption||'',tags:[],likes:0,cm:[],mediaPath:path,cloud:true,textOverlay:rowData.text_overlay,sticker:rowData.sticker,filter:rowData.filter,glitter:rowData.glitter};
- S.shorts.unshift(item);S.shortDraft=null;try{if(d.url&&d.url.startsWith('blob:'))URL.revokeObjectURL(d.url);if(d.musicUrl&&d.musicUrl.startsWith('blob:'))URL.revokeObjectURL(d.musicUrl)}catch(_){}
- closeModal();toast('Short uploaded and published');if(SV.on)closeShorts();render();openShorts(id);
- }catch(err){if(path)try{await sb.storage.from('vantoqe-shorts').remove([path])}catch(_){}console.error('Short publishing failed',err);if(e)e.textContent=err.message||'Could not upload this Short. Check your connection and try again.';if(b){b.disabled=false;b.textContent='Upload'}}
-}
-
-function shortCreatorPublishedOverlays(s){
- const parse=(raw,defaults)=>{if(raw&&typeof raw==='object')return raw;try{const x=JSON.parse(raw||'');if(x&&typeof x==='object')return x}catch(_){}return {text:raw||'',position:defaults.position,size:defaults.size}};
- const t=parse(s.textOverlay,{position:{x:8,y:38},size:24}),st=parse(s.sticker,{position:{x:8,y:38},size:42});let out='';
- if(t.text)out+='<div class="sv-published-text" style="left:'+Number(t.position?.x??8)+'%;top:'+Number(t.position?.y??38)+'%;font-size:'+Number(t.size||24)+'px">'+esc(t.text)+'</div>';
- if(st.text)out+='<div class="sv-published-sticker" style="left:'+Number(st.position?.x??8)+'%;top:'+Number(st.position?.y??38)+'%;font-size:'+Number(st.size||42)+'px">'+esc(st.text)+'</div>';
- if(s.videoCaption)out+='<div class="sv-published-caption">'+esc(s.videoCaption)+'</div>';if(s.glitter)out+='<div class="sv-published-glitter">✦ · ✧ · ✦ · ✧</div>';return out;
-}
-
 </script>
 
 </body>
