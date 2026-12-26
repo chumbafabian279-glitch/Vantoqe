@@ -2844,6 +2844,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
  },
  newShort(){
   S.vUrl=null;S.vDur=0;S.vType='';pendingCloudShortFile=null;
+  shortActiveFilter='none';shortPreviewRate=1;
   openModal(`<div class="creation-screen short-screen">
     <div class="creation-screen-head"><button class="creation-back" data-act="compose" aria-label="Back">${ic('chev',23)}</button><h2>Create a Short</h2><button class="creation-close" data-act="closeModal" aria-label="Close">${ic('x',23)}</button></div>
     <div class="short-camera-stage" id="short-camera-stage">
@@ -2884,12 +2885,21 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
  async postShort(){
   const e=$('#err');if(!pendingCloudShortFile||!S.vUrl){e.textContent='Choose a video first.';return}
   if(!cloudUser||!sb){e.textContent='Sign in to publish Shorts and save them online.';return}
-  const file=pendingCloudShortFile,cap=($('#v-cap')?.value||'').trim(),b=$('#modal [data-act="postShort"]');
+  let file=pendingCloudShortFile;
+  const cap=($('#v-cap')?.value||'').trim(),b=$('#modal [data-act="postShort"]');
   if(!['video/mp4','video/webm'].includes(file.type)){e.textContent='Please choose an MP4 or WebM video for Shorts.';return}
   if(file.size>50*1024*1024){e.textContent='Choose a video under 50 MB.';return}
-  b.disabled=true;b.textContent='Uploading…';
-  const id=crypto.randomUUID(),ext=file.type==='video/webm'?'webm':'mp4',path=cloudUser.id+'/'+id+'.'+ext;
+  b.disabled=true;b.textContent='Preparing video…';
   try{
+   const hasOverlays=!!$('#short-overlay-layer')?.querySelector('.short-overlay-item');
+   const hasEffects=shortActiveFilter!=='none'||hasOverlays;
+   const isCameraRecording=(file.name||'').startsWith('vantoqe-short-');
+   if(hasEffects&&!isCameraRecording){
+    file=await exportShortWithEffects(file);
+    if(file.size>50*1024*1024)throw new Error('The edited video is larger than 50 MB. Choose a shorter clip or remove some effects.');
+   }
+   const id=crypto.randomUUID(),ext=file.type==='video/webm'?'webm':'mp4',path=cloudUser.id+'/'+id+'.'+ext;
+   b.textContent='Uploading…';
    const up=await sb.storage.from('vantoqe-shorts').upload(path,file,{contentType:file.type,upsert:false});
    if(up.error)throw up.error;
    const row=await sb.from('shorts').insert({id,creator_id:cloudUser.id,caption:cap,media_path:path,tags:[]}).select().single();
@@ -4573,6 +4583,81 @@ async function startShortCamera(){
   stopShortCamera();
   shortCameraError(err?.name==='NotAllowedError'?'Allow camera and microphone access in your browser settings, then tap Try camera again.':err?.name==='NotFoundError'?'No camera was found. Choose a video from your gallery instead.':'Could not open the camera. Check camera permissions or choose a video from your gallery.');
   return false;
+ }
+}
+async function exportShortWithEffects(file){
+ const stage=$('#short-camera-stage'),layer=$('#short-overlay-layer');
+ const filter=shortActiveFilter||'none';
+ const overlays=[...(layer?.querySelectorAll('.short-overlay-item')||[])].map(item=>({
+  kind:item.classList.contains('short-overlay-sticker')?'sticker':'text',
+  text:item.querySelector('span')?.textContent||'',
+  left:parseFloat(item.style.left)||50,
+  top:parseFloat(item.style.top)||45
+ })).filter(x=>x.text);
+ if(filter==='none'&&!overlays.length)return file;
+ if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw new Error('This browser cannot export edited videos. Update your browser or record directly with the Vantoqe camera.');
+ const sourceUrl=URL.createObjectURL(file),video=document.createElement('video');
+ let raf=0,timer=0,audioContext=null,mediaStream=null,recorder=null;
+ try{
+  video.preload='auto';video.playsInline=true;video.src=sourceUrl;
+  await new Promise((resolve,reject)=>{
+   if(video.readyState>=1)return resolve();
+   video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('This video could not be opened for editing.'));
+  });
+  if(!Number.isFinite(video.duration)||video.duration<=0)throw new Error('This video has no readable duration.');
+  if(video.duration>1200)throw new Error('Short videos must be 20 minutes or less.');
+  const canvas=document.createElement('canvas');canvas.width=540;canvas.height=960;
+  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw new Error('Video editing is unavailable in this browser.');
+  const canvasStream=canvas.captureStream(30),audioTracks=[];
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(AudioContextClass){
+   try{
+    audioContext=new AudioContextClass();
+    const source=audioContext.createMediaElementSource(video),destination=audioContext.createMediaStreamDestination(),silent=audioContext.createGain();
+    silent.gain.value=0;source.connect(destination);source.connect(silent);silent.connect(audioContext.destination);
+    audioTracks.push(...destination.stream.getAudioTracks());
+    await audioContext.resume();
+   }catch(audioError){console.warn('Could not attach edited video audio track',audioError)}
+  }
+  if(!audioTracks.length&&typeof video.captureStream==='function'){
+   try{audioTracks.push(...video.captureStream().getAudioTracks())}catch(_){}
+  }
+  const stream=new MediaStream([...canvasStream.getVideoTracks(),...audioTracks]);
+  const mime=['video/webm;codecs=vp8,opus','video/webm;codecs=vp8','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+  recorder=new MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:700000,audioBitsPerSecond:96000});
+  const chunks=[];
+  recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
+  const stopped=new Promise(resolve=>{recorder.onstop=resolve});
+  const filterCss=({none:'none',warm:'sepia(.28) saturate(1.25)',mono:'grayscale(1)',vivid:'saturate(1.7) contrast(1.08)'})[filter]||'none';
+  const draw=()=>{
+   if(video.readyState>=2&&video.videoWidth&&video.videoHeight){
+    const w=canvas.width,h=canvas.height,scale=Math.max(w/video.videoWidth,h/video.videoHeight),sw=w/scale,sh=h/scale,sx=(video.videoWidth-sw)/2,sy=(video.videoHeight-sh)/2;
+    ctx.clearRect(0,0,w,h);ctx.save();ctx.filter=filterCss;ctx.drawImage(video,sx,sy,sw,sh,0,0,w,h);ctx.restore();
+    overlays.forEach(item=>{
+     const x=item.left/100*w,y=item.top/100*h;ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+     if(item.kind==='sticker'){ctx.font='64px system-ui';ctx.shadowColor='#0009';ctx.shadowBlur=7;ctx.fillText(item.text,x,y)}
+     else{ctx.font='bold 38px system-ui';ctx.lineWidth=7;ctx.strokeStyle='#21112f';ctx.lineJoin='round';ctx.strokeText(item.text,x,y);ctx.fillStyle='#fff';ctx.fillText(item.text,x,y)}
+     ctx.restore();
+    });
+   }
+   if(recorder?.state==='recording')raf=requestAnimationFrame(draw);
+  };
+  recorder.start(1000);
+  video.addEventListener('ended',()=>{if(recorder?.state!=='inactive')recorder.stop()},{once:true});
+  timer=setTimeout(()=>{if(recorder?.state!=='inactive')recorder.stop()},Math.min(video.duration*1000+5000,1200000));
+  await video.play();draw();
+  await stopped;
+  cancelAnimationFrame(raf);clearTimeout(timer);timer=0;
+  const type=recorder.mimeType||mime||'video/webm',blob=new Blob(chunks,{type});
+  if(!blob.size)throw new Error('The edited video was empty. Please try again.');
+  const ext=type.includes('mp4')?'mp4':'webm';
+  return new File([blob],'vantoqe-edited-short-'+Date.now()+'.'+ext,{type,lastModified:Date.now()});
+ }finally{
+  cancelAnimationFrame(raf);if(timer)clearTimeout(timer);
+  if(recorder&&recorder.state!=='inactive'){try{recorder.stop()}catch(_){}}
+  if(mediaStream)mediaStream.getTracks().forEach(t=>t.stop());
+  video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(sourceUrl);
+  if(audioContext){try{await audioContext.close()}catch(_){}}
  }
 }
 function shortElapsedMs(){
