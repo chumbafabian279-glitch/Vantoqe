@@ -4689,23 +4689,14 @@ async function beginShortRecording(){
  if(!video||!shortCameraStream){shortCameraError('The camera is not ready yet. Tap the red button to try again.');return}
  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){shortCameraError('Video recording is not supported in this browser. Please update your browser or choose a video from your gallery.');return}
  try{
-  shortRecordCanvas=document.createElement('canvas');shortRecordCanvas.width=540;shortRecordCanvas.height=960;
-  const ctx=shortRecordCanvas.getContext('2d',{alpha:false});
-  const canvasStream=shortRecordCanvas.captureStream(30);
-  const canvasVideoTracks=canvasStream.getVideoTracks();
-  if(!canvasVideoTracks.length)throw new Error('The browser did not provide a recording video track.');
-  const audioTracks=shortCameraStream.getAudioTracks().filter(t=>t.readyState==='live'&&t.enabled);
-  shortRecordCanvasStream=new MediaStream([...canvasVideoTracks,...audioTracks]);
+  // Record the live camera tracks directly. This avoids mobile-browser
+  // canvas-capture failures that can produce a zero-frame recording.
+  const cameraTracks=shortCameraStream.getTracks().filter(t=>t.readyState==='live'&&t.enabled);
+  if(!cameraTracks.some(t=>t.kind==='video'))throw new Error('The camera video track is no longer available. Reopen the camera and try again.');
+  shortRecordCanvasStream=new MediaStream(cameraTracks);
   const supportedMimes=['video/webm;codecs=vp8,opus','video/webm;codecs=vp8','video/webm','video/mp4'];
   const mime=supportedMimes.find(t=>MediaRecorder.isTypeSupported(t))||'';
-  try{
-   shortRecorder=new MediaRecorder(shortRecordCanvasStream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:520000,audioBitsPerSecond:64000});
-  }catch(canvasRecorderError){
-   console.warn('Canvas recorder unavailable; using the camera stream directly',canvasRecorderError);
-   shortRecordCanvasStream.getTracks().forEach(t=>t.stop());
-   shortRecordCanvasStream=new MediaStream([...shortCameraStream.getVideoTracks(),...audioTracks]);
-   shortRecorder=new MediaRecorder(shortRecordCanvasStream,{...(mime?{mimeType:mime}:{})});
-  }
+  shortRecorder=new MediaRecorder(shortRecordCanvasStream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:1200000,audioBitsPerSecond:96000});
   shortRecorderChunks=[];shortRecordStarted=Date.now();shortPausedTotal=0;shortPauseStarted=0;
   shortRecorder.ondataavailable=e=>{if(e.data&&e.data.size)shortRecorderChunks.push(e.data)};
   shortRecorder.onerror=()=>shortCameraError('Recording stopped because the browser reported an error.');
@@ -4729,7 +4720,6 @@ async function beginShortRecording(){
    const next=$('#modal [data-act="shortCaptionStep"]');if(next)next.disabled=false;
   };
   shortRecorder.start(1000);
-  drawShortRecordingFrame(ctx,shortRecordCanvas,video);
   setShortRecordControls('recording');
   const label=$('#short-duration');
   shortRecordTimer=setInterval(()=>{
