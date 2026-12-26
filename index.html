@@ -2867,6 +2867,19 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
     <p class="err" id="err" role="alert"></p><button class="btn block lift creation-submit" data-act="postShort">Next</button>
   </div>`);
  },
+ shortCaptionStep(){
+  if(!pendingCloudShortFile||!S.vUrl){toast('Choose a video first.');return}
+  const duration=Number(S.vDur)||0;
+  const mm=Math.floor(duration/60),ss=Math.floor(duration%60);
+  openModal(`<div class="creation-screen short-screen short-caption-step">
+    <div class="creation-screen-head"><button class="creation-back" data-act="newShort" aria-label="Back">${ic('chev',23)}</button><h2>Create a Short</h2><button class="creation-close" data-act="closeModal" aria-label="Close">${ic('x',23)}</button></div>
+    <div class="short-ready-card"><div class="short-ready-icon">${ic('play',28)}</div><div class="short-ready-copy"><b>Your Short is ready</b><span>${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')} video selected</span></div><span class="short-ready-check">${ic('check',20)}</span></div>
+    <button type="button" class="short-caption-toggle" data-short-caption-toggle aria-expanded="false"><span class="short-caption-toggle-icon">${ic('type',22)}</span><span><b>Add caption</b><small>Optional — tell people about your Short</small></span><span class="short-caption-chevron">${ic('chev',20)}</span></button>
+    <div class="short-caption-editor" id="short-caption-editor" hidden><textarea id="v-cap" maxlength="200" placeholder="Write a caption…"></textarea><div class="short-caption-count"><span>Optional</span><span id="short-caption-count">0/200</span></div></div>
+    <p class="err" id="err" role="alert"></p>
+    <button class="btn block lift creation-submit short-upload-button" data-act="postShort">${ic('upload',21)}<span>Upload</span></button>
+  </div>`);
+ },
  async postShort(){
   const e=$('#err');if(!pendingCloudShortFile||!S.vUrl){e.textContent='Choose a video first.';return}
   if(!cloudUser||!sb){e.textContent='Sign in to publish Shorts and save them online.';return}
@@ -4367,6 +4380,26 @@ html.capacitor .top{margin-left:0;margin-right:0}
 .short-screen #err:empty{display:none}
 .short-screen .creation-submit{position:relative;z-index:2}
 
+
+/* Shorts second step: optional caption and direct upload */
+.short-caption-step{gap:16px!important}
+.short-ready-card{display:flex;align-items:center;gap:13px;padding:16px;border:1px solid #e8dfd9;border-radius:20px;background:#fffdfa;color:#24153f}
+.short-ready-icon{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;background:#eee5f6;color:#5b2c86;flex:none}
+.short-ready-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+.short-ready-copy b{font-size:16px}.short-ready-copy span{font-size:13px;color:#82788b}
+.short-ready-check{color:#6b9b68}
+.short-caption-toggle{display:flex;align-items:center;gap:12px;width:100%;padding:15px;border:1px solid #e8dfd9;border-radius:18px;background:#fffdfa;color:#24153f;text-align:left;cursor:pointer}
+.short-caption-toggle-icon{width:42px;height:42px;border-radius:12px;background:#6b2d91;color:#fff;display:grid;place-items:center;flex:none}
+.short-caption-toggle>span:nth-child(2){display:flex;flex:1;flex-direction:column;gap:4px}
+.short-caption-toggle small{font-size:12px;color:#82788b}
+.short-caption-chevron{transition:transform .2s}.short-caption-toggle.expanded .short-caption-chevron{transform:rotate(90deg)}
+.short-caption-editor[hidden]{display:none!important}
+.short-caption-editor{display:flex;flex-direction:column;gap:7px}
+.short-caption-editor textarea{box-sizing:border-box;width:100%;min-height:118px;padding:14px;border:1px solid #e3d9d3;border-radius:18px;background:#fffdfa;color:#24153f;font:inherit;resize:vertical}
+.short-caption-count{display:flex;justify-content:space-between;padding:0 4px;color:#8b8190;font-size:12px}
+.short-caption-step .creation-submit{margin-top:auto!important;display:flex;align-items:center;justify-content:center;gap:10px;flex:0 0 60px!important;min-height:60px!important}
+.short-caption-step .err:empty{display:none}
+
 </style>
 <script>
 (()=> {
@@ -4465,6 +4498,11 @@ document.addEventListener('pointermove',e=>{
 });
 ['pointerup','pointercancel'].forEach(type=>document.addEventListener(type,e=>{if(shortOverlayDrag?.pointerId===e.pointerId)shortOverlayDrag=null}));
 
+document.addEventListener('click',e=>{
+ const toggle=e.target.closest('[data-short-caption-toggle]');
+ if(toggle){const editor=$('#short-caption-editor');if(!editor)return;const opening=editor.hidden;editor.hidden=!opening;toggle.setAttribute('aria-expanded',String(opening));toggle.classList.toggle('expanded',opening);if(opening)$('#v-cap')?.focus()}
+});
+document.addEventListener('input',e=>{if(e.target.id==='v-cap'){const c=$('#short-caption-count');if(c)c.textContent=e.target.value.length+'/200'}});
 </script>
 
 </body>
