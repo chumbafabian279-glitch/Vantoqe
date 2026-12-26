@@ -315,6 +315,10 @@ function vSettings(){
   <h1 class="h1" style="margin-top:12px">Settings.</h1>
   <div class="card pcard row" style="gap:14px;margin-top:0">${avatar(ME,56)}<span class="wt" style="flex:1"><b style="font-size:18px">${esc(ME.n)}</b><span class="hd"><span class="hl">@${ME.h}</span></span></span><button class="btn sm ghost" data-act="editProfile">Edit profile</button></div>
   <button class="card th mt" data-act="savedPage">${ic('bookmark',22)}<span class="wt"><b>Saved posts</b><span class="hd">${S.posts.filter(x=>S.saved.has(x.id)).length} saved</span></span></button>
+  <h2 class="sec mt2" style="font-size:22px">App permissions</h2>
+  <button class="card th mt" data-act="requestCameraMic"><span class="wt"><b>Camera and microphone</b><span class="hd">Allow recording, calls and live broadcasts</span></span><span class="pill">Manage</span></button>
+  <button class="card th mt" data-act="enableNotifications"><span class="wt"><b>Notifications</b><span class="hd">Allow Vantoqe to show notifications</span></span><span class="pill">Enable</span></button>
+  <button class="btn ghost block mt" data-act="openPermissionSettings">Open Android app permission settings</button>
   <h2 class="sec mt2" style="font-size:22px">Accounts</h2>
   <div class="gap mt" style="gap:10px">${S.accounts.map(a=>{const act=a.id===S.activeId;return `<div class="card pcard row" style="gap:12px;margin:0;padding:14px 16px"><span class="who" style="flex:1">${avatar(act?ME:person(a.h),44)}<span class="wt"><b>${esc(act?ME.n:a.profile.n)}</b><span class="hd"><span class="hl">@${a.h}</span></span></span></span>${act?'<span class="pill mint">Active</span>':`<button class="btn sm ${a.loggedIn?'':'ghost'}" data-act="${a.loggedIn?'switchAcc':'pickAcct'}" data-id="${a.id}">${a.loggedIn?'Switch':'Log in'}</button>`}</div>`}).join('')}</div>
   <button class="btn ghost block mt" data-act="addAccount">${ic('plus',18)}Add another account</button>
@@ -1481,6 +1485,15 @@ const ACT={
  deleteWork(d){S.posts=S.posts.filter(p=>p.id!==d.id);closeModal();toast('Deleted');render()},
  accounts(){accountsModal()},
  settings(){go({name:'settings'},true)},
+ async requestCameraMic(){
+  try{await window.vantoqeRequestAppPermissions?.(['camera','microphone']);toast('Camera and microphone permission request sent. If blocked, open Android app settings.')}
+  catch(err){toast('Could not request camera and microphone permissions. Open Android app settings.')}
+ },
+ async enableNotifications(){
+  try{const result=await window.vantoqeRequestAppPermissions?.(['notifications']);const state=result?.notifications||'requested';toast(state==='granted'?'Notifications permission enabled.':'Notification permission request sent.')}
+  catch(err){toast('Could not request notification permission. Open Android app settings.')}
+ },
+ openPermissionSettings(){window.vantoqeOpenAppPermissionSettings?.()},
  savedPage(){go({name:'saved'},true)},
  authMode(d){S.auth.mode=d.id;S.auth.prefill='';render()},
  authCancel(){if(S.auth){S.auth=null;render();window.scrollTo(0,0)}},
