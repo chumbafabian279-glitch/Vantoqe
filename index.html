@@ -787,7 +787,39 @@ html.vantoqe-keyboard-open body:has(.chat-page) .chat-page{height:100%!important
 </style></head>
 <body>
 <div id="app-loader" role="status" aria-label="Loading Vantoqe"><div class="loader-mark"><img id="app-loader-icon" alt="Vantoqe"><span class="loader-orbit" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
-<script>const vantoqeLoaderIcon=document.getElementById('app-loader-icon');vantoqeLoaderIcon.src='/assets/vantoqe-orbit.svg';vantoqeLoaderIcon.onerror=()=>{vantoqeLoaderIcon.onerror=null;vantoqeLoaderIcon.src='/favicon.svg'};</script>
+<script>
+/* Native Android permission bridge. Camera/microphone are requested only
+   when a feature calls getUserMedia; notifications can be requested when
+   the user enables them in app settings. */
+(function installVantoqeAndroidPermissions(){
+ const native=()=>window.Capacitor?.isNativePlatform?.()===true;
+ const plugin=()=>window.Capacitor?.Plugins?.VantoqePermissions;
+ window.vantoqeRequestAppPermissions=async function(permissions){
+  const requested=[...new Set((permissions||[]).filter(x=>['camera','microphone','notifications'].includes(x)))];
+  if(native()&&plugin()?.request)return plugin().request({permissions:requested});
+  if(requested.includes('notifications')&&'Notification' in window){
+   return {notifications:await Notification.requestPermission()};
+  }
+  return {};
+ };
+ window.vantoqeOpenAppPermissionSettings=async function(){
+  if(native()&&plugin()?.openSettings)return plugin().openSettings();
+  toast('Open your phone Settings, choose Apps, Vantoqe, then Permissions.');
+ };
+ if(navigator.mediaDevices?.getUserMedia){
+  const original=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getUserMedia=async function(constraints){
+   if(native()){
+    const permissions=[];
+    if(constraints?.video)permissions.push('camera');
+    if(constraints?.audio)permissions.push('microphone');
+    await window.vantoqeRequestAppPermissions(permissions);
+   }
+   return original(constraints);
+  };
+ }
+})();
+const vantoqeLoaderIcon=document.getElementById('app-loader-icon');vantoqeLoaderIcon.src='/assets/vantoqe-orbit.svg';vantoqeLoaderIcon.onerror=()=>{vantoqeLoaderIcon.onerror=null;vantoqeLoaderIcon.src='/favicon.svg'};</script>
 <div id="app">
   <header class="top" id="top"></header>
   <main id="view"></main>
