@@ -2848,11 +2848,20 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
     <div class="creation-screen-head"><button class="creation-back" data-act="compose" aria-label="Back">${ic('chev',23)}</button><h2>Create a Short</h2><button class="creation-close" data-act="closeModal" aria-label="Close">${ic('x',23)}</button></div>
     <div class="short-camera-stage" id="short-camera-stage">
       <div id="vprev" class="short-camera-placeholder"><span class="short-camera-play">${ic('play',34)}</span><b>Choose a video</b></div>
-      <div class="short-tools"><div class="short-tool">${ic('shapes',24)}<span>Filters</span></div><div class="short-tool">${ic('music',24)}<span>Music</span></div><div class="short-tool">${ic('book',24)}<span>Text</span></div><div class="short-tool">${ic('star',24)}<span>Stickers</span></div></div>
+      <div class="short-tools">
+        <button type="button" class="short-tool" data-short-tool="filters">${ic('shapes',24)}<span>Filters</span></button>
+        <button type="button" class="short-tool" data-short-tool="music">${ic('music',24)}<span>Music</span></button>
+        <button type="button" class="short-tool" data-short-tool="text">${ic('type',24)}<span>Text</span></button>
+        <button type="button" class="short-tool" data-short-tool="stickers">${ic('star',24)}<span>Stickers</span></button>
+      </div>
+      <div class="short-edit-panel" id="short-edit-panel" hidden></div>
+      <div class="short-overlay-layer" id="short-overlay-layer"></div>
       <label class="short-gallery" for="vfile" aria-label="Choose video from gallery">${ic('image',24)}</label>
       <input id="vfile" type="file" accept="video/mp4,video/webm">
       <div class="short-camera-bottom"><span class="short-duration" id="short-duration">00:00</span><span class="short-record-button" aria-hidden="true"></span><span class="short-flip">${ic('back',23)}</span></div>
-      <div class="short-speed"><span>0.5×</span><b>1×</b><span>2×</span></div>
+      <div class="short-speed" role="group" aria-label="Playback speed">
+        <button type="button" data-short-speed="0.5">0.5×</button><button type="button" data-short-speed="1" class="active"><b>1×</b></button><button type="button" data-short-speed="2">2×</button>
+      </div>
     </div>
     <div class="short-caption-field"><label for="v-cap">Caption</label><textarea id="v-cap" maxlength="200" placeholder="Say something about your Short…"></textarea></div>
     <p class="err" id="err" role="alert"></p><button class="btn block lift creation-submit" data-act="postShort">Next</button>
@@ -3829,6 +3838,29 @@ document.addEventListener('pointermove',seekShortFromPointer);
 document.addEventListener('pointerup',e=>{if(activeShortSeek?.pointerId===e.pointerId)activeShortSeek=null});
 document.addEventListener('pointercancel',e=>{if(activeShortSeek?.pointerId===e.pointerId)activeShortSeek=null});
 document.addEventListener('click',e=>{if(LP.fired){LP.fired=false;e.preventDefault();e.stopPropagation();return}const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,f=ACT[a];if(!f)return;e.preventDefault();if(b.dataset.close)closeModal();if(!S.activeId&&GATE[a]){promptJoin(GATE[a]);return}f(b.dataset,b)},true);
+document.addEventListener('click',e=>{
+ const tool=e.target.closest('[data-short-tool]');
+ if(tool&&$('#modal .short-screen')){
+  e.preventDefault();e.stopPropagation();openShortEditor(tool.dataset.shortTool);return;
+ }
+ const speed=e.target.closest('[data-short-speed]');
+ if(speed&&$('#modal .short-screen')){
+  e.preventDefault();e.stopPropagation();setShortPreviewSpeed(Number(speed.dataset.shortSpeed));return;
+ }
+ const add=e.target.closest('[data-short-add-sticker]');
+ if(add&&$('#modal .short-screen')){e.preventDefault();addShortSticker(add.dataset.shortAddSticker);return}
+ const remove=e.target.closest('[data-short-remove]');
+ if(remove){e.preventDefault();remove.closest('.short-overlay-item')?.remove();return}
+ const close=e.target.closest('[data-short-editor-close]');
+ if(close){const p=$('#short-edit-panel');if(p){p.hidden=true;p.innerHTML=''}return}
+ const addText=e.target.closest('[data-short-add-text]');
+ if(addText){const input=$('#short-text-input');if(input&&input.value.trim())addShortText(input.value.trim());return}
+ const applyFilter=e.target.closest('[data-short-filter]');
+ if(applyFilter){applyShortFilter(applyFilter.dataset.shortFilter);return}
+ const applyMusic=e.target.closest('[data-short-music]');
+ if(applyMusic){toast('Music selection will be available when an audio track is added.');return}
+},true);
+
 document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;cloudSearchResults=[];$('#results').innerHTML=exploreResults();clearTimeout(cloudSearchTimer);const q=S.q.trim();if(q)cloudSearchTimer=setTimeout(()=>searchCloudCreators(q),180)}if(e.target.id==='message-search'){S.msgSearch=e.target.value;clearTimeout(msgSearchTimer);const q=S.msgSearch.trim();if(q)msgSearchTimer=setTimeout(()=>searchCloudMessagePeople(q),220);else{cloudMsgSearchResults=[];updateMessageSearchResults()}}if(e.target.id==='new-message-search'){S.newMsgSearch=e.target.value;clearTimeout(msgSearchTimer);const q=S.newMsgSearch.trim();if(q)msgSearchTimer=setTimeout(()=>searchCloudMessagePeople(q),220);else{cloudMsgSearchResults=[];updateMessageSearchResults()}}});
 document.addEventListener('input',e=>{if(e.target.id==='call-search'){S.callSearch=e.target.value;const r=$('#call-results');if(r)r.innerHTML=callResults()}});
 document.addEventListener('keydown',e=>{
@@ -4306,6 +4338,35 @@ html.capacitor .top{margin-left:0;margin-right:0}
  .short-duration{bottom:145px!important}
 }
 
+
+/* Working Short editor controls */
+.short-tools{z-index:8!important}
+.short-tool{border:0;cursor:pointer;padding:0;background:transparent;min-width:48px}
+.short-tool:active svg,.short-tool:focus-visible svg{outline:2px solid #fff;outline-offset:2px}
+.short-edit-panel{position:absolute;z-index:12;left:12px;right:70px;bottom:12px;max-height:42%;overflow:auto;padding:12px;border-radius:17px;background:rgba(26,15,38,.94);color:#fff;box-shadow:0 8px 28px #0006;backdrop-filter:blur(10px)}
+.short-edit-panel[hidden]{display:none!important}
+.short-panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.short-panel-head button{border:0;border-radius:50%;width:30px;height:30px;background:#ffffff22;color:#fff;font-size:22px}
+.short-filter-list,.short-sticker-list{display:flex;gap:8px;flex-wrap:wrap}
+.short-filter-list button,.short-sticker-list button{border:1px solid #ffffff55;border-radius:12px;padding:8px 11px;background:#ffffff18;color:#fff}
+.short-filter-list button.active{background:#fff;color:#24153f}
+.short-sticker-list button{font-size:23px;min-width:42px}
+.short-edit-panel textarea{width:100%;min-height:58px;border:1px solid #ffffff55;border-radius:10px;background:#ffffff16;color:#fff;padding:10px;resize:vertical}
+.short-edit-panel textarea::placeholder{color:#ddd}
+.short-panel-action{margin-top:8px;border:0;border-radius:999px;padding:9px 16px;background:#ed4034;color:#fff;font-weight:700}
+.short-panel-note,.short-edit-panel small{font-size:12px;line-height:1.4;color:#eee}
+.short-overlay-layer{position:absolute;inset:0;z-index:7;pointer-events:none;overflow:hidden}
+.short-overlay-item{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none;cursor:move;display:flex;align-items:flex-start;gap:5px}
+.short-overlay-text span{background:#21112fcc;color:#fff;font-weight:800;font-size:22px;padding:5px 9px;border-radius:8px;text-shadow:0 1px 3px #000}
+.short-overlay-sticker span{font-size:42px;filter:drop-shadow(0 2px 4px #0008)}
+.short-overlay-item [data-short-remove]{width:22px;height:22px;border:0;border-radius:50%;background:#ed4034;color:white;font-size:17px;line-height:1;display:grid;place-items:center}
+.short-speed button{border:0;background:transparent;color:white;padding:5px 7px;border-radius:99px;font-size:12px;cursor:pointer}
+.short-speed button.active{background:#fff;color:#21112f}
+.short-speed button.active b{font-weight:800}
+.short-screen #err{position:relative!important;inset:auto!important;z-index:2!important;display:block;flex:0 0 auto;margin:0;min-height:0;padding:0;color:#d8322c;font-size:12px;line-height:1.3;background:transparent;pointer-events:none}
+.short-screen #err:empty{display:none}
+.short-screen .creation-submit{position:relative;z-index:2}
+
 </style>
 <script>
 (()=> {
@@ -4354,6 +4415,56 @@ html.capacitor .top{margin-left:0;margin-right:0}
   probeTimer=setInterval(()=>{if(navigator.onLine)probe();else offline()},30000);
   window.addEventListener('pagehide',()=>{clearInterval(probeTimer);clearTimeout(offlineTimer)});
 })();
+
+let shortPreviewRate=1,shortOverlayDrag=null;
+function shortPreviewVideo(){return $('#short-camera-stage video')}
+function setShortPreviewSpeed(rate){
+ shortPreviewRate=rate;const v=shortPreviewVideo();if(v)v.playbackRate=rate;
+ document.querySelectorAll('[data-short-speed]').forEach(b=>{const active=Number(b.dataset.shortSpeed)===rate;b.classList.toggle('active',active);b.innerHTML=active?'<b>'+rate+'×</b>':rate+'×'});
+}
+function openShortEditor(kind){
+ const p=$('#short-edit-panel');if(!p)return;p.hidden=false;
+ if(kind==='filters'){
+  p.innerHTML='<div class="short-panel-head"><b>Filters</b><button type="button" data-short-editor-close aria-label="Close">×</button></div><div class="short-filter-list">'+[['none','Original'],['warm','Warm'],['mono','Mono'],['vivid','Vivid']].map(x=>'<button type="button" data-short-filter="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
+ }else if(kind==='text'){
+  p.innerHTML='<div class="short-panel-head"><b>Add text</b><button type="button" data-short-editor-close aria-label="Close">×</button></div><textarea id="short-text-input" maxlength="80" placeholder="Type text to add to your video"></textarea><button type="button" class="short-panel-action" data-short-add-text>Add text</button>';
+  $('#short-text-input')?.focus();
+ }else if(kind==='stickers'){
+  p.innerHTML='<div class="short-panel-head"><b>Stickers</b><button type="button" data-short-editor-close aria-label="Close">×</button></div><div class="short-sticker-list">'+['❤️','✨','🔥','👏','😍','⭐','😂','🌈','🎉','💜'].map(x=>'<button type="button" data-short-add-sticker="'+x+'">'+x+'</button>').join('')+'</div><small>Tap a sticker to add it. Drag it to move; tap × to remove.</small>';
+ }else if(kind==='music'){
+  p.innerHTML='<div class="short-panel-head"><b>Music</b><button type="button" data-short-editor-close aria-label="Close">×</button></div><p class="short-panel-note">Choose a soundtrack after adding an audio track to Vantoqe’s music library.</p>';
+ }
+}
+function applyShortFilter(filter){
+ const v=shortPreviewVideo(),p=$('#vprev');if(!v||!p){toast('Choose a video first.');return}
+ v.style.filter=({none:'none',warm:'sepia(.28) saturate(1.25)',mono:'grayscale(1)',vivid:'saturate(1.7) contrast(1.08)'})[filter]||'none';
+ document.querySelectorAll('[data-short-filter]').forEach(b=>b.classList.toggle('active',b.dataset.shortFilter===filter));
+}
+function addShortText(value){
+ const layer=$('#short-overlay-layer');if(!layer)return;
+ const el=document.createElement('div');el.className='short-overlay-item short-overlay-text';el.style.left='50%';el.style.top='45%';el.dataset.kind='text';
+ const span=document.createElement('span');span.textContent=value;const remove=document.createElement('button');remove.type='button';remove.dataset.shortRemove='1';remove.setAttribute('aria-label','Remove text');remove.textContent='×';
+ el.append(span,remove);layer.append(el);const p=$('#short-edit-panel');if(p){p.hidden=true;p.innerHTML=''}
+}
+function addShortSticker(value){
+ const layer=$('#short-overlay-layer');if(!layer)return;
+ const el=document.createElement('div');el.className='short-overlay-item short-overlay-sticker';el.style.left=(25+Math.random()*45)+'%';el.style.top=(28+Math.random()*35)+'%';el.dataset.kind='sticker';
+ const span=document.createElement('span');span.textContent=value;const remove=document.createElement('button');remove.type='button';remove.dataset.shortRemove='1';remove.setAttribute('aria-label','Remove sticker');remove.textContent='×';
+ el.append(span,remove);layer.append(el);
+}
+document.addEventListener('pointerdown',e=>{
+ const item=e.target.closest('.short-overlay-item');if(!item||e.target.closest('[data-short-remove]'))return;
+ const stage=$('#short-camera-stage');if(!stage)return;
+ shortOverlayDrag={item,pointerId:e.pointerId,stage};item.setPointerCapture?.(e.pointerId);e.preventDefault();
+});
+document.addEventListener('pointermove',e=>{
+ if(!shortOverlayDrag||shortOverlayDrag.pointerId!==e.pointerId)return;
+ const r=shortOverlayDrag.stage.getBoundingClientRect();
+ shortOverlayDrag.item.style.left=Math.max(5,Math.min(95,(e.clientX-r.left)/r.width*100))+'%';
+ shortOverlayDrag.item.style.top=Math.max(5,Math.min(90,(e.clientY-r.top)/r.height*100))+'%';
+});
+['pointerup','pointercancel'].forEach(type=>document.addEventListener(type,e=>{if(shortOverlayDrag?.pointerId===e.pointerId)shortOverlayDrag=null}));
+
 </script>
 
 </body>
