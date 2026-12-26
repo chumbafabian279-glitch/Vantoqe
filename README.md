@@ -7,7 +7,7 @@ Open `index.html` in a browser (best at phone width). A single-file copy, `vanto
 
 | File | What it is |
 | --- | --- |
-| `index.html` | Page shell: header, view container, bottom nav, Shorts overlay, modal sheet, toast |
+| `index.html` | Page shell: header, view container, bottom nav, modal sheet, toast |
 | `styles.css` | All styling. Colours, fonts and spacing are CSS variables at the top (light and dark mode) |
 | `app.js` | All app logic (about 1,600 lines): data, views, actions, long-press menu, saving |
 | `media.js` | Demo videos, posters and soundtrack as data URIs, so the prototype works offline |
@@ -19,9 +19,9 @@ Fonts (Fraunces, DM Sans, DM Mono) load from Google Fonts. Without a connection 
 ## How `app.js` is organised (top to bottom)
 
 1. **Helpers and icons**: `esc`, `fmt`, `ic()` (inline SVG icons), `art()` (generated artwork used instead of image files).
-2. **Seed data**: `PPL` (creators), `S.posts`, `S.chs` (challenges), `S.ents` (entries), `S.opps` (open calls), `S.relays`, `S.projects`, `S.shared`, `S.shorts`.
+2. **Seed data**: `PPL` (creators), `S.posts`, `S.chs` (challenges), `S.ents` (entries), `S.opps` (open calls), `S.relays`, `S.projects`, `S.shared`.
 3. **Accounts**: `S.accounts`, `SESSION_KEYS` (state that belongs to one account), `saveSession` / `loadSession` / `activate`, plus guest mode (`enterGuest`, the `GATE` table of actions guests can't do).
-4. **Views**: `vHome`, `vExplore`, `vCalls`, `vChallenge`, `vRelay`, `vProject`, `vShared`, `vActivity`, `vMessages`, `vProfile`, `vSettings`, `vAuth`, and the Shorts viewer.
+4. **Views**: `vHome`, `vExplore`, `vCalls`, `vChallenge`, `vRelay`, `vProject`, `vShared`, `vActivity`, `vMessages`, `vProfile`, `vSettings`, `vAuth`, .
 5. **Long-press menu**: `lpOptions` decides which options each kind of content gets (copy, share, save, edit, delete, restrict).
 6. **Actions**: the `ACT` object. Every `data-act="name"` in the markup calls `ACT.name`.
 7. **Saving**: `stateText`, `restore`, `scheduleSave` (see below).
@@ -42,7 +42,7 @@ Images are shrunk to small JPEG data URIs. Videos and audio over about 1 MB only
 This is a front-end prototype, not production code. Things that must change for the real app:
 
 - **Passwords**: stored in plain text here. Use a real auth provider or hashed passwords and server sessions.
-- **Data**: replace `S.*` arrays and `saveNow/restore` with API calls to a database. Natural tables: users, posts, comments, follows, saves, messages, notifications, challenges, entries, votes, relays and turns, projects and roles, shared posts and layers, shorts, restrictions.
+- **Data**: replace `S.*` arrays and `saveNow/restore` with API calls to a database. Natural tables: users, posts, comments, follows, saves, messages, notifications, challenges, entries, votes, relays and turns, projects and roles, shared posts and layers, restrictions.
 - **Files**: uploads become object storage. Videos need streaming, compression and thumbnails.
 - **Permissions**: every owner/author rule enforced in the UI (who can edit, delete, restrict) must be re-checked on the server.
 - **Notifications and cross-account effects**: `notifyAcct` and `deliver` write straight into another account's state here. In production these become server-side events.
