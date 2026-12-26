@@ -4237,6 +4237,34 @@ html.capacitor .top{margin-left:0;margin-right:0}
   #modal .sheet:has(.short-screen) .creation-submit{height:50px;min-height:50px;flex-basis:50px}
 }
 
+
+/* Full-height Short creator: use every pixel of the app viewport */
+#modal .sheet:has(.short-screen){
+  position:fixed!important;inset:0!important;left:0!important;right:0!important;bottom:0!important;
+  width:100%!important;height:100dvh!important;max-height:100dvh!important;
+  max-width:none!important;transform:none!important;border-radius:0!important;
+  padding:calc(8px + env(safe-area-inset-top)) 16px calc(10px + env(safe-area-inset-bottom))!important;
+  overflow:hidden!important;display:flex!important;flex-direction:column!important;
+}
+#modal .sheet:has(.short-screen)>.x{display:none!important}
+#modal:has(.short-screen){position:fixed!important;inset:0!important}
+#modal:has(.short-screen) .scrim{background:transparent!important;backdrop-filter:none!important}
+.short-screen{height:100%;min-height:0!important;gap:10px!important;overflow:hidden}
+.short-screen .creation-screen-head{flex:0 0 48px}
+.short-camera-stage{
+  flex:1 1 0!important;min-height:0!important;max-height:none!important;height:auto!important;
+  width:100%;border-radius:24px;touch-action:pan-y;
+}
+.short-screen .short-caption-field{flex:0 0 auto}
+.short-screen .short-caption-field textarea{min-height:64px;max-height:82px}
+.short-screen .creation-submit{flex:0 0 58px;margin-top:auto}
+@media(max-height:700px){
+  .short-screen{gap:7px!important}
+  .short-screen .creation-screen-head{flex-basis:42px}
+  .short-screen .short-caption-field textarea{min-height:48px;max-height:58px}
+  .short-screen .creation-submit{flex-basis:50px}
+}
+
 </style>
 <script>
 (()=> {
