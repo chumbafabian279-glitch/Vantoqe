@@ -1149,7 +1149,7 @@ function shotOpenTool(name){
   stickers:'<p class="sub">Choose a sticker</p><div class="shot-sticker-grid">'+['✨','❤️','⭐','🔥','👏','🌈','🎨','🌸','😂','💫','🎵','🙌'].map(x=>'<button class="shot-sticker" data-act="shotApplyTool" data-id="sticker:'+x+'">'+x+'</button>').join('')+'</div><p class="sub">Drag a sticker to move it; resize it with the corner handle.</p>',
   glitter:'<p>Glitter effect</p><button class="btn sm" data-act="shotApplyTool" data-id="glitter">'+(d.glitter?'Turn glitter off':'Turn glitter on')+'</button>',
   filters:'<p class="sub">Choose a look</p><div class="shot-filter-grid">'+['none','warm','mono','dream','vivid'].map(x=>'<button class="chip" data-act="shotApplyTool" data-id="filter:'+x+'">'+(x==='none'?'Original':x[0].toUpperCase()+x.slice(1))+'</button>').join('')+'</div>',
-  music:'<label for="shot-music-file">Choose music or a sound file</label><input id="shot-music-file" type="file" accept="audio/*"><p class="sub">'+(d.musicName?'Selected: '+esc(d.musicName):'Add a sound file from your device.')+'</p><label for="shot-original-volume">Original video volume</label><input id="shot-original-volume" type="range" min="0" max="100" value="'+d.originalVolume+'"><label for="shot-music-volume">Music volume</label><input id="shot-music-volume" type="range" min="0" max="100" value="'+d.musicVolume+'"><button class="btn sm" data-act="shotApplyTool" data-id="music">Preview music mix</button><p class="sub">Music and original sound are mixed into the published video.</p>'
+  music:'<button class="btn sm ghost" data-act="shotUseLibraryTrack">Use Vantoqe soundtrack</button><label for="shot-music-file">Or choose music or a sound file</label><input id="shot-music-file" type="file" accept="audio/*"><p class="sub">'+(d.musicName?'Selected: '+esc(d.musicName):'Choose the built-in Vantoqe track or add a sound file from your device.')+'</p><label for="shot-original-volume">Original video volume</label><input id="shot-original-volume" type="range" min="0" max="100" value="'+d.originalVolume+'"><label for="shot-music-volume">Music volume</label><input id="shot-music-volume" type="range" min="0" max="100" value="'+d.musicVolume+'"><button class="btn sm" data-act="shotApplyTool" data-id="music">Preview music mix</button><p class="sub">Music and original sound are mixed into the published video.</p>'
  };
  p.innerHTML=html[name]||'';p.dataset.tool=name;
 }
@@ -1294,6 +1294,7 @@ const ACT={
  cancelShotClipFlow(){shotCancelClipFlow()},
  shotTool(d){shotOpenTool(d.id)},
  shotApplyTool(d){shotApply(d.id)},
+ shotUseLibraryTrack(){const d=S.shotDraft;if(!d||!window.AUDIO?.a1){toast('The Vantoqe soundtrack is not available right now.');return}d.musicUrl=window.AUDIO.a1;d.musicName='Vantoqe original soundtrack';shotOpenTool('music');toast('Vantoqe soundtrack selected')},
  shotPublish(){shotPublish()},
  shotCancel(){shotCancel()},
  openShorts(d){openShorts(d&&d.id)},
