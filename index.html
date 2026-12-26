@@ -981,7 +981,7 @@ function rebuildShadows(){
 function activate(a){saveSession();a.loggedIn=true;loadSession(a);rebuildShadows();S.auth=null;render();window.scrollTo(0,0)}
 function notifyAcct(h,text,go){const a=acctOf(h);if(a)a.data.notes.unshift({id:'n'+Date.now()+Math.random(),t:'info',text,from:ME.h,go,unread:1,ago:'now'})}
 function deliver(h,t,id,extra={}){const a=acctOf(h);if(!a)return;let th=a.data.threads.find(x=>x.h===ME.h);if(!th){th={h:ME.h,msgs:[]};a.data.threads.unshift(th)}th.msgs.push({id,me:0,t,...extra});notifyAcct(h,`${ME.n} sent you a message.`)}
-const GATE={pieceSave:'save pieces',pieceShare:'share pieces',startShared:'start a shared post',shMode:'edit this post',suggestEdit:'suggest an edit',startProject:'start a collab project',takeRole:'join a collab project',svLike:'like shorts',svSave:'save shorts',svFollow:'follow creators',addShortComment:'comment on shorts',newShort:'post a short',postShort:'post a short',svShare:'share shorts',like:'like posts',save:'save posts',saveW:'save posts',addComment:'comment on posts',follow:'follow creators',pfollow:'follow creators',startThread:'send messages',invite:'collaborate with creators',compose:'post your work',respond:'respond to calls',newCall:'publish a call',join:'join challenges',vote:'vote in challenges',sharePost:'share posts',share:'share portfolios',editProfile:'edit your profile',findMsg:'send messages',sendMsg:'send messages',toggleAdmin:'use admin tools',startRelay:'start a piece',addTurn:'add to a piece',shareRelay:'share pieces'};
+const GATE={pieceSave:'save pieces',pieceShare:'share pieces',startShared:'start a shared post',shMode:'edit this post',suggestEdit:'suggest an edit',startProject:'start a collab project',takeRole:'join a collab project',svLike:'like shorts',svSave:'save shorts',svFollow:'follow creators',addShortComment:'comment on shorts',svShare:'share shorts',like:'like posts',save:'save posts',saveW:'save posts',addComment:'comment on posts',follow:'follow creators',pfollow:'follow creators',startThread:'send messages',invite:'collaborate with creators',compose:'post your work',respond:'respond to calls',newCall:'publish a call',join:'join challenges',vote:'vote in challenges',sharePost:'share posts',share:'share portfolios',editProfile:'edit your profile',findMsg:'send messages',sendMsg:'send messages',toggleAdmin:'use admin tools',startRelay:'start a piece',addTurn:'add to a piece',shareRelay:'share pieces'};
 function enterGuest(){
   Object.assign(ME,{h:'',n:'',bio:'',sp:['Creator'],link:'',img:null,f:0});
   const g=freshData();SESSION_KEYS.forEach(k=>S[k]=g[k]);S.notes=[];
@@ -1686,7 +1686,7 @@ async function deleteCloudStory(id){const s=cloudStories.find(x=>x.id===id);if(!
 function shortsRail(){
   const mixedShorts=diversifyShorts(S.shorts);
   return `<div class="row between mt2"><h2 class="sec">Shorts</h2><button class="chip" data-act="openShorts">${ic('play',16)}Watch</button></div>
-  <div class="hrow mt"><button class="sthumb snew" data-act="newShort" aria-label="Post a short">${ic('plus',28)}<span>Post a short</span></button>${mixedShorts.map(shortThumb).join('')}</div>`;
+  <div class="hrow mt">${mixedShorts.map(shortThumb).join('')}</div>`;
 }
 function projectFlashcard(x){
   const open=x.roles.filter(r=>!r.by).map(r=>r.role);
@@ -1737,7 +1737,7 @@ function shortSlide(s){
 function openShorts(startId){
   if(!S.shorts.length)return;
   const el=$('#shorts');el.hidden=false;SV.on=true;document.body.style.overflow='hidden';
-  const feedShorts=diversifyShorts(S.shorts);el.innerHTML=`<div class="svtop"><button class="ibtn svbtn" data-act="closeShorts" aria-label="Close">${ic('x',24)}</button><b>Shorts</b><button class="ibtn svbtn" data-act="newShort" aria-label="Post a short">${ic('plus',24)}</button></div><div class="svfeed" id="svfeed">${feedShorts.map(shortSlide).join('')}</div>`;
+  const feedShorts=diversifyShorts(S.shorts);el.innerHTML=`<div class="svtop"><button class="ibtn svbtn" data-act="closeShorts" aria-label="Close">${ic('x',24)}</button><b>Shorts</b></div><div class="svfeed" id="svfeed">${feedShorts.map(shortSlide).join('')}</div>`;
   const feed=$('#svfeed');
   if(SV.obs)SV.obs.disconnect();
   SV.obs=new IntersectionObserver(es=>es.forEach(en=>{
@@ -2498,7 +2498,6 @@ function creationMenu(){
     <p class="creation-intro">Choose what you'd like to share with the Vantoqe community.</p>
     <div class="creation-options">
       <button class="create-option" data-act="createPost"><span class="create-icon post-icon">${ic('image',25)}</span><span class="create-copy"><b>Create a post</b><small>Share a photo, artwork or writing</small></span><span class="create-arrow">${ic('chev',18)}</span></button>
-      <button class="create-option" data-act="newShort"><span class="create-icon short-icon">${ic('play',25)}</span><span class="create-copy"><b>Create a Short</b><small>Share a vertical video</small></span><span class="create-arrow">${ic('chev',18)}</span></button>
       <button class="create-option" data-act="liveStartForm"><span class="create-icon live-icon">${ic('volume',25)}</span><span class="create-copy"><b>Go live</b><small>Broadcast to your audience</small></span><span class="create-arrow">${ic('chev',18)}</span></button>
     </div>
   </div>`);
@@ -2862,74 +2861,6 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   if(cloudUser){clearTimeout(cloudTimer);await saveCloudNow()}else await saveNow();
   toast('Short deleted');
   if(SV.on){if(S.shorts.length)openShorts((S.shorts[i]||S.shorts[i-1]).id);else closeShorts()}render();
- },
- newShort(){
-  S.vUrl=null;S.vDur=0;S.vType='';pendingCloudShortFile=null;
-  shortActiveFilter='none';shortPreviewRate=1;
-  openModal(`<div class="creation-screen short-screen">
-    <div class="creation-screen-head"><button class="creation-back" data-act="compose" aria-label="Back">${ic('chev',23)}</button><h2>Create a Short</h2><button class="creation-close" data-act="closeModal" aria-label="Close">${ic('x',23)}</button></div>
-    <div class="short-camera-stage" id="short-camera-stage">
-      <div id="vprev" class="short-camera-placeholder"><span class="short-camera-play">${ic('play',34)}</span><b>Choose a video</b></div>
-      <div class="short-tools">
-        <button type="button" class="short-tool" data-short-tool="filters">${ic('shapes',24)}<span>Filters</span></button>
-        <button type="button" class="short-tool" data-short-tool="music">${ic('music',24)}<span>Music</span></button>
-        <button type="button" class="short-tool" data-short-tool="text">${ic('type',24)}<span>Text</span></button>
-        <button type="button" class="short-tool" data-short-tool="stickers">${ic('star',24)}<span>Stickers</span></button>
-      </div>
-      <div class="short-edit-panel" id="short-edit-panel" hidden></div>
-      <div class="short-overlay-layer" id="short-overlay-layer"></div>
-      <label class="short-gallery" for="vfile" aria-label="Choose video from gallery">${ic('image',24)}</label>
-      <input id="vfile" type="file" accept="video/mp4,video/webm">
-      <div class="short-camera-bottom"><span class="short-duration" id="short-duration">00:00</span><button type="button" class="short-record-button" data-short-record aria-label="Start recording" disabled><span></span></button><button type="button" class="short-pause-button" data-short-pause hidden>Pause</button><button type="button" class="short-stop-button" data-short-stop hidden>Stop</button><button type="button" class="short-flip" data-short-flip aria-label="Switch camera">${ic('back',23)}</button></div>
-      <div class="short-speed" role="group" aria-label="Playback speed">
-        <button type="button" data-short-speed="0.5">0.5×</button><button type="button" data-short-speed="1" class="active"><b>1×</b></button><button type="button" data-short-speed="2">2×</button>
-      </div>
-    </div>
-    <div class="short-caption-field"><label for="v-cap">Caption</label><textarea id="v-cap" maxlength="200" placeholder="Say something about your Short…"></textarea></div>
-    <p class="err" id="err" role="alert"></p><button class="btn block lift creation-submit" data-act="shortCaptionStep">Next</button>
-  </div>`);
-  startShortCamera();
- },
- shortCaptionStep(){
-  if(!pendingCloudShortFile||!S.vUrl){toast('Choose a video first.');return}
-  const duration=Number(S.vDur)||0;
-  const mm=Math.floor(duration/60),ss=Math.floor(duration%60);
-  openModal(`<div class="creation-screen short-screen short-caption-step">
-    <div class="creation-screen-head"><button class="creation-back" data-act="newShort" aria-label="Back">${ic('chev',23)}</button><h2>Create a Short</h2><button class="creation-close" data-act="closeModal" aria-label="Close">${ic('x',23)}</button></div>
-    <div class="short-ready-card"><div class="short-ready-icon">${ic('play',28)}</div><div class="short-ready-copy"><b>Your Short is ready</b><span>${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')} video selected</span></div><span class="short-ready-check">${ic('check',20)}</span></div>
-    <button type="button" class="short-caption-toggle" data-short-caption-toggle aria-expanded="false"><span class="short-caption-toggle-icon">${ic('type',22)}</span><span><b>Add caption</b><small>Optional — tell people about your Short</small></span><span class="short-caption-chevron">${ic('chev',20)}</span></button>
-    <div class="short-caption-editor" id="short-caption-editor" hidden><textarea id="v-cap" maxlength="200" placeholder="Write a caption…"></textarea><div class="short-caption-count"><span>Optional</span><span id="short-caption-count">0/200</span></div></div>
-    <p class="err" id="err" role="alert"></p>
-    <button class="btn block lift creation-submit short-upload-button" data-act="postShort">${ic('upload',21)}<span>Upload</span></button>
-  </div>`);
- },
- async postShort(){
-  const e=$('#err');if(!pendingCloudShortFile||!S.vUrl){e.textContent='Choose a video first.';return}
-  if(!cloudUser||!sb){e.textContent='Sign in to publish Shorts and save them online.';return}
-  let file=pendingCloudShortFile;
-  const cap=($('#v-cap')?.value||'').trim(),b=$('#modal [data-act="postShort"]');
-  if(!['video/mp4','video/webm'].includes(file.type)){e.textContent='Please choose an MP4 or WebM video for Shorts.';return}
-  if(file.size>50*1024*1024){e.textContent='Choose a video under 50 MB.';return}
-  b.disabled=true;b.textContent='Preparing video…';
-  try{
-   const hasOverlays=!!$('#short-overlay-layer')?.querySelector('.short-overlay-item');
-   const hasEffects=shortActiveFilter!=='none'||hasOverlays;
-   const isCameraRecording=(file.name||'').startsWith('vantoqe-short-');
-   if(hasEffects&&!isCameraRecording){
-    file=await exportShortWithEffects(file);
-    if(file.size>50*1024*1024)throw new Error('The edited video is larger than 50 MB. Choose a shorter clip or remove some effects.');
-   }
-   const id=crypto.randomUUID(),ext=file.type==='video/webm'?'webm':'mp4',path=cloudUser.id+'/'+id+'.'+ext;
-   b.textContent='Uploading…';
-   const up=await sb.storage.from('vantoqe-shorts').upload(path,file,{contentType:file.type,upsert:false});
-   if(up.error)throw up.error;
-   const row=await sb.from('shorts').insert({id,creator_id:cloudUser.id,caption:cap,media_path:path,tags:[]}).select().single();
-   if(row.error){await sb.storage.from('vantoqe-shorts').remove([path]);throw row.error}
-   const url=sb.storage.from('vantoqe-shorts').getPublicUrl(path).data.publicUrl;
-   const item={id,by:ME.h,url,type:file.type,dur:S.vDur||1,cap,tags:[],likes:0,cm:[],mediaPath:path,cloud:true};
-   S.shorts.unshift(item);pendingCloudShortFile=null;S.vUrl=null;S.vDur=0;S.vType='';
-   closeModal();toast('Published');if(SV.on)closeShorts();render();openShorts(id);
-  }catch(err){console.error('Short upload failed',err);e.textContent='Could not publish this Short: '+(err.message||'Please try again.');b.disabled=false;b.textContent='Post short'}
  },
  openProject(d){go({name:'project',id:d.id},true)},
  startProject(){
