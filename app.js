@@ -949,20 +949,11 @@ function liveStageModal(role,title){
       <div id="vantoqe-live-wait" class="live-video-wait">Connecting to live video…</div>
       <div id="vantoqe-live-reaction-layer" class="live-reaction-layer" aria-live="off"></div>
       <div class="live-stage-top"><span class="live-status-pill"><i></i> LIVE</span>${host?'<button class="live-flip-camera" data-act="flipLiveCamera" aria-label="Switch front or rear camera">↻ Flip camera</button>':''}</div>
-      <div class="live-reaction-controls" aria-label="Send a reaction">
-        ${['❤️','👏','🔥','😂','😍','😮'].map(x=>`<button data-act="sendLiveReaction" data-id="${x}" aria-label="Send ${x} reaction">${x}</button>`).join('')}
-      </div>
+    </div>
+    <div class="live-reaction-controls" aria-label="Send a reaction">
+      ${['❤️','👏','🔥','😂','😍','😮'].map(x=>`<button type="button" data-act="sendLiveReaction" data-id="${x}" aria-label="Send ${x} reaction">${x}</button>`).join('')}
     </div>
     <p id="vantoqe-live-status" class="sub live-status-text">Connecting camera and microphone…</p>
-    <div class="live-engagement">
-      <button class="live-comment-count" id="live-comment-count" data-act="toggleLiveComments">0 comments</button>
-      <span class="sub">Join the conversation</span>
-    </div>
-    <section id="live-comments-panel" class="live-comments-panel" hidden>
-      <div class="row between"><b>Live comments</b><button class="chip" data-act="toggleLiveComments">Hide</button></div>
-      <div id="live-comment-list" class="live-comment-list"><p class="sub">Loading comments…</p></div>
-      <div class="live-comment-compose"><input id="live-comment-input" maxlength="500" placeholder="Write a comment…" aria-label="Write a live comment"><button class="btn sm" data-act="sendLiveComment">Send</button></div>
-    </section>
     <p id="vantoqe-live-error" class="err" role="alert"></p>
     ${host?'<button class="btn block lift" data-act="endLiveNow">End live session</button>':'<button class="btn ghost block" data-act="leaveLiveNow">Leave live session</button>'}
   </div>`);
@@ -998,7 +989,7 @@ async function flipLiveCamera(){if(liveRole!=='host'||!liveVideoTrack)return toa
 function renderLiveReaction(reaction,username){const layer=$('#vantoqe-live-reaction-layer');if(!layer)return;const el=document.createElement('span');el.className='live-floating-reaction';el.textContent=reaction;el.setAttribute('aria-label',username+' reacted');el.style.left=(12+Math.random()*76)+'%';layer.appendChild(el);setTimeout(()=>el.remove(),2600)}
 function renderLiveComments(comments){const list=$('#live-comment-list');if(!list)return;const atBottom=!list.dataset.loaded||(list.scrollHeight-list.scrollTop-list.clientHeight<28);list.innerHTML=comments.length?comments.map(c=>'<p class="live-comment"><b>@'+esc(c.author?.username||'creator')+'</b> '+esc(c.body)+'</p>').join(''):'<p class="sub">No comments yet. Start the conversation.</p>';if(atBottom)list.scrollTop=list.scrollHeight;list.dataset.loaded='1'}
 function updateLiveCommentCount(count){const b=$('#live-comment-count');if(b)b.textContent=count+' '+(count===1?'comment':'comments')}
-async function refreshLiveInteractions(){if(!liveStreamId)return;try{const snap=await vantoqeLiveApi('snapshot',{streamId:liveStreamId});updateLiveCommentCount(snap.count||0);renderLiveComments(snap.comments||[]);(snap.reactions||[]).forEach(r=>{if(!liveSeenReactionIds.has(r.id)){liveSeenReactionIds.add(r.id);renderLiveReaction(r.reaction,r.username||'A viewer')}})}catch(e){if(!/ended|unavailable|followers/.test(e.message||'')){const er=$('#vantoqe-live-error');if(er)er.textContent=e.message}}}
+async function refreshLiveInteractions(){if(!liveStreamId)return;try{const snap=await vantoqeLiveApi('snapshot',{streamId:liveStreamId});(snap.reactions||[]).forEach(r=>{if(!liveSeenReactionIds.has(r.id)){liveSeenReactionIds.add(r.id);renderLiveReaction(r.reaction,r.username||'A viewer')}})}catch(e){if(!/ended|unavailable|followers/.test(e.message||'')){const er=$('#vantoqe-live-error');if(er)er.textContent=e.message}}}
 function startLiveInteractionPolling(){stopLiveInteractionPolling();liveSeenReactionIds.clear();refreshLiveInteractions();liveInteractionTimer=setInterval(refreshLiveInteractions,2200)}
 function stopLiveInteractionPolling(){if(liveInteractionTimer){clearInterval(liveInteractionTimer);liveInteractionTimer=null}}
 async function sendLiveReaction(reaction){if(!liveStreamId)return;renderLiveReaction(reaction,'You');try{const result=await vantoqeLiveApi('react',{streamId:liveStreamId,reaction});if(result.id)liveSeenReactionIds.add(result.id)}catch(e){const er=$('#vantoqe-live-error');if(er)er.textContent=e.message}}
