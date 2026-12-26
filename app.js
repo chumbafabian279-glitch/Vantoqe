@@ -148,7 +148,7 @@ function rebuildShadows(){
 function activate(a){saveSession();a.loggedIn=true;loadSession(a);rebuildShadows();S.auth=null;render();window.scrollTo(0,0)}
 function notifyAcct(h,text,go){const a=acctOf(h);if(a)a.data.notes.unshift({id:'n'+Date.now()+Math.random(),t:'info',text,from:ME.h,go,unread:1,ago:'now'})}
 function deliver(h,t,id){const a=acctOf(h);if(!a)return;let th=a.data.threads.find(x=>x.h===ME.h);if(!th){th={h:ME.h,msgs:[]};a.data.threads.unshift(th)}th.msgs.push({id,me:0,t});notifyAcct(h,`${ME.n} sent you a message.`)}
-const GATE={startShared:'start a shared post',shMode:'edit this post',suggestEdit:'suggest an edit',startProject:'start a collab project',takeRole:'join a collab project',svLike:'like shorts',svSave:'save shorts',svFollow:'follow creators',addShortComment:'comment on shorts',newShort:'post a short',postShort:'post a short',svShare:'share shorts',like:'like posts',save:'save posts',saveW:'save posts',addComment:'comment on posts',follow:'follow creators',pfollow:'follow creators',startThread:'send messages',invite:'collaborate with creators',compose:'post your work',respond:'respond to calls',newCall:'publish a call',join:'join challenges',vote:'vote in challenges',sharePost:'share posts',share:'share portfolios',editProfile:'edit your profile',findMsg:'send messages',sendMsg:'send messages',toggleAdmin:'use admin tools',startRelay:'start a piece',addTurn:'add to a piece',shareRelay:'share pieces'};
+const GATE={startShared:'start a shared post',shMode:'edit this post',suggestEdit:'suggest an edit',startProject:'start a collab project',takeRole:'join a collab project',svLike:'like shorts',svSave:'save shorts',svFollow:'follow creators',addShortComment:'comment on shorts',svShare:'share shorts',like:'like posts',save:'save posts',saveW:'save posts',addComment:'comment on posts',follow:'follow creators',pfollow:'follow creators',startThread:'send messages',invite:'collaborate with creators',compose:'post your work',respond:'respond to calls',newCall:'publish a call',join:'join challenges',vote:'vote in challenges',sharePost:'share posts',share:'share portfolios',editProfile:'edit your profile',findMsg:'send messages',sendMsg:'send messages',toggleAdmin:'use admin tools',startRelay:'start a piece',addTurn:'add to a piece',shareRelay:'share pieces'};
 function enterGuest(){
   Object.assign(ME,{h:'',n:'',bio:'',sp:['Creator'],link:'',img:null,f:0});
   const g=freshData();SESSION_KEYS.forEach(k=>S[k]=g[k]);S.notes=[];
@@ -643,7 +643,7 @@ function shortThumb(s){
 }
 function shortsRail(){
   return `<div class="row between mt2"><h2 class="sec">Shots</h2><button class="chip" data-act="openShorts">${ic('play',16)}Watch</button></div>
-  <div class="hrow mt"><button class="sthumb snew" data-act="newShort" aria-label="Create a Shot">${ic('plus',28)}<span>Create a Shot</span></button>${S.shorts.map(shortThumb).join('')}</div>`;
+  <div class="hrow mt">${S.shorts.map(shortThumb).join('')}</div>`;
 }
 function profileShorts(p){const l=S.shorts.filter(s=>s.by===p.h);return l.length?`<h2 class="sec mt2">Shots</h2><div class="hrow mt">${l.map(shortThumb).join('')}</div>`:''}
 function shortActs(s){
@@ -660,7 +660,7 @@ function shortSlide(s){
 function openShorts(startId){
   if(!S.shorts.length)return;
   const el=$('#shorts');el.hidden=false;SV.on=true;document.body.style.overflow='hidden';
-  el.innerHTML=`<div class="svtop"><button class="ibtn svbtn" data-act="closeShorts" aria-label="Close">${ic('x',24)}</button><b>Shots</b><button class="ibtn svbtn" data-act="newShort" aria-label="Post a short">${ic('plus',24)}</button></div><div class="svfeed" id="svfeed">${S.shorts.map(shortSlide).join('')}</div>`;
+  el.innerHTML=`<div class="svtop"><button class="ibtn svbtn" data-act="closeShorts" aria-label="Close">${ic('x',24)}</button><b>Shots</b></div><div class="svfeed" id="svfeed">${S.shorts.map(shortSlide).join('')}</div>`;
   const feed=$('#svfeed');
   if(SV.obs)SV.obs.disconnect();
   SV.obs=new IntersectionObserver(es=>es.forEach(en=>{
@@ -889,10 +889,6 @@ function creationMenu(){
       <button class="create-option" data-act="createPost">
         <span class="create-icon post-icon">${ic('image',25)}</span>
         <span class="create-copy"><b>Create a post</b><small>Share a photo, artwork or writing</small></span><span class="create-arrow">${ic('chev',18)}</span>
-      </button>
-      <button class="create-option" data-act="newShort">
-        <span class="create-icon short-icon">${ic('play',25)}</span>
-        <span class="create-copy"><b>Create a Short</b><small>Share a vertical video</small></span><span class="create-arrow">${ic('chev',18)}</span>
       </button>
       <button class="create-option" data-act="goLive">
         <span class="create-icon live-icon">${ic('volume',25)}</span>
@@ -1251,19 +1247,6 @@ const ACT={
   const i=S.shorts.findIndex(x=>x.id===d.id);if(i<0)return;S.shorts.splice(i,1);S.liked.delete(d.id);S.saved.delete(d.id);closeModal();toast('Short deleted');
   if(SV.on){if(S.shorts.length)openShorts((S.shorts[i]||S.shorts[i-1]).id);else closeShorts()}render();
  },
- newShort(){shotStartMenu()},
- startShotRecord(){shotStartRecording()},
- pauseShotRecord(){shotPauseRecording()},
-  cancelShotRecord(){shotCancelRecording()},
- resumeShotRecord(){shotResumeRecording()},
- stopShotRecord(){shotStopRecording()},
- flipShotCamera(){shotFlipCamera()},
- chooseShotUpload(){const i=$('#shot-file');if(i)i.click()},
- shotTool(d){shotOpenTool(d.id)},
- shotApplyTool(d){shotApply(d.id)},
- shotPublish(){shotPublish()},
- shotCancel(){shotCancel()},
- postShort(){shotPublish()},
  openProject(d){go({name:'project',id:d.id},true)},
  startProject(){
   openModal(`<h2>Start a collab project</h2><div class="gap mt">
