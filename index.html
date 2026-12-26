@@ -2548,7 +2548,7 @@ async function loadCloudShorts(){
  const p=ids.length?await sb.from('profiles').select('id,username').in('id',ids):{data:[],error:null};
  if(p.error)console.warn('Short creator profiles could not be loaded',p.error.message);
  const handles=new Map((p.data||[]).map(x=>[x.id,x.username]));
- const mapped=rows.map(x=>({id:x.id,by:handles.get(x.creator_id)||cloudUser.id,url:sb.storage.from('vantoqe-shorts').getPublicUrl(x.media_path).data.publicUrl,type:'video/mp4',dur:0,cap:x.caption||'',tags:x.tags||[],likes:0,cm:[],mediaPath:x.media_path,cloud:true}));
+ const mapped=rows.map(x=>({id:x.id,by:handles.get(x.creator_id)||cloudUser.id,url:sb.storage.from('vantoqe-shorts').getPublicUrl(x.media_path).data.publicUrl,type:/\.webm$/i.test(x.media_path)?'video/webm':'video/mp4',dur:0,cap:x.caption||'',tags:x.tags||[],likes:0,cm:[],mediaPath:x.media_path,cloud:true}));
  const existing=new Map((S.shorts||[]).map(x=>[String(x.id),x]));
  mapped.forEach(x=>existing.set(String(x.id),{...existing.get(String(x.id)),...x}));
  S.shorts=[...mapped,...[...existing.values()].filter(x=>!mapped.some(y=>String(y.id)===String(x.id)))];
@@ -3935,7 +3935,7 @@ document.addEventListener('change',e=>{
   }
   if(e.target.id==='vfile'){
     const f=e.target.files[0],er=$('#err');if(!f)return;stopShortCamera();pendingCloudShortFile=f;
-    if(!/^video\//.test(f.type)){if(er)er.textContent='That file isn’t a supported video. Please choose another.';e.target.value='';return}
+    if(!['video/mp4','video/webm'].includes(f.type)){pendingCloudShortFile=null;if(er)er.textContent='Choose an MP4 or WebM video.';e.target.value='';return}
     if(f.size>80*1024*1024){if(er)er.textContent='That video is too large. Please choose a smaller one.';e.target.value='';return}
     const url=URL.createObjectURL(f),vv=document.createElement('video');vv.preload='metadata';
     vv.onloadedmetadata=()=>{
@@ -4525,7 +4525,19 @@ document.addEventListener('input',e=>{if(e.target.id==='v-cap'){const c=$('#shor
 /* Camera capture and real Short recording */
 let shortCameraStream=null,shortRecorder=null,shortRecorderChunks=[],shortRecordCanvas=null,shortRecordCanvasStream=null,shortRecordFrame=0,shortRecordTimer=null,shortRecordStarted=0,shortPausedTotal=0,shortPauseStarted=0,shortFacingMode='user',shortActiveFilter='none',shortCameraWatch=null;
 function shortCameraError(message){
- const er=$('#err');if(er)er.textContent=message;
+ const er=$('#err');
+ if(er){
+  er.textContent=message;
+  if(!shortCameraStream&&$('#short-camera-stage')){
+   const retry=document.createElement('button');
+   retry.type='button';retry.className='short-camera-retry';
+   retry.textContent='Try camera again';
+   retry.addEventListener('click',async()=>{retry.disabled=true;retry.textContent='Opening camera…';const ok=await startShortCamera();if(!ok){retry.disabled=false;retry.textContent='Try camera again'}});
+   er.append(' ',retry);
+  }
+ }
+ const record=$('[data-short-record]');
+ if(record&&!shortRecorder)record.disabled=false;
 }
 function stopShortCamera(){
  if(shortRecordFrame)cancelAnimationFrame(shortRecordFrame);
@@ -4537,21 +4549,30 @@ function stopShortCamera(){
 }
 async function startShortCamera(){
  const stage=$('#short-camera-stage'),holder=$('#vprev');
- if(!stage||!holder)return;
+ if(!stage||!holder)return false;
  const recordButton=$('[data-short-record]');if(recordButton)recordButton.disabled=true;
- if(!navigator.mediaDevices?.getUserMedia){shortCameraError('Camera access is not supported here. You can still choose a video from your gallery.');return}
+ if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){
+  shortCameraError('Camera access needs a secure browser connection and camera permission. You can still choose a video from your gallery.');
+  return false;
+ }
  try{
   stopShortCamera();
   shortCameraStream=await navigator.mediaDevices.getUserMedia({audio:true,video:{facingMode:{ideal:shortFacingMode},width:{ideal:720},height:{ideal:1280}}});
   const video=document.createElement('video');video.id='short-camera-live';video.autoplay=true;video.muted=true;video.playsInline=true;video.setAttribute('playsinline','');video.setAttribute('autoplay','');video.style.width='100%';video.style.height='100%';video.style.objectFit='cover';
   holder.replaceChildren(video);
   video.srcObject=shortCameraStream;await video.play();
+  await new Promise(resolve=>{
+   if(video.readyState>=2&&video.videoWidth)resolve();
+   else{const done=()=>{video.removeEventListener('loadedmetadata',done);resolve()};video.addEventListener('loadedmetadata',done,{once:true});setTimeout(resolve,2500)}
+  });
   const record=$('[data-short-record]');if(record)record.disabled=false;
   const er=$('#err');if(er)er.textContent='';
   shortCameraWatch=setInterval(()=>{if(!$('#short-camera-stage')&&!shortRecorder)stopShortCamera()},500);
+  return true;
  }catch(err){
   stopShortCamera();
-  shortCameraError(err?.name==='NotAllowedError'?'Allow camera and microphone access in your browser settings, then try again.':'Could not open the camera. Check camera permissions or choose a video from your gallery.');
+  shortCameraError(err?.name==='NotAllowedError'?'Allow camera and microphone access in your browser settings, then tap Try camera again.':err?.name==='NotFoundError'?'No camera was found. Choose a video from your gallery instead.':'Could not open the camera. Check camera permissions or choose a video from your gallery.');
+  return false;
  }
 }
 function shortElapsedMs(){
@@ -4585,9 +4606,10 @@ function setShortRecordControls(state){
  if(stop)stop.hidden=state!=='recording'&&state!=='paused';
 }
 async function beginShortRecording(){
- if(!shortCameraStream)await startShortCamera();
+ const activeVideo=shortCameraStream?.getVideoTracks?.().some(t=>t.readyState==='live');
+ if(!activeVideo){const ready=await startShortCamera();if(!ready)return}
  const video=$('#short-camera-live');
- if(!video||!shortCameraStream)return
+ if(!video||!shortCameraStream){shortCameraError('The camera is not ready yet. Tap the red button to try again.');return}
  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){shortCameraError('Video recording is not supported in this browser. Please update your browser or choose a video from your gallery.');return}
  try{
   shortRecordCanvas=document.createElement('canvas');shortRecordCanvas.width=540;shortRecordCanvas.height=960;
@@ -4595,7 +4617,7 @@ async function beginShortRecording(){
   const canvasStream=shortRecordCanvas.captureStream(30);
   const audioTracks=shortCameraStream.getAudioTracks();
   shortRecordCanvasStream=new MediaStream([...canvasStream.getVideoTracks(),...audioTracks]);
-  const mime=['video/webm;codecs=vp8,opus','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+  const mime=['video/webm;codecs=vp8,opus','video/webm;codecs=vp8','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t))||'';
   shortRecorder=new MediaRecorder(shortRecordCanvasStream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:520000,audioBitsPerSecond:64000});
   shortRecorderChunks=[];shortRecordStarted=Date.now();shortPausedTotal=0;shortPauseStarted=0;
   shortRecorder.ondataavailable=e=>{if(e.data&&e.data.size)shortRecorderChunks.push(e.data)};
@@ -4604,11 +4626,13 @@ async function beginShortRecording(){
    clearInterval(shortRecordTimer);shortRecordTimer=null;
    if(shortRecordFrame)cancelAnimationFrame(shortRecordFrame);shortRecordFrame=0;
    const duration=Math.max(1,Math.round(shortElapsedMs()/1000));
-   const blob=new Blob(shortRecorderChunks,{type:'video/webm'});
+   const recordedMime=shortRecorder?.mimeType||'video/webm';
+   const blob=new Blob(shortRecorderChunks,{type:recordedMime});
    shortRecorder=null;shortRecordCanvas=null;
    stopShortCamera();
    if(blob.size>50*1024*1024){pendingCloudShortFile=null;S.vUrl=null;shortCameraError('This recording is larger than the 50 MB upload limit. Record a shorter clip or choose a smaller video.');setShortRecordControls('ready');return}
-   const file=new File([blob],'vantoqe-short-'+Date.now()+'.webm',{type:blob.type||'video/webm',lastModified:Date.now()});
+   const finalType=blob.type||'video/webm',extension=finalType.includes('mp4')?'mp4':'webm';
+   const file=new File([blob],'vantoqe-short-'+Date.now()+'.'+extension,{type:finalType,lastModified:Date.now()});
    pendingCloudShortFile=file;S.vDur=duration;S.vType=file.type;S.vUrl=URL.createObjectURL(file);
    const holder=$('#vprev');
    if(holder){const preview=document.createElement('video');preview.className='short-recorded-preview';preview.controls=true;preview.playsInline=true;preview.src=S.vUrl;holder.replaceChildren(preview);preview.play().catch(()=>{})}
