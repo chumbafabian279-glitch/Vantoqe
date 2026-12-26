@@ -642,8 +642,8 @@ function shortThumb(s){
   return `<button class="sthumb" data-act="openShorts" data-id="${s.id}" aria-label="Watch short by @${esc(s.by)}">${s.clip?`<img src="${posterOf(s)}" alt="">`:`<video src="${s.url}#t=0.1" muted playsinline preload="metadata"></video>`}<span class="sgrad"></span><span class="sdur">${fmtDur(s.dur)}</span><span class="sby">@${esc(s.by)}</span></button>`;
 }
 function shortsRail(){
-  return `<div class="row between mt2"><h2 class="sec">Shorts</h2><button class="chip" data-act="openShorts">${ic('play',16)}Watch</button></div>
-  <div class="hrow mt"><button class="sthumb snew" data-act="newShort" aria-label="Post a short">${ic('plus',28)}<span>Post a short</span></button>${S.shorts.map(shortThumb).join('')}</div>`;
+  return `<div class="row between mt2"><h2 class="sec">Shots</h2><button class="chip" data-act="openShorts">${ic('play',16)}Watch</button></div>
+  <div class="hrow mt"><button class="sthumb snew" data-act="newShort" aria-label="Create a Shot">${ic('plus',28)}<span>Create a Shot</span></button>${S.shorts.map(shortThumb).join('')}</div>`;
 }
 function profileShorts(p){const l=S.shorts.filter(s=>s.by===p.h);return l.length?`<h2 class="sec mt2">Shorts</h2><div class="hrow mt">${l.map(shortThumb).join('')}</div>`:''}
 function shortActs(s){
@@ -661,7 +661,7 @@ function shortSlide(s){
 function openShorts(startId){
   if(!S.shorts.length)return;
   const el=$('#shorts');el.hidden=false;SV.on=true;document.body.style.overflow='hidden';
-  el.innerHTML=`<div class="svtop"><button class="ibtn svbtn" data-act="closeShorts" aria-label="Close">${ic('x',24)}</button><b>Shorts</b><button class="ibtn svbtn" data-act="newShort" aria-label="Post a short">${ic('plus',24)}</button></div><div class="svfeed" id="svfeed">${S.shorts.map(shortSlide).join('')}</div>`;
+  el.innerHTML=`<div class="svtop"><button class="ibtn svbtn" data-act="closeShorts" aria-label="Close">${ic('x',24)}</button><b>Shots</b><button class="ibtn svbtn" data-act="newShort" aria-label="Post a short">${ic('plus',24)}</button></div><div class="svfeed" id="svfeed">${S.shorts.map(shortSlide).join('')}</div>`;
   const feed=$('#svfeed');
   if(SV.obs)SV.obs.disconnect();
   SV.obs=new IntersectionObserver(es=>es.forEach(en=>{
@@ -1010,6 +1010,119 @@ async function browseLiveSessions(){try{const result=await vantoqeLiveApi('list'
 async function joinLiveSession(id){try{const payload=await vantoqeLiveApi('join',{streamId:id});liveStageModal('viewer',payload.stream.title);await connectLiveRoom(payload,'viewer')}catch(e){const el=$('#err');if(el)el.textContent=e.message;else toast(e.message)}}
 
 /* actions */
+
+/* Vantoqe Shots creation and editing */
+const SHOT_MAX_SECONDS=1200;
+let shotRecorder=null,shotStream=null,shotChunks=[],shotStartedAt=0,shotElapsed=0,shotClock=null;
+function shotFormat(n){n=Math.max(0,Math.floor(n||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
+function shotStartMenu(){
+ shotStopCleanup();
+ openModal('<div class="creation-form shot-create"><p class="eyebrow">VIDEO STORYTELLING</p><h2>Create a Shot</h2><p class="creation-intro">Record a new video or choose one from your gallery.</p><button class="shot-choice" data-act="startShotRecord"><span class="shot-choice-icon">'+ic('video',26)+'</span><span><b>Record</b><small>Use your phone camera</small></span>'+ic('chev',18)+'</button><button class="shot-choice" data-act="chooseShotUpload"><span class="shot-choice-icon">'+ic('images',26)+'</span><span><b>Upload</b><small>Choose an existing video</small></span>'+ic('chev',18)+'</button><input id="shot-file" type="file" accept="video/*" hidden><p class="err" id="err" role="alert"></p></div>');
+}
+function shotStopCleanup(){
+ if(shotClock){clearInterval(shotClock);shotClock=null}
+ if(shotRecorder&&shotRecorder.state!=='inactive'){try{shotRecorder.stop()}catch(_){}}
+ shotRecorder=null;shotChunks=[];
+ if(shotStream){shotStream.getTracks().forEach(t=>t.stop());shotStream=null}
+}
+async function shotStartRecording(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast('Camera recording is not supported on this device.');return}
+ try{
+  shotStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:true});
+  shotChunks=[];shotElapsed=0;shotStartedAt=Date.now();
+  shotRecorder=new MediaRecorder(shotStream);
+  shotRecorder.ondataavailable=e=>{if(e.data&&e.data.size)shotChunks.push(e.data)};
+  shotRecorder.onstop=()=>{
+   const blob=new Blob(shotChunks,{type:shotRecorder?shotRecorder.mimeType:'video/webm'});
+   const duration=Math.min(SHOT_MAX_SECONDS,shotElapsed||((Date.now()-shotStartedAt)/1000));
+   if(blob.size){S.shotDraft={blob,url:URL.createObjectURL(blob),type:blob.type,duration,caption:'',text:'',sticker:'',filter:'none',glitter:false,trimStart:0,trimEnd:duration,musicUrl:'',musicName:''};shotRenderEditor()}
+   if(shotStream){shotStream.getTracks().forEach(t=>t.stop());shotStream=null}
+  };
+  shotRecorder.start(1000);
+  openModal('<div class="shot-recorder"><div class="row between"><h2>Record a Shot</h2><b class="shot-rec-indicator">● REC</b></div><video id="shot-camera-preview" autoplay muted playsinline></video><div class="row between"><strong id="shot-record-time" class="shot-record-time">00:00</strong><button class="btn ghost sm" data-act="flipShotCamera">Flip camera</button></div><div class="shot-record-actions"><button class="btn ghost" data-act="pauseShotRecord">Pause</button><button class="btn lift" data-act="stopShotRecord">Finish recording</button></div><p class="sub">Pause and resume to record in sections.</p><p class="err" id="err" role="alert"></p></div>');
+  const v=$('#shot-camera-preview');if(v){v.srcObject=shotStream;await v.play().catch(()=>{})}
+  shotClock=setInterval(()=>{if(!shotRecorder||shotRecorder.state==='inactive')return;if(shotRecorder.state==='recording')shotElapsed=(Date.now()-shotStartedAt)/1000;const t=$('#shot-record-time');if(t)t.textContent=shotFormat(shotElapsed);if(shotElapsed>=SHOT_MAX_SECONDS){shotRecorder.stop();clearInterval(shotClock);shotClock=null;toast('Video too long.')}},250);
+ }catch(e){shotStopCleanup();const er=$('#err');if(er)er.textContent='Camera and microphone permission is needed to record.'}
+}
+function shotPauseRecording(){if(shotRecorder&&shotRecorder.state==='recording'){shotRecorder.pause();const b=document.querySelector('[data-act="pauseShotRecord"]');if(b){b.dataset.act='resumeShotRecord';b.textContent='Resume'}}}
+function shotResumeRecording(){if(shotRecorder&&shotRecorder.state==='paused'){shotRecorder.resume();const b=document.querySelector('[data-act="resumeShotRecord"]');if(b){b.dataset.act='pauseShotRecord';b.textContent='Pause'}}}
+function shotStopRecording(){if(shotClock){clearInterval(shotClock);shotClock=null}if(shotRecorder&&shotRecorder.state!=='inactive')shotRecorder.stop()}
+async function shotFlipCamera(){
+ if(!shotStream)return;
+ try{const old=shotStream,facing=old.getVideoTracks()[0].getSettings().facingMode==='environment'?'user':'environment';const next=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});const audio=old.getAudioTracks()[0],track=next.getVideoTracks()[0];shotStream=new MediaStream([track].concat(audio?[audio]:[]));const v=$('#shot-camera-preview');if(v){v.srcObject=shotStream;await v.play().catch(()=>{})}old.getVideoTracks().forEach(t=>t.stop());if(shotRecorder&&shotRecorder.state==='recording')toast('Camera switched for preview. Start a new recording to capture the new camera.');
+ }catch(_){toast('Could not switch cameras.')}
+}
+function shotLoadFile(f,input){
+ const er=$('#err');if(f.size>180*1024*1024){if(er)er.textContent='That video is too large. Please choose a smaller one.';input.value='';return}
+ const url=URL.createObjectURL(f),v=document.createElement('video');v.preload='metadata';
+ v.onloadedmetadata=()=>{const duration=Number(v.duration)||0;if(duration>SHOT_MAX_SECONDS){if(er)er.textContent='Video too long.';URL.revokeObjectURL(url);input.value='';return}if(!duration||!Number.isFinite(duration)){if(er)er.textContent='This video could not be read.';return}S.shotDraft={blob:f,url,type:f.type,duration,caption:'',text:'',sticker:'',filter:'none',glitter:false,trimStart:0,trimEnd:duration,musicUrl:'',musicName:''};shotRenderEditor()};
+ v.onerror=()=>{if(er)er.textContent='This video could not be opened.';URL.revokeObjectURL(url)};v.src=url;
+}
+function shotOpenTool(name){
+ const d=S.shotDraft,p=$('#shot-tool-panel');if(!d||!p)return;
+ const html={
+ text:'<label for="shot-text-input">Text on video</label><input id="shot-text-input" maxlength="90" value="'+esc(d.text)+'" placeholder="Add text"><button class="btn sm" data-act="shotApplyTool" data-id="text">Apply text</button><p class="sub">Drag text to move it; use the corner handle to resize.</p>',
+ captions:'<label for="shot-caption-input">Caption</label><textarea id="shot-caption-input" maxlength="200" placeholder="Write a caption">'+esc(d.caption)+'</textarea><button class="btn sm" data-act="shotApplyTool" data-id="captions">Apply caption</button><p class="sub">Captions stay fixed at the bottom-left.</p>',
+ stickers:'<p class="sub">Choose a sticker</p><div class="shot-sticker-grid">'+['✨','❤️','⭐','🔥','👏','🌈','🎨','🌸','😂','💫','🎵','🙌'].map(x=>'<button class="shot-sticker" data-act="shotApplyTool" data-id="sticker:'+x+'">'+x+'</button>').join('')+'</div>',
+ glitter:'<p>Glitter effect</p><button class="btn sm" data-act="shotApplyTool" data-id="glitter">'+(d.glitter?'Turn glitter off':'Turn glitter on')+'</button>',
+ filters:'<p class="sub">Choose a look</p><div class="shot-filter-grid">'+['none','warm','mono','dream','vivid'].map(x=>'<button class="chip" data-act="shotApplyTool" data-id="filter:'+x+'">'+(x==='none'?'Original':x[0].toUpperCase()+x.slice(1))+'</button>').join('')+'</div>',
+ music:'<label for="shot-music-file">Choose music or a sound file</label><input id="shot-music-file" type="file" accept="audio/*"><p class="sub">'+(d.musicName?'Selected: '+esc(d.musicName):'Add an audio file from your device.')+'</p><label for="shot-original-volume">Original video volume</label><input id="shot-original-volume" type="range" min="0" max="100" value="'+(d.originalVolume==null?100:d.originalVolume)+'"><label for="shot-music-volume">Music volume</label><input id="shot-music-volume" type="range" min="0" max="100" value="'+(d.musicVolume==null?70:d.musicVolume)+'"><button class="btn sm" data-act="shotApplyTool" data-id="music">Preview music</button>'
+ };
+ p.innerHTML=html[name]||'';p.dataset.tool=name;
+}
+function shotApply(action){
+ const d=S.shotDraft;if(!d)return;
+ if(action==='text')d.text=$('#shot-text-input')?.value.trim()||'';
+ else if(action==='captions')d.caption=$('#shot-caption-input')?.value.trim()||'';
+ else if(action.indexOf('sticker:')===0)d.sticker=action.slice(8);
+ else if(action==='glitter')d.glitter=!d.glitter;
+ else if(action.indexOf('filter:')===0)d.filter=action.slice(7);
+ else if(action==='music'){d.originalVolume=Number($('#shot-original-volume')?.value||100);d.musicVolume=Number($('#shot-music-volume')?.value||70);const v=$('#shot-preview');if(v)v.volume=d.originalVolume/100;if(d.musicUrl){const au=new Audio(d.musicUrl);au.volume=d.musicVolume/100;au.play().catch(()=>{})}}
+ shotRenderEditor();if(action.indexOf('sticker:')===0)shotOpenTool('stickers');if(action.indexOf('filter:')===0)shotOpenTool('filters');
+}
+function shotRenderEditor(){
+ const d=S.shotDraft;if(!d)return;
+ const toolbar=[['text','type','Text'],['captions','captions','Captions'],['stickers','smile','Stickers'],['glitter','sparkles','Glitter'],['filters','sliders-horizontal','Filters'],['music','music','Music']];
+ let tools=toolbar.map(x=>'<button data-act="shotTool" data-id="'+x[0]+'" aria-label="'+x[2]+'"><span>'+ic(x[1],19)+'</span><small>'+x[2]+'</small></button>').join('');
+ const text=d.text?'<div class="shot-movable shot-text" data-movable="text">'+esc(d.text)+'<span class="shot-resize">↘</span></div>':'';
+ const sticker=d.sticker?'<div class="shot-movable shot-sticker-overlay" data-movable="sticker">'+esc(d.sticker)+'<span class="shot-resize">↘</span></div>':'';
+ const caption=d.caption?'<div class="shot-caption-overlay">'+esc(d.caption)+'</div>':'';
+ openModal('<div class="shot-editor"><div class="row between"><div><p class="eyebrow">VIDEO EDITOR</p><h2>Edit your Shot</h2></div><button class="btn sm ghost" data-act="shotCancel">Cancel</button></div><div class="shot-stage-wrap"><div class="shot-stage filter-'+esc(d.filter)+' '+(d.glitter?'has-glitter':'')+'" id="shot-stage"><video id="shot-preview" src="'+d.url+'" playsinline controls></video>'+text+sticker+caption+'</div><div class="shot-toolbar">'+tools+'</div></div><div class="shot-trim"><div class="row between"><b>Trim video</b><span class="sub">'+shotFormat(d.trimStart)+' – '+shotFormat(d.trimEnd)+'</span></div><label>Start<input id="shot-trim-start" type="range" min="0" max="'+d.duration+'" step=".1" value="'+d.trimStart+'"></label><label>End<input id="shot-trim-end" type="range" min="0" max="'+d.duration+'" step=".1" value="'+d.trimEnd+'"></label></div><div id="shot-tool-panel" class="shot-tool-panel"></div><p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="shotPublish">Publish Shot</button></div>');
+ const v=$('#shot-preview');if(v)v.volume=d.originalVolume==null?1:d.originalVolume/100;
+}
+async function shotExportTrim(d){
+ if(d.trimStart<=0&&d.trimEnd>=d.duration-.15)return d.blob;
+ const v=document.createElement('video');v.src=d.url;v.playsInline=true;v.preload='auto';
+ await new Promise((resolve,reject)=>{v.onloadedmetadata=resolve;v.onerror=()=>reject(new Error('Video read failed'))});
+ const capture=v.captureStream||v.mozCaptureStream;if(!capture||!window.MediaRecorder)return d.blob;
+ const stream=capture.call(v),mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')?'video/webm;codecs=vp9,opus':'video/webm',rec=new MediaRecorder(stream,{mimeType:mime}),parts=[];
+ rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};const done=new Promise(resolve=>rec.onstop=()=>resolve(new Blob(parts,{type:mime})));
+ v.currentTime=d.trimStart;await new Promise(resolve=>v.onseeked=resolve);rec.start();await v.play();
+ await new Promise(resolve=>{const check=()=>{if(v.currentTime>=d.trimEnd){v.pause();v.removeEventListener('timeupdate',check);resolve()}};v.addEventListener('timeupdate',check)});
+ rec.stop();return done;
+}
+async function shotPublish(){
+ const d=S.shotDraft,e=$('#err');if(!d)return;if(d.trimEnd<=d.trimStart){if(e)e.textContent='Choose a valid video section.';return}
+ const b=document.querySelector('[data-act="shotPublish"]');if(b){b.disabled=true;b.textContent='Preparing video…'}
+ try{const blob=await shotExportTrim(d),url=URL.createObjectURL(blob),s={id:'v'+Date.now(),by:ME.h,url,type:blob.type||d.type,dur:d.trimEnd-d.trimStart,cap:d.caption||'',tags:[],likes:0,cm:[],textOverlay:d.text||'',sticker:d.sticker||'',filter:d.filter||'none',glitter:!!d.glitter,musicName:d.musicName||''};S.shorts.unshift(s);S.shotDraft=null;shotStopCleanup();closeModal();toast('Shot published');if(SV.on)closeShorts();openShorts(s.id);render();scheduleSave()}catch(err){if(e)e.textContent='Could not prepare this video. Please try again.';if(b){b.disabled=false;b.textContent='Publish Shot'}}
+}
+function shotCancel(){S.shotDraft=null;shotStopCleanup();closeModal()}
+document.addEventListener('input',e=>{
+ if(e.target.id==='shot-trim-start'&&S.shotDraft){S.shotDraft.trimStart=Math.min(Number(e.target.value),S.shotDraft.trimEnd-.2);const v=$('#shot-preview');if(v)v.currentTime=S.shotDraft.trimStart;const t=document.querySelector('.shot-trim .sub');if(t)t.textContent=shotFormat(S.shotDraft.trimStart)+' – '+shotFormat(S.shotDraft.trimEnd)}
+ if(e.target.id==='shot-trim-end'&&S.shotDraft){S.shotDraft.trimEnd=Math.max(Number(e.target.value),S.shotDraft.trimStart+.2);const t=document.querySelector('.shot-trim .sub');if(t)t.textContent=shotFormat(S.shotDraft.trimStart)+' – '+shotFormat(S.shotDraft.trimEnd)}
+ if(e.target.id==='shot-original-volume'&&S.shotDraft){S.shotDraft.originalVolume=Number(e.target.value);const v=$('#shot-preview');if(v)v.volume=Number(e.target.value)/100}
+ if(e.target.id==='shot-music-volume'&&S.shotDraft)S.shotDraft.musicVolume=Number(e.target.value);
+});
+document.addEventListener('change',e=>{
+ if(e.target.id==='shot-file'){const f=e.target.files&&e.target.files[0];if(f)shotLoadFile(f,e.target)}
+ if(e.target.id==='shot-music-file'){const f=e.target.files&&e.target.files[0];if(f&&S.shotDraft){if(S.shotDraft.musicUrl)URL.revokeObjectURL(S.shotDraft.musicUrl);S.shotDraft.musicUrl=URL.createObjectURL(f);S.shotDraft.musicName=f.name;shotOpenTool('music')}}
+});
+document.addEventListener('pointerdown',e=>{
+ const item=e.target.closest('.shot-movable');if(!item||!S.shotDraft)return;const sx=e.clientX,sy=e.clientY,r=item.getBoundingClientRect(),st=$('#shot-stage').getBoundingClientRect(),resize=e.target.classList.contains('shot-resize');
+ const move=ev=>{if(resize){const size=Math.max(16,Math.min(64,(r.width+ev.clientX-sx)/st.width*100));item.style.fontSize=size+'px'}else{item.style.left=Math.max(0,Math.min(88,(r.left-st.left+ev.clientX-sx)/st.width*100))+'%';item.style.top=Math.max(0,Math.min(88,(r.top-st.top+ev.clientY-sy)/st.height*100))+'%'}};
+ const up=()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up)};document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);
+});
+
 const ACT={
  tab(d){if(d.sub)S.callsTab=d.sub;go({name:d.id})},
  back(){if(S.stack.length){const r=S.stack.pop();S.route=r;render();window.scrollTo(0,0)}else go({name:'home'})},
@@ -1066,22 +1179,18 @@ const ACT={
   const i=S.shorts.findIndex(x=>x.id===d.id);if(i<0)return;S.shorts.splice(i,1);S.liked.delete(d.id);S.saved.delete(d.id);closeModal();toast('Short deleted');
   if(SV.on){if(S.shorts.length)openShorts((S.shorts[i]||S.shorts[i-1]).id);else closeShorts()}render();
  },
- newShort(){
-  S.vUrl=null;S.vDur=0;S.vType='';
-  openModal(`<div class="creation-form short-creation">
-    <p class="eyebrow">VIDEO STORYTELLING</p><h2>Create a Short</h2>
-    <p class="creation-intro">Choose a vertical video and add a little context.</p>
-    <label class="drop short-drop" for="vfile"><div id="vprev" style="width:100%;display:grid;justify-items:center;gap:8px"><div class="ico">${ic('play',30)}</div><b>Choose a video</b><span class="sub">MP4, WebM or MOV · up to 60 seconds</span></div><input id="vfile" type="file" accept="video/mp4,video/webm,video/quicktime"></label>
-    <div class="field"><label for="v-cap">Caption</label><textarea id="v-cap" maxlength="200" placeholder="Say something about your Short…"></textarea></div>
-    <p class="err" id="err" role="alert"></p><button class="btn block lift creation-submit" data-act="postShort">Post Short</button>
-  </div>`);
- },
- postShort(){
-  const e=$('#err');if(!S.vUrl){e.textContent='Choose a video first.';return}
-  const cap=$('#v-cap').value.trim();
-  const s={id:'v'+Date.now(),by:ME.h,url:S.vUrl,type:S.vType,dur:S.vDur||1,cap,tags:[],likes:0,cm:[]};
-  S.shorts.unshift(s);S.vUrl=null;closeModal();toast('Posted');if(SV.on)closeShorts();openShorts(s.id);render();
- },
+ newShort(){shotStartMenu()},
+ startShotRecord(){shotStartRecording()},
+ pauseShotRecord(){shotPauseRecording()},
+ resumeShotRecord(){shotResumeRecording()},
+ stopShotRecord(){shotStopRecording()},
+ flipShotCamera(){shotFlipCamera()},
+ chooseShotUpload(){const i=$('#shot-file');if(i)i.click()},
+ shotTool(d){shotOpenTool(d.id)},
+ shotApplyTool(d){shotApply(d.id)},
+ shotPublish(){shotPublish()},
+ shotCancel(){shotCancel()},
+ postShort(){shotPublish()},
  openProject(d){go({name:'project',id:d.id},true)},
  startProject(){
   openModal(`<h2>Start a collab project</h2><div class="gap mt">
@@ -1687,19 +1796,6 @@ document.addEventListener('change',e=>{
     if(f.size>20*1024*1024){if(er)er.textContent='That audio file is too large. Please choose a smaller one.';e.target.value='';return}
     if(S.aUrl&&String(S.aUrl).startsWith('blob:'))URL.revokeObjectURL(S.aUrl);S.aUrl=URL.createObjectURL(f);fileToData(f).then(u=>{if(u)S.aUrl=u});if(er)er.textContent='';
     $('#aprev').innerHTML=`<audio controls src="${S.aUrl}" style="width:100%"></audio><span class="sub">${esc(f.name)}</span>`;return;
-  }
-  if(e.target.id==='vfile'){
-    const f=e.target.files[0],er=$('#err');if(!f)return;
-    if(!/^video\//.test(f.type)){if(er)er.textContent='That file isn’t a supported video. Please choose another.';e.target.value='';return}
-    if(f.size>80*1024*1024){if(er)er.textContent='That video is too large. Please choose a smaller one.';e.target.value='';return}
-    const url=URL.createObjectURL(f),vv=document.createElement('video');vv.preload='metadata';
-    vv.onloadedmetadata=()=>{
-      if(vv.duration>60){if(er)er.textContent='That video is too long. Shorts can be up to 60 seconds.';URL.revokeObjectURL(url);e.target.value='';return}
-      S.vUrl=url;S.vDur=vv.duration||1;S.vType=f.type;fileToData(f).then(u=>{if(u)S.vUrl=u});if(er)er.textContent='';
-      $('#vprev').innerHTML=`<video class="vprev" src="${url}" muted playsinline controls></video><span class="sub">${esc(f.name)}</span>`;
-    };
-    vv.onerror=()=>{if(er)er.textContent='That video can’t be played here. Please choose another.';URL.revokeObjectURL(url);e.target.value=''};
-    vv.src=url;return;
   }
   if(e.target.id!=='file')return;
   const f=e.target.files[0],er=$('#err');if(!f)return;
