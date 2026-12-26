@@ -2619,12 +2619,12 @@ async function loadCloudPosts(){
 let pendingCloudShortFile=null;
 async function loadCloudShorts(){
  if(!sb||!cloudUser)return;
- let q=await sb.from('shorts').select('id,creator_id,caption,media_path,tags,created_at,text_overlay,sticker,filter,glitter,duration_seconds,video_caption').order('created_at',{ascending:false}).limit(200);
+ let q=await sb.from('shorts').select('id,creator_id,caption,media_path,tags,created_at,text_overlay,sticker,filter,glitter,duration_seconds').order('created_at',{ascending:false}).limit(200);
  if(q.error){console.warn('Shorts metadata load fallback',q.error.message);q=await sb.from('shorts').select('id,creator_id,caption,media_path,tags,created_at').order('created_at',{ascending:false}).limit(200)}
  if(q.error){console.warn('Published Shorts could not be loaded',q.error.message);return}
  const rows=q.data||[],ids=[...new Set(rows.map(x=>x.creator_id))],p=ids.length?await sb.from('profiles').select('id,username').in('id',ids):{data:[],error:null};
  if(p.error)console.warn('Short creator profiles could not be loaded',p.error.message);const handles=new Map((p.data||[]).map(x=>[x.id,x.username]));
- const mapped=rows.map(x=>({id:x.id,by:handles.get(x.creator_id)||cloudUser.id,url:sb.storage.from('vantoqe-shorts').getPublicUrl(x.media_path).data.publicUrl,type:/\.(webm|mov)$/i.test(x.media_path)?(/\.mov$/i.test(x.media_path)?'video/quicktime':'video/webm'):'video/mp4',dur:Number(x.duration_seconds)||0,cap:x.caption||'',tags:x.tags||[],likes:0,cm:[],mediaPath:x.media_path,cloud:true,textOverlay:x.text_overlay||'',sticker:x.sticker||'',filter:x.filter||'none',glitter:!!x.glitter,videoCaption:x.video_caption||''}));
+ const mapped=rows.map(x=>({id:x.id,by:handles.get(x.creator_id)||cloudUser.id,url:sb.storage.from('vantoqe-shorts').getPublicUrl(x.media_path).data.publicUrl,type:/\.(webm|mov)$/i.test(x.media_path)?(/\.mov$/i.test(x.media_path)?'video/quicktime':'video/webm'):'video/mp4',dur:Number(x.duration_seconds)||0,cap:x.caption||'',tags:x.tags||[],likes:0,cm:[],mediaPath:x.media_path,cloud:true,textOverlay:x.text_overlay||'',sticker:x.sticker||'',filter:x.filter||'none',glitter:!!x.glitter}));
  const existing=new Map((S.shorts||[]).map(x=>[String(x.id),x]));mapped.forEach(x=>existing.set(String(x.id),{...existing.get(String(x.id)),...x}));
  S.shorts=[...mapped,...[...existing.values()].filter(x=>!mapped.some(y=>String(y.id)===String(x.id)))];
 }
@@ -4978,6 +4978,30 @@ document.addEventListener('pointerdown',e=>{
  const move=ev=>{if(resize){const z=Math.max(16,Math.min(100,base+(ev.clientX-sx)*.35));item.style.fontSize=z+'px';if(k==='text')d.textSize=z;else d.stickerSize=z}else{pos.x=Math.max(0,Math.min(88,pos.x+(ev.clientX-sx)/stage.width*100));pos.y=Math.max(0,Math.min(92,pos.y+(ev.clientY-sy)/stage.height*100));item.style.left=pos.x+'%';item.style.top=pos.y+'%'}};
  const up=()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up)};document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
 });
+async function shortCreatorUploadFile(blob,path,mime,button){
+ if(blob.size<=6*1024*1024){
+  const result=await sb.storage.from('vantoqe-shorts').upload(path,blob,{contentType:mime,upsert:false});
+  if(result.error)throw result.error;
+  if(button)button.textContent='Uploading…';
+  return;
+ }
+ const {data,error}=await sb.auth.getSession();
+ if(error||!data?.session?.access_token)throw new Error('Your sign-in session expired. Sign in again and upload your Short.');
+ const {Upload}=await import('https://esm.sh/tus-js-client@4.3.1');
+ const endpoint=SUPABASE_URL.replace('.supabase.co','.storage.supabase.co')+'/storage/v1/upload/resumable';
+ await new Promise((resolve,reject)=>{
+  const upload=new Upload(blob,{
+   endpoint,retryDelays:[0,1000,3000,5000,10000,20000],
+   headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+data.session.access_token,'x-upsert':'false'},
+   uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
+   metadata:{bucketName:'vantoqe-shorts',objectName:path,contentType:mime,cacheControl:'3600'},
+   onError:reject,
+   onProgress:(sent,total)=>{if(button)button.textContent='Uploading '+Math.min(100,Math.round(sent/Math.max(1,total)*100))+'%'},
+   onSuccess:resolve
+  });
+  upload.findPreviousUploads().then(previous=>{if(previous.length)upload.resumeFromPreviousUpload(previous[0]);upload.start()}).catch(reject);
+ });
+}
 async function shortCreatorPublish(){
  const d=S.shortDraft,e=$('#err');if(!d)return;d.caption=($('#short-upload-caption')?.value||'').trim();
  if(!cloudUser||!sb){if(e)e.textContent='Sign in to publish Shorts and save them online.';return}
@@ -4985,10 +5009,10 @@ async function shortCreatorPublish(){
  const b=$('[data-act="postShort"]');if(b){b.disabled=true;b.textContent='Preparing video…'}let path=null;
  try{const blob=await shortCreatorExportTrim(d);if(blob.size>SHORT_CREATOR_MAX_BYTES)throw new Error('This edited video is too large to upload. Shorten it or choose a smaller source video.');
  const mime=(blob.type||d.type||'video/webm').split(';')[0].toLowerCase(),ext=mime==='video/mp4'?'mp4':mime==='video/quicktime'?'mov':'webm',id=crypto.randomUUID();path=cloudUser.id+'/'+id+'.'+ext;if(b)b.textContent='Uploading…';
- const up=await sb.storage.from('vantoqe-shorts').upload(path,blob,{contentType:mime,upsert:false});if(up.error)throw up.error;if(b)b.textContent='Saving Short…';
- const rowData={id,creator_id:cloudUser.id,caption:d.caption||'',media_path:path,tags:[],text_overlay:JSON.stringify({text:d.text||'',position:d.textPosition||{x:8,y:38},size:d.textSize||24}),sticker:JSON.stringify({text:d.sticker||'',position:d.stickerPosition||{x:8,y:38},size:d.stickerSize||42}),filter:d.filter||'none',glitter:!!d.glitter,duration_seconds:Math.round(d.trimEnd-d.trimStart),video_caption:d.videoCaption||''};
+ await shortCreatorUploadFile(blob,path,mime,b);if(b)b.textContent='Saving Short…';
+ const rowData={id,creator_id:cloudUser.id,caption:d.caption||'',media_path:path,tags:[],text_overlay:JSON.stringify({text:d.text||'',position:d.textPosition||{x:8,y:38},size:d.textSize||24}),sticker:JSON.stringify({text:d.sticker||'',position:d.stickerPosition||{x:8,y:38},size:d.stickerSize||42}),filter:d.filter||'none',glitter:!!d.glitter,duration_seconds:Math.round(d.trimEnd-d.trimStart):d.videoCaption||''};
  let saved=await sb.from('shorts').insert(rowData).select().single();if(saved.error&&/column|schema cache|PGRST204/i.test(saved.error.message||''))saved=await sb.from('shorts').insert({id,creator_id:cloudUser.id,caption:d.caption||'',media_path:path,tags:[]}).select().single();if(saved.error)throw saved.error;
- const url=sb.storage.from('vantoqe-shorts').getPublicUrl(path).data.publicUrl,item={id,by:ME.h,url,type:mime,dur:rowData.duration_seconds,cap:d.caption||'',tags:[],likes:0,cm:[],mediaPath:path,cloud:true,textOverlay:rowData.text_overlay,sticker:rowData.sticker,filter:rowData.filter,glitter:rowData.glitter,videoCaption:rowData.video_caption};
+ const url=sb.storage.from('vantoqe-shorts').getPublicUrl(path).data.publicUrl,item={id,by:ME.h,url,type:mime,dur:rowData.duration_seconds,cap:d.caption||'',tags:[],likes:0,cm:[],mediaPath:path,cloud:true,textOverlay:rowData.text_overlay,sticker:rowData.sticker,filter:rowData.filter,glitter:rowData.glitter};
  S.shorts.unshift(item);S.shortDraft=null;try{if(d.url&&d.url.startsWith('blob:'))URL.revokeObjectURL(d.url);if(d.musicUrl&&d.musicUrl.startsWith('blob:'))URL.revokeObjectURL(d.musicUrl)}catch(_){}
  closeModal();toast('Short uploaded and published');if(SV.on)closeShorts();render();openShorts(id);
  }catch(err){if(path)try{await sb.storage.from('vantoqe-shorts').remove([path])}catch(_){}console.error('Short publishing failed',err);if(e)e.textContent=err.message||'Could not upload this Short. Check your connection and try again.';if(b){b.disabled=false;b.textContent='Upload'}}
