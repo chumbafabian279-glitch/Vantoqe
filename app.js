@@ -653,9 +653,10 @@ function shortActs(s){
 }
 function shortSlide(s){
   const c=person(s.by)||{h:s.by,n:s.by},own=!!S.activeId&&s.by===ME.h,fol=S.following.has(s.by);
-  return `<section class="sv" id="sv-${s.id}" data-id="${s.id}" data-lp="short" data-copy="${esc(s.cap)}"${own?' data-lp-own="1"':''}><video class="svv" loop muted playsinline preload="metadata"${posterOf(s)?` poster="${posterOf(s)}"`:''}>${srcOf(s)}</video>
+  return `<section class="sv" id="sv-${s.id}" data-id="${s.id}" data-lp="short" data-copy="${esc(s.cap)}"${own?' data-lp-own="1"':''}><video class="svv filter-${esc(s.filter||'none')}" loop muted playsinline preload="metadata"${posterOf(s)?` poster="${posterOf(s)}"`:''}>${srcOf(s)}</video>
+  ${s.textOverlay?`<div class="sv-published-text">${esc(s.textOverlay)}</div>`:''}${s.sticker?`<div class="sv-published-sticker">${esc(s.sticker)}</div>`:''}${s.glitter?'<div class="sv-published-glitter">✦ · ✧ · ✦</div>':''}${s.cap?`<div class="sv-published-caption">${esc(s.cap)}</div>`:''}
   <button class="svtap" data-act="svToggle" aria-label="Play or pause"></button><div class="svgrad"></div>
-  <div class="svinfo"><div class="row" style="gap:10px"><button class="uchip" data-act="svCreator" data-id="${esc(c.h)}">${avatar(c,28)}<span><span class="at">@</span>${esc(c.h)}</span></button>${own?'':`<button class="svfol" data-act="svFollow" data-id="${esc(c.h)}">${fol?'Following':'Follow'}</button>`}</div><p class="svcap">${esc(s.cap)}</p><p class="svtags">${s.tags.map(t=>'#'+esc(t)).join('  ')}</p></div>
+  <div class="svinfo"><div class="row" style="gap:10px"><button class="uchip" data-act="svCreator" data-id="${esc(c.h)}">${avatar(c,28)}<span><span class="at">@</span>${esc(c.h)}</span></button>${own?'':`<button class="svfol" data-act="svFollow" data-id="${esc(c.h)}">${fol?'Following':'Follow'}</button>`}</div><p class="svtags">${s.tags.map(t=>'#'+esc(t)).join('  ')}</p></div>
   <div class="svacts">${shortActs(s)}</div><div class="svbar"><i></i></div></section>`;
 }
 function openShorts(startId){
@@ -1013,7 +1014,7 @@ async function joinLiveSession(id){try{const payload=await vantoqeLiveApi('join'
 
 /* Vantoqe Shots creation and editing */
 const SHOT_MAX_SECONDS=1200;
-let shotRecorder=null,shotStream=null,shotChunks=[],shotStartedAt=0,shotElapsed=0,shotClock=null;
+let shotRecorder=null,shotStream=null,shotChunks=[],shotStartedAt=0,shotElapsed=0,shotClock=null,shotPausedAt=0,shotPausedTotal=0;
 function shotFormat(n){n=Math.max(0,Math.floor(n||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
 function shotStartMenu(){
  shotStopCleanup();
@@ -1029,7 +1030,7 @@ async function shotStartRecording(){
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast('Camera recording is not supported on this device.');return}
  try{
   shotStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:true});
-  shotChunks=[];shotElapsed=0;shotStartedAt=Date.now();
+  shotChunks=[];shotElapsed=0;shotPausedAt=0;shotPausedTotal=0;shotStartedAt=Date.now();
   shotRecorder=new MediaRecorder(shotStream);
   shotRecorder.ondataavailable=e=>{if(e.data&&e.data.size)shotChunks.push(e.data)};
   shotRecorder.onstop=()=>{
@@ -1041,15 +1042,15 @@ async function shotStartRecording(){
   shotRecorder.start(1000);
   openModal('<div class="shot-recorder"><div class="row between"><h2>Record a Shot</h2><b class="shot-rec-indicator">● REC</b></div><video id="shot-camera-preview" autoplay muted playsinline></video><div class="row between"><strong id="shot-record-time" class="shot-record-time">00:00</strong><button class="btn ghost sm" data-act="flipShotCamera">Flip camera</button></div><div class="shot-record-actions"><button class="btn ghost" data-act="pauseShotRecord">Pause</button><button class="btn lift" data-act="stopShotRecord">Finish recording</button></div><p class="sub">Pause and resume to record in sections.</p><p class="err" id="err" role="alert"></p></div>');
   const v=$('#shot-camera-preview');if(v){v.srcObject=shotStream;await v.play().catch(()=>{})}
-  shotClock=setInterval(()=>{if(!shotRecorder||shotRecorder.state==='inactive')return;if(shotRecorder.state==='recording')shotElapsed=(Date.now()-shotStartedAt)/1000;const t=$('#shot-record-time');if(t)t.textContent=shotFormat(shotElapsed);if(shotElapsed>=SHOT_MAX_SECONDS){shotRecorder.stop();clearInterval(shotClock);shotClock=null;toast('Video too long.')}},250);
+  shotClock=setInterval(()=>{if(!shotRecorder||shotRecorder.state==='inactive')return;if(shotRecorder.state==='recording')shotElapsed=(Date.now()-shotStartedAt-shotPausedTotal)/1000;const t=$('#shot-record-time');if(t)t.textContent=shotFormat(shotElapsed);if(shotElapsed>=SHOT_MAX_SECONDS){shotRecorder.stop();clearInterval(shotClock);shotClock=null;toast('Video too long.')}},250);
  }catch(e){shotStopCleanup();const er=$('#err');if(er)er.textContent='Camera and microphone permission is needed to record.'}
 }
-function shotPauseRecording(){if(shotRecorder&&shotRecorder.state==='recording'){shotRecorder.pause();const b=document.querySelector('[data-act="pauseShotRecord"]');if(b){b.dataset.act='resumeShotRecord';b.textContent='Resume'}}}
-function shotResumeRecording(){if(shotRecorder&&shotRecorder.state==='paused'){shotRecorder.resume();const b=document.querySelector('[data-act="resumeShotRecord"]');if(b){b.dataset.act='pauseShotRecord';b.textContent='Pause'}}}
+function shotPauseRecording(){if(shotRecorder&&shotRecorder.state==='recording'){shotPausedAt=Date.now();shotRecorder.pause();const b=document.querySelector('[data-act="pauseShotRecord"]');if(b){b.dataset.act='resumeShotRecord';b.textContent='Resume'}}}
+function shotResumeRecording(){if(shotRecorder&&shotRecorder.state==='paused'){shotPausedTotal+=Date.now()-shotPausedAt;shotPausedAt=0;shotRecorder.resume();const b=document.querySelector('[data-act="resumeShotRecord"]');if(b){b.dataset.act='pauseShotRecord';b.textContent='Pause'}}}
 function shotStopRecording(){if(shotClock){clearInterval(shotClock);shotClock=null}if(shotRecorder&&shotRecorder.state!=='inactive')shotRecorder.stop()}
 async function shotFlipCamera(){
  if(!shotStream)return;
- try{const old=shotStream,facing=old.getVideoTracks()[0].getSettings().facingMode==='environment'?'user':'environment';const next=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});const audio=old.getAudioTracks()[0],track=next.getVideoTracks()[0];shotStream=new MediaStream([track].concat(audio?[audio]:[]));const v=$('#shot-camera-preview');if(v){v.srcObject=shotStream;await v.play().catch(()=>{})}old.getVideoTracks().forEach(t=>t.stop());if(shotRecorder&&shotRecorder.state==='recording')toast('Camera switched for preview. Start a new recording to capture the new camera.');
+ try{const old=shotStream,facing=old.getVideoTracks()[0].getSettings().facingMode==='environment'?'user':'environment';const next=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});const track=next.getVideoTracks()[0];old.getVideoTracks().forEach(t=>{old.removeTrack(t);t.stop()});old.addTrack(track);const v=$('#shot-camera-preview');if(v){v.srcObject=old;await v.play().catch(()=>{})}shotStream=old;
  }catch(_){toast('Could not switch cameras.')}
 }
 function shotLoadFile(f,input){
