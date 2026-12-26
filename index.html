@@ -2858,7 +2858,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
       <div class="short-overlay-layer" id="short-overlay-layer"></div>
       <label class="short-gallery" for="vfile" aria-label="Choose video from gallery">${ic('image',24)}</label>
       <input id="vfile" type="file" accept="video/mp4,video/webm">
-      <div class="short-camera-bottom"><span class="short-duration" id="short-duration">00:00</span><span class="short-record-button" aria-hidden="true"></span><span class="short-flip">${ic('back',23)}</span></div>
+      <div class="short-camera-bottom"><span class="short-duration" id="short-duration">00:00</span><button type="button" class="short-record-button" data-short-record aria-label="Start recording"><span></span></button><button type="button" class="short-pause-button" data-short-pause hidden>Pause</button><button type="button" class="short-stop-button" data-short-stop hidden>Stop</button><button type="button" class="short-flip" data-short-flip aria-label="Switch camera">${ic('back',23)}</button></div>
       <div class="short-speed" role="group" aria-label="Playback speed">
         <button type="button" data-short-speed="0.5">0.5×</button><button type="button" data-short-speed="1" class="active"><b>1×</b></button><button type="button" data-short-speed="2">2×</button>
       </div>
@@ -2866,6 +2866,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
     <div class="short-caption-field"><label for="v-cap">Caption</label><textarea id="v-cap" maxlength="200" placeholder="Say something about your Short…"></textarea></div>
     <p class="err" id="err" role="alert"></p><button class="btn block lift creation-submit" data-act="shortCaptionStep">Next</button>
   </div>`);
+  startShortCamera();
  },
  shortCaptionStep(){
   if(!pendingCloudShortFile||!S.vUrl){toast('Choose a video first.');return}
@@ -4400,6 +4401,21 @@ html.capacitor .top{margin-left:0;margin-right:0}
 .short-caption-step .creation-submit{margin-top:auto!important;display:flex;align-items:center;justify-content:center;gap:10px;flex:0 0 60px!important;min-height:60px!important}
 .short-caption-step .err:empty{display:none}
 
+
+/* Functional camera recording controls */
+.short-camera-bottom{pointer-events:auto;z-index:8}
+.short-record-button,.short-pause-button,.short-stop-button,.short-flip{pointer-events:auto;cursor:pointer}
+.short-record-button{display:grid;place-items:center;padding:0;appearance:none;cursor:pointer}
+.short-record-button span{width:48px;height:48px;border-radius:50%;background:#ed4034;border:0;display:block;transition:all .15s}
+.short-record-button:disabled{opacity:.55;cursor:not-allowed}
+.short-record-button.recording span{width:30px;height:30px;border-radius:8px;background:#fff}
+.short-pause-button,.short-stop-button{position:absolute;bottom:12px;border:0;border-radius:999px;padding:10px 13px;background:#21112fcc;color:#fff;font-size:12px;font-weight:800;z-index:9}
+.short-pause-button{left:calc(50% - 112px)}.short-stop-button{right:calc(50% - 112px)}
+.short-duration{bottom:166px!important;z-index:9}
+.short-flip{border:0;cursor:pointer;pointer-events:auto}
+.short-camera-stage #vprev video#short-camera-live{object-fit:cover;transform:none}
+.short-camera-stage #vprev video.short-recorded-preview{object-fit:contain;background:#100b18}
+.short-screen .short-camera-bottom [hidden]{display:none!important}
 </style>
 <script>
 (()=> {
@@ -4469,6 +4485,7 @@ function openShortEditor(kind){
  }
 }
 function applyShortFilter(filter){
+ shortActiveFilter=filter;
  const v=shortPreviewVideo(),p=$('#vprev');if(!v||!p){toast('Choose a video first.');return}
  v.style.filter=({none:'none',warm:'sepia(.28) saturate(1.25)',mono:'grayscale(1)',vivid:'saturate(1.7) contrast(1.08)'})[filter]||'none';
  document.querySelectorAll('[data-short-filter]').forEach(b=>b.classList.toggle('active',b.dataset.shortFilter===filter));
@@ -4503,6 +4520,141 @@ document.addEventListener('click',e=>{
  if(toggle){const editor=$('#short-caption-editor');if(!editor)return;const opening=editor.hidden;editor.hidden=!opening;toggle.setAttribute('aria-expanded',String(opening));toggle.classList.toggle('expanded',opening);if(opening)$('#v-cap')?.focus()}
 });
 document.addEventListener('input',e=>{if(e.target.id==='v-cap'){const c=$('#short-caption-count');if(c)c.textContent=e.target.value.length+'/200'}});
+
+/* Camera capture and real Short recording */
+let shortCameraStream=null,shortRecorder=null,shortRecorderChunks=[],shortRecordCanvas=null,shortRecordCanvasStream=null,shortRecordFrame=0,shortRecordTimer=null,shortRecordStarted=0,shortPausedTotal=0,shortPauseStarted=0,shortFacingMode='user',shortActiveFilter='none',shortCameraWatch=null;
+function shortCameraError(message){
+ const er=$('#err');if(er)er.textContent=message;
+}
+function stopShortCamera(){
+ if(shortRecordFrame)cancelAnimationFrame(shortRecordFrame);
+ shortRecordFrame=0;
+ if(shortCameraStream){shortCameraStream.getTracks().forEach(t=>t.stop());shortCameraStream=null}
+ if(shortRecordCanvasStream){shortRecordCanvasStream.getTracks().forEach(t=>t.stop());shortRecordCanvasStream=null}
+ if(shortCameraWatch){clearInterval(shortCameraWatch);shortCameraWatch=null}
+ const v=$('#short-camera-live');if(v){v.pause();v.srcObject=null}
+}
+async function startShortCamera(){
+ const stage=$('#short-camera-stage'),holder=$('#vprev');
+ if(!stage||!holder)return;
+ if(!navigator.mediaDevices?.getUserMedia){shortCameraError('Camera access is not supported here. You can still choose a video from your gallery.');return}
+ try{
+  stopShortCamera();
+  shortCameraStream=await navigator.mediaDevices.getUserMedia({audio:true,video:{facingMode:{ideal:shortFacingMode},width:{ideal:720},height:{ideal:1280}}});
+  const video=document.createElement('video');video.id='short-camera-live';video.autoplay=true;video.muted=true;video.playsInline=true;video.setAttribute('playsinline','');video.setAttribute('autoplay','');video.style.width='100%';video.style.height='100%';video.style.objectFit='cover';
+  holder.replaceChildren(video);
+  video.srcObject=shortCameraStream;await video.play();
+  const record=$('[data-short-record]');if(record)record.disabled=false;
+  const er=$('#err');if(er)er.textContent='';
+  shortCameraWatch=setInterval(()=>{if(!$('#short-camera-stage')&&!shortRecorder)stopShortCamera()},500);
+ }catch(err){
+  stopShortCamera();
+  shortCameraError(err?.name==='NotAllowedError'?'Allow camera and microphone access in your browser settings, then try again.':'Could not open the camera. Check camera permissions or choose a video from your gallery.');
+ }
+}
+function shortElapsedMs(){
+ return Math.max(0,Date.now()-shortRecordStarted-shortPausedTotal-(shortRecorder?.state==='paused'?Date.now()-shortPauseStarted:0));
+}
+function drawShortRecordingFrame(ctx,canvas,video){
+ if(!shortRecorder||shortRecorder.state==='inactive')return;
+ if(video.readyState>=2&&video.videoWidth&&video.videoHeight){
+  const w=canvas.width,h=canvas.height,scale=Math.max(w/video.videoWidth,h/video.videoHeight),sw=w/scale,sh=h/scale,sx=(video.videoWidth-sw)/2,sy=(video.videoHeight-sh)/2;
+  ctx.clearRect(0,0,w,h);
+  ctx.save();ctx.filter=({none:'none',warm:'sepia(.28) saturate(1.25)',mono:'grayscale(1)',vivid:'saturate(1.7) contrast(1.08)'})[shortActiveFilter]||'none';
+  ctx.drawImage(video,sx,sy,sw,sh,0,0,w,h);ctx.restore();
+  const layer=$('#short-overlay-layer');
+  if(layer){
+   [...layer.querySelectorAll('.short-overlay-item')].forEach(item=>{
+    const span=item.querySelector('span');if(!span)return;
+    const x=(parseFloat(item.style.left)||50)/100*w,y=(parseFloat(item.style.top)||45)/100*h;
+    ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+    if(item.classList.contains('short-overlay-sticker')){ctx.font='64px system-ui';ctx.shadowColor='#0009';ctx.shadowBlur=7;ctx.fillText(span.textContent,x,y)}
+    else{ctx.font='bold 38px system-ui';ctx.lineWidth=7;ctx.strokeStyle='#21112f';ctx.lineJoin='round';ctx.strokeText(span.textContent,x,y);ctx.fillStyle='#fff';ctx.fillText(span.textContent,x,y)}
+    ctx.restore();
+   });
+  }
+ }
+ shortRecordFrame=requestAnimationFrame(()=>drawShortRecordingFrame(ctx,canvas,video));
+}
+function setShortRecordControls(state){
+ const start=$('[data-short-record]'),pause=$('[data-short-pause]'),stop=$('[data-short-stop]');
+ if(start){start.classList.toggle('recording',state==='recording');start.setAttribute('aria-label',state==='recording'?'Recording':'Start recording');start.disabled=state==='paused'||state==='recording'}
+ if(pause){pause.hidden=state!=='recording'&&state!=='paused';pause.textContent=state==='paused'?'Resume':'Pause'}
+ if(stop)stop.hidden=state!=='recording'&&state!=='paused';
+}
+async function beginShortRecording(){
+ const video=$('#short-camera-live');
+ if(!video||!shortCameraStream){await startShortCamera();return}
+ if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){shortCameraError('Video recording is not supported in this browser. Please update your browser or choose a video from your gallery.');return}
+ try{
+  shortRecordCanvas=document.createElement('canvas');shortRecordCanvas.width=540;shortRecordCanvas.height=960;
+  const ctx=shortRecordCanvas.getContext('2d',{alpha:false});
+  const canvasStream=shortRecordCanvas.captureStream(30);
+  const audioTracks=shortCameraStream.getAudioTracks();
+  shortRecordCanvasStream=new MediaStream([...canvasStream.getVideoTracks(),...audioTracks]);
+  const mime=['video/webm;codecs=vp8,opus','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+  shortRecorder=new MediaRecorder(shortRecordCanvasStream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:520000,audioBitsPerSecond:64000});
+  shortRecorderChunks=[];shortRecordStarted=Date.now();shortPausedTotal=0;shortPauseStarted=0;
+  shortRecorder.ondataavailable=e=>{if(e.data&&e.data.size)shortRecorderChunks.push(e.data)};
+  shortRecorder.onerror=()=>shortCameraError('Recording stopped because the browser reported an error.');
+  shortRecorder.onstop=()=>{
+   clearInterval(shortRecordTimer);shortRecordTimer=null;
+   if(shortRecordFrame)cancelAnimationFrame(shortRecordFrame);shortRecordFrame=0;
+   const duration=Math.max(1,Math.round(shortElapsedMs()/1000));
+   const type=shortRecorder?.mimeType||'video/webm';
+   const blob=new Blob(shortRecorderChunks,{type:type.startsWith('video/')?type:'video/webm'});
+   shortRecorder=null;shortRecordCanvas=null;
+   stopShortCamera();
+   if(blob.size>50*1024*1024){pendingCloudShortFile=null;S.vUrl=null;shortCameraError('This recording is larger than the 50 MB upload limit. Record a shorter clip or choose a smaller video.');setShortRecordControls('ready');return}
+   const file=new File([blob],'vantoqe-short-'+Date.now()+'.webm',{type:blob.type||'video/webm',lastModified:Date.now()});
+   pendingCloudShortFile=file;S.vDur=duration;S.vType=file.type;S.vUrl=URL.createObjectURL(file);
+   const holder=$('#vprev');
+   if(holder){const preview=document.createElement('video');preview.className='short-recorded-preview';preview.controls=true;preview.playsInline=true;preview.src=S.vUrl;holder.replaceChildren(preview);preview.play().catch(()=>{})}
+   const label=$('#short-duration');if(label)label.textContent=String(Math.floor(duration/60)).padStart(2,'0')+':'+String(duration%60).padStart(2,'0');
+   const er=$('#err');if(er)er.textContent='';
+   setShortRecordControls('ready');
+   const next=$('#modal [data-act="shortCaptionStep"]');if(next)next.disabled=false;
+  };
+  drawShortRecordingFrame(ctx,shortRecordCanvas,video);
+  shortRecorder.start(1000);
+  setShortRecordControls('recording');
+  const label=$('#short-duration');
+  shortRecordTimer=setInterval(()=>{
+   const elapsed=shortElapsedMs(),secs=Math.floor(elapsed/1000);
+   if(label)label.textContent=String(Math.floor(secs/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0');
+   if(elapsed>=600000)finishShortRecording();
+  },250);
+ }catch(err){console.error('Short recording could not start',err);shortRecorder=null;stopShortCamera();setShortRecordControls('ready');shortCameraError('Could not start recording. Check camera permissions and available storage, then try again.')}
+}
+function pauseResumeShortRecording(){
+ if(!shortRecorder)return;
+ if(shortRecorder.state==='recording'){shortRecorder.pause();shortPauseStarted=Date.now();setShortRecordControls('paused')}
+ else if(shortRecorder.state==='paused'){shortPausedTotal+=Date.now()-shortPauseStarted;shortPauseStarted=0;shortRecorder.resume();setShortRecordControls('recording')}
+}
+function finishShortRecording(){
+ if(!shortRecorder||shortRecorder.state==='inactive')return;
+ if(shortRecorder.state==='paused'&&shortPauseStarted){shortPausedTotal+=Date.now()-shortPauseStarted;shortPauseStarted=0}
+ shortRecorder.stop();
+}
+async function flipShortCamera(){
+ if(shortRecorder&&shortRecorder.state!=='inactive'){shortCameraError('Stop recording before switching cameras.');return}
+ shortFacingMode=shortFacingMode==='user'?'environment':'user';
+ await startShortCamera();
+}
+document.addEventListener('click',e=>{
+ const start=e.target.closest('[data-short-record]');
+ if(start&&$('#short-camera-stage')){e.preventDefault();beginShortRecording();return}
+ const pause=e.target.closest('[data-short-pause]');
+ if(pause&&$('#short-camera-stage')){e.preventDefault();pauseResumeShortRecording();return}
+ const stop=e.target.closest('[data-short-stop]');
+ if(stop&&$('#short-camera-stage')){e.preventDefault();finishShortRecording();return}
+ const flip=e.target.closest('[data-short-flip]');
+ if(flip&&$('#short-camera-stage')){e.preventDefault();flipShortCamera();return}
+ const close=e.target.closest('[data-act="closeModal"],[data-act="compose"]');
+ if(close&&shortCameraStream&&!shortRecorder)stopShortCamera();
+});
+window.addEventListener('pagehide',()=>{if(shortRecorder&&shortRecorder.state!=='inactive')finishShortRecording();else stopShortCamera()});
+
 </script>
 
 </body>
