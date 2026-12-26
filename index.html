@@ -2848,10 +2848,10 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
     <div class="creation-screen-head"><button class="creation-back" data-act="compose" aria-label="Back">${ic('chev',23)}</button><h2>Create a Short</h2><button class="creation-close" data-act="closeModal" aria-label="Close">${ic('x',23)}</button></div>
     <div class="short-camera-stage" id="short-camera-stage">
       <div id="vprev" class="short-camera-placeholder"><span class="short-camera-play">${ic('play',34)}</span><b>Choose a video</b><small>Vertical video · up to 10 minutes</small></div>
-      <div class="short-tools"><div class="short-tool">${ic('sparkles',24)}<span>Filters</span></div><div class="short-tool">${ic('music',24)}<span>Music</span></div><div class="short-tool">${ic('type',24)}<span>Text</span></div><div class="short-tool">${ic('smile',24)}<span>Stickers</span></div></div>
+      <div class="short-tools"><div class="short-tool">${ic('shapes',24)}<span>Filters</span></div><div class="short-tool">${ic('music',24)}<span>Music</span></div><div class="short-tool">${ic('book',24)}<span>Text</span></div><div class="short-tool">${ic('star',24)}<span>Stickers</span></div></div>
       <label class="short-gallery" for="vfile" aria-label="Choose video from gallery">${ic('image',24)}</label>
       <input id="vfile" type="file" accept="video/mp4,video/webm">
-      <div class="short-camera-bottom"><span class="short-duration" id="short-duration">00:00 / 10:00</span><span class="short-record-button" aria-hidden="true"></span><span class="short-flip">${ic('refresh-cw',23)}</span></div>
+      <div class="short-camera-bottom"><span class="short-duration" id="short-duration">00:00 / 10:00</span><span class="short-record-button" aria-hidden="true"></span><span class="short-flip">${ic('back',23)}</span></div>
       <div class="short-speed"><span>0.5×</span><b>1×</b><span>2×</span></div>
     </div>
     <div class="short-caption-field"><label for="v-cap">Caption</label><textarea id="v-cap" maxlength="200" placeholder="Say something about your Short…"></textarea></div>
@@ -3168,12 +3168,12 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   const audienceOptions=p?.live_public_approved?'<option value="public">Everyone</option><option value="followers">Followers only</option>':'<option value="followers">Followers only</option>';
   openModal(`<div class="creation-screen live-screen">
     <div class="creation-screen-head"><button class="creation-back" data-act="compose" aria-label="Back">${ic('chev',23)}</button><h2>Go live</h2><button class="creation-close" data-act="closeModal" aria-label="Close">${ic('x',23)}</button></div>
-    <div class="live-broadcast-art"><span class="live-badge"><i></i> LIVE</span><div class="live-tower">${ic('radio-tower',100)}</div><div class="live-wave live-wave-one"></div><div class="live-wave live-wave-two"></div></div>
+    <div class="live-broadcast-art"><span class="live-badge"><i></i> LIVE</span><div class="live-tower">${ic('volume',100)}</div><div class="live-wave live-wave-one"></div><div class="live-wave live-wave-two"></div></div>
     <div class="creation-field live-title-field"><label for="live-title">Live title</label><input id="live-title" maxlength="100" placeholder="What’s happening?"><small class="field-count"><span id="live-title-count">0</span>/100</small></div>
     <div class="creation-field"><label for="live-audience">Audience</label><div class="category-select-wrap"><span>${ic('users',22)}</span><select id="live-audience">${audienceOptions}</select></div></div>
-    <div class="live-privacy-note">${ic('shield-check',25)}<span>${p?.live_public_approved?'Your live stream can be public and seen by everyone on Vantoqe.':'Your live stream will be visible to your followers.'}</span></div>
+    <div class="live-privacy-note">${ic('check',25)}<span>${p?.live_public_approved?'Your live stream can be public and seen by everyone on Vantoqe.':'Your live stream will be visible to your followers.'}</span></div>
     <p class="err" id="live-error" role="alert"></p>
-    <button class="btn block lift creation-submit" data-act="startLive">${ic('radio-tower',22)} Start live</button>
+    <button class="btn block lift creation-submit" data-act="startLive">${ic('volume',22)} Start live</button>
   </div>`);
   $('#live-title').addEventListener('input',e=>$('#live-title-count').textContent=e.target.value.length);
  },
