@@ -591,7 +591,7 @@ function vRelay(id){
   <h2 class="sec mt2" style="font-size:22px">The chain</h2><div class="mt">${chain}</div>${modPanel('relay',r)}`;
 }
 /* long-press menu */
-const LPT={relay:'Piece',layer:'Addition',shared:'Shared post',post:'Post',comment:'Comment',msg:'Message',entry:'Entry',turn:'Turn',role:'Your part',project:'Project',call:'Call',note:'Notification',invite:'Request',collab:'Collaboration',work:'Work',short:'Short',scomment:'Comment'};
+const LPT={relay:'Piece',layer:'Addition',shared:'Shared post',post:'Post',comment:'Comment',msg:'Message',entry:'Entry',turn:'Turn',role:'Your part',project:'Project',call:'Call',note:'Notification',invite:'Request',collab:'Collaboration',work:'Work'};
 function lpOptions(d){
   const O=[],own=!!d.lpOwn,copy=d.copy||'';
   const add=(l,i,a,dd,danger)=>O.push({l,i,a,d:dd||{},danger});
@@ -612,7 +612,7 @@ function lpOptions(d){
    case 'invite':add('Withdraw request','trash','withdrawInvite',{id:d.id},1);break;
    case 'collab':add('Remove collaboration','trash','askDel',{kind:'collab',id:d.id},1);break;
    case 'work':{const w=S.posts.find(x=>x.id===d.id);if(!w)break;add(S.saved.has(d.id)?'Unsave':'Save','bookmark','save',{id:d.id});add('Share','share','sharePost',{id:d.id});cp();if(own){add(w.feat?'Unfeature':'Feature','star','featureWork',{id:d.id});add('Edit','pencil','editPost',{id:d.id});add('Delete','trash','askDel',{kind:'post',id:d.id},1)}break}
-   case 'short':add(S.saved.has(d.id)?'Unsave':'Save','bookmark','svSave',{id:d.id});add('Share','share','svShare',{id:d.id});cp();if(own)add('Delete','trash','svDelete',{id:d.id},1);break;
+
    case 'scomment':cp();if(own){add('Edit','pencil','svEditComment',{id:d.id,pid:d.pid});add('Delete','trash','svDelComment',{id:d.id,pid:d.pid},1)}break;
   }
   return O;
