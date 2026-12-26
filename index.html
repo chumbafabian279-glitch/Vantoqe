@@ -2858,7 +2858,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
       <div class="short-overlay-layer" id="short-overlay-layer"></div>
       <label class="short-gallery" for="vfile" aria-label="Choose video from gallery">${ic('image',24)}</label>
       <input id="vfile" type="file" accept="video/mp4,video/webm">
-      <div class="short-camera-bottom"><span class="short-duration" id="short-duration">00:00</span><button type="button" class="short-record-button" data-short-record aria-label="Start recording"><span></span></button><button type="button" class="short-pause-button" data-short-pause hidden>Pause</button><button type="button" class="short-stop-button" data-short-stop hidden>Stop</button><button type="button" class="short-flip" data-short-flip aria-label="Switch camera">${ic('back',23)}</button></div>
+      <div class="short-camera-bottom"><span class="short-duration" id="short-duration">00:00</span><button type="button" class="short-record-button" data-short-record aria-label="Start recording" disabled><span></span></button><button type="button" class="short-pause-button" data-short-pause hidden>Pause</button><button type="button" class="short-stop-button" data-short-stop hidden>Stop</button><button type="button" class="short-flip" data-short-flip aria-label="Switch camera">${ic('back',23)}</button></div>
       <div class="short-speed" role="group" aria-label="Playback speed">
         <button type="button" data-short-speed="0.5">0.5×</button><button type="button" data-short-speed="1" class="active"><b>1×</b></button><button type="button" data-short-speed="2">2×</button>
       </div>
@@ -3934,7 +3934,7 @@ document.addEventListener('change',e=>{
     $('#aprev').innerHTML=`<audio controls src="${S.aUrl}" style="width:100%"></audio><span class="sub">${esc(f.name)}</span>`;return;
   }
   if(e.target.id==='vfile'){
-    const f=e.target.files[0],er=$('#err');if(!f)return;pendingCloudShortFile=f;
+    const f=e.target.files[0],er=$('#err');if(!f)return;stopShortCamera();pendingCloudShortFile=f;
     if(!/^video\//.test(f.type)){if(er)er.textContent='That file isn’t a supported video. Please choose another.';e.target.value='';return}
     if(f.size>80*1024*1024){if(er)er.textContent='That video is too large. Please choose a smaller one.';e.target.value='';return}
     const url=URL.createObjectURL(f),vv=document.createElement('video');vv.preload='metadata';
@@ -4537,6 +4537,7 @@ function stopShortCamera(){
 async function startShortCamera(){
  const stage=$('#short-camera-stage'),holder=$('#vprev');
  if(!stage||!holder)return;
+ const recordButton=$('[data-short-record]');if(recordButton)recordButton.disabled=true;
  if(!navigator.mediaDevices?.getUserMedia){shortCameraError('Camera access is not supported here. You can still choose a video from your gallery.');return}
  try{
   stopShortCamera();
@@ -4583,8 +4584,9 @@ function setShortRecordControls(state){
  if(stop)stop.hidden=state!=='recording'&&state!=='paused';
 }
 async function beginShortRecording(){
+ if(!shortCameraStream)await startShortCamera();
  const video=$('#short-camera-live');
- if(!video||!shortCameraStream){await startShortCamera();return}
+ if(!video||!shortCameraStream)return
  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){shortCameraError('Video recording is not supported in this browser. Please update your browser or choose a video from your gallery.');return}
  try{
   shortRecordCanvas=document.createElement('canvas');shortRecordCanvas.width=540;shortRecordCanvas.height=960;
@@ -4601,8 +4603,7 @@ async function beginShortRecording(){
    clearInterval(shortRecordTimer);shortRecordTimer=null;
    if(shortRecordFrame)cancelAnimationFrame(shortRecordFrame);shortRecordFrame=0;
    const duration=Math.max(1,Math.round(shortElapsedMs()/1000));
-   const type=shortRecorder?.mimeType||'video/webm';
-   const blob=new Blob(shortRecorderChunks,{type:type.startsWith('video/')?type:'video/webm'});
+   const blob=new Blob(shortRecorderChunks,{type:'video/webm'});
    shortRecorder=null;shortRecordCanvas=null;
    stopShortCamera();
    if(blob.size>50*1024*1024){pendingCloudShortFile=null;S.vUrl=null;shortCameraError('This recording is larger than the 50 MB upload limit. Record a shorter clip or choose a smaller video.');setShortRecordControls('ready');return}
