@@ -929,6 +929,8 @@ function liveSetupModal(){
 
 /* Supabase username session and LiveKit room integration */
 const VANTOQE_SUPABASE_URL='https://irbtmqolheahmonekddy.supabase.co';
+const VANTOQE_STORAGE_KEY='sb_publishable_iQ_Ttxae5i2QTRj0jUZSfw_9DG131Du';
+const VANTOQE_SHOTS_BUCKET='vantoqe-shorts';
 const VANTOQE_AUTH_URL=VANTOQE_SUPABASE_URL+'/functions/v1/vantoqe-auth';
 const VANTOQE_LIVE_URL=VANTOQE_SUPABASE_URL+'/functions/v1/vantoqe-live';
 const VANTOQE_SESSION_KEY='vantoqe-auth-session-v1';
@@ -1103,10 +1105,56 @@ async function shotExportTrim(d){
  rec.stop();return done;
 }
 async function shotPublish(){
- const d=S.shotDraft,e=$('#err');if(!d)return;if(d.trimEnd<=d.trimStart){if(e)e.textContent='Choose a valid video section.';return}
+ const d=S.shotDraft,e=$('#err');if(!d)return;
+ if(d.trimEnd<=d.trimStart){if(e)e.textContent='Choose a valid video section.';return}
  const b=document.querySelector('[data-act="shotPublish"]');if(b){b.disabled=true;b.textContent='Preparing video…'}
- try{const blob=await shotExportTrim(d),url=URL.createObjectURL(blob),s={id:'v'+Date.now(),by:ME.h,url,type:blob.type||d.type,dur:d.trimEnd-d.trimStart,cap:d.caption||'',tags:[],likes:0,cm:[],textOverlay:d.text||'',sticker:d.sticker||'',filter:d.filter||'none',glitter:!!d.glitter,musicName:d.musicName||''};S.shorts.unshift(s);S.shotDraft=null;shotStopCleanup();closeModal();toast('Shot published');if(SV.on)closeShorts();openShorts(s.id);render();scheduleSave()}catch(err){if(e)e.textContent='Could not prepare this video. Please try again.';if(b){b.disabled=false;b.textContent='Publish Shot'}}
+ let uploadedPath=null;
+ try{
+  const token=await ensureVantoqeSession(),userId=VANTOQE_SESSION?.user?.id;if(!userId)throw new Error('Sign in again before publishing a Shot.');
+  const blob=await shotExportTrim(d);if(blob.size>50*1024*1024)throw new Error('This video is larger than the current upload limit. Choose a smaller video.');
+  const mime=(blob.type||d.type||'video/webm').split(';')[0].toLowerCase(),ext=mime==='video/mp4'?'mp4':mime==='video/quicktime'?'mov':'webm';
+  const path=userId+'/'+Date.now()+'-'+(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2))+'.'+ext;
+  if(b)b.textContent='Uploading 0%';
+  await uploadShotToCloud(blob,path,token,(sent,total)=>{if(b)b.textContent='Uploading '+Math.min(100,Math.round(sent/Math.max(1,total)*100))+'%'});
+  uploadedPath=path;if(b)b.textContent='Saving Shot…';
+  const record={creator_id:userId,caption:d.caption||'',media_path:path,tags:[],text_overlay:d.text||'',sticker:d.sticker||'',filter:d.filter||'none',glitter:!!d.glitter,duration_seconds:Math.round(d.trimEnd-d.trimStart)};
+  const saved=await fetch(VANTOQE_SUPABASE_URL+'/rest/v1/shorts?select=*',{method:'POST',headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(record)});
+  const rows=await saved.json().catch(()=>[]);if(!saved.ok)throw new Error(rows.message||rows.error||'The video uploaded, but its Shot record could not be saved.');
+  const row=rows[0]||record,s={id:row.id,cloudId:row.id,cloudPath:path,by:ME.h,url:shotPublicUrl(path),type:mime,dur:record.duration_seconds,cap:record.caption,tags:[],likes:0,cm:[],textOverlay:record.text_overlay,sticker:record.sticker,filter:record.filter,glitter:record.glitter};
+  S.shorts.unshift(s);S.shotDraft=null;shotStopCleanup();try{URL.revokeObjectURL(d.url)}catch(_){}
+  closeModal();toast('Shot uploaded and published');if(SV.on)closeShorts();openShorts(s.id);render();scheduleSave();
+ }catch(err){
+  if(uploadedPath){try{const token=await ensureVantoqeSession();await fetch(VANTOQE_SUPABASE_URL+'/storage/v1/object/'+VANTOQE_SHOTS_BUCKET+'/'+storagePathUrl(uploadedPath),{method:'DELETE',headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+token}})}catch(_){}}
+  if(e)e.textContent=err.message||'Could not upload this Shot. Check your connection and try again.';if(b){b.disabled=false;b.textContent='Publish Shot'}
+ }
 }
+
+function storagePathUrl(path){return path.split('/').map(encodeURIComponent).join('/')}
+function shotPublicUrl(path){return VANTOQE_SUPABASE_URL+'/storage/v1/object/public/'+VANTOQE_SHOTS_BUCKET+'/'+storagePathUrl(path)}
+async function uploadShotToCloud(blob,path,token,onProgress){
+ const mime=(blob.type||'video/webm').split(';')[0].toLowerCase(),encoded=storagePathUrl(path);
+ if(blob.size<=6*1024*1024){
+  const r=await fetch(VANTOQE_SUPABASE_URL+'/storage/v1/object/'+VANTOQE_SHOTS_BUCKET+'/'+encoded,{method:'POST',headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+token,'Content-Type':mime,'cache-control':'3600','x-upsert':'false'},body:blob});
+  if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.message||d.error||'Video upload failed.')}
+  if(onProgress)onProgress(blob.size,blob.size);return;
+ }
+ const {Upload}=await import('https://esm.sh/tus-js-client@4.3.1');
+ await new Promise((resolve,reject)=>{
+  const upload=new Upload(blob,{endpoint:VANTOQE_SUPABASE_URL+'/storage/v1/upload/resumable',retryDelays:[0,1000,3000,5000,10000,20000],headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+token,'x-upsert':'false'},metadata:{bucketName:VANTOQE_SHOTS_BUCKET,objectName:path,contentType:mime,cacheControl:'3600'},chunkSize:6*1024*1024,onError:reject,onProgress:(sent,total)=>{if(onProgress)onProgress(sent,total)},onSuccess:resolve});
+  upload.findPreviousUploads().then(previous=>{if(previous.length)upload.resumeFromPreviousUpload(previous[0]);upload.start()}).catch(reject);
+ });
+}
+async function loadCloudShorts(){
+ try{
+  const url=VANTOQE_SUPABASE_URL+'/rest/v1/shorts?select=id,creator_id,caption,media_path,tags,created_at,text_overlay,sticker,filter,glitter,duration_seconds,profiles(username,display_name,avatar_path)&order=created_at.desc&limit=100';
+  const r=await fetch(url,{headers:{apikey:VANTOQE_STORAGE_KEY}});if(!r.ok)return false;
+  const rows=await r.json(),cloud=rows.map(row=>{const p=Array.isArray(row.profiles)?row.profiles[0]:row.profiles,username=p?.username||row.creator_id;return {id:row.id,cloudId:row.id,cloudPath:row.media_path,by:username,url:shotPublicUrl(row.media_path),type:'video/mp4',dur:Number(row.duration_seconds)||0,cap:row.caption||'',tags:row.tags||[],likes:0,cm:[],textOverlay:row.text_overlay||'',sticker:row.sticker||'',filter:row.filter||'none',glitter:!!row.glitter,createdAt:row.created_at,creatorName:p?.display_name||username,avatarPath:p?.avatar_path||null}});
+  const ids=new Set(cloud.map(x=>x.id)),local=S.shorts.filter(x=>!x.cloudId&&!ids.has(x.id));S.shorts=[...cloud,...local];
+  if(BOOTED){if(SV.on){const feed=$('#svfeed'),at=feed?feed.scrollTop:0;openShorts();const next=$('#svfeed');if(next)next.scrollTop=at}else render()}
+  return true;
+ }catch(e){console.warn('Cloud Shots could not be loaded',e);return false}
+}
+
 function shotCancel(){S.shotDraft=null;shotStopCleanup();closeModal()}
 document.addEventListener('input',e=>{
  if(e.target.id==='shot-trim-start'&&S.shotDraft){S.shotDraft.trimStart=Math.min(Number(e.target.value),S.shotDraft.trimEnd-.2);const v=$('#shot-preview');if(v)v.currentTime=S.shotDraft.trimStart;const t=document.querySelector('.shot-trim .sub');if(t)t.textContent=shotFormat(S.shotDraft.trimStart)+' – '+shotFormat(S.shotDraft.trimEnd)}
@@ -1726,7 +1774,7 @@ const ACT={
    let a=S.accounts.find(x=>x.id===result.user.id||x.h===u);
    if(!a){a={id:result.user.id,h:u,pass:null,loggedIn:true,profile:{n:display,bio:'',sp:['Creator'],link:'',img:null},data:freshData()};S.accounts.push(a)}
    else{a.id=result.user.id;a.h=u;a.pass=null;a.loggedIn=true;a.profile={...a.profile,n:display}}
-   storeVantoqeSession(result);activate(a);toast('Welcome back, '+display.split(' ')[0]);
+   storeVantoqeSession(result);activate(a);loadCloudShorts();toast('Welcome back, '+display.split(' ')[0]);
   }catch(err){e.textContent=err.message||'Sign in failed. Please try again.'}finally{if(b)b.disabled=false}
  },
  async signUp(){
@@ -1735,7 +1783,7 @@ const ACT={
   const b=$('[data-act="signUp"]');if(b)b.disabled=true;
   try{const result=await vantoqeAuth({action:'signup',username:u,password:pw,display_name:n});
    const a={id:result.user.id,h:u,pass:null,loggedIn:true,profile:{n,bio:'New on Vantoqe.',sp:['Creator'],link:'',img:null},data:freshData()};
-   storeVantoqeSession(result);S.accounts.push(a);activate(a);toast('Welcome to Vantoqe, '+n.split(' ')[0]);
+   storeVantoqeSession(result);S.accounts.push(a);activate(a);loadCloudShorts();toast('Welcome to Vantoqe, '+n.split(' ')[0]);
   }catch(err){e.textContent=err.message||'Account creation failed. Please try again.'}finally{if(b)b.disabled=false}
  },
  logout(){
@@ -1874,6 +1922,6 @@ window.addEventListener('pagehide',()=>{clearTimeout(SAVE_T);saveNow()});
 (async()=>{
   const t=new Promise(r=>setTimeout(()=>{LATE=true;r(false)},1800));
   try{await Promise.race([restore(),t])}catch(e){}
-  BOOTED=true;render();paintNote();
+  BOOTED=true;render();paintNote();loadCloudShorts();
 })();
 })();
