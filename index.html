@@ -2548,7 +2548,7 @@ async function loadCloudShorts(){
  const p=ids.length?await sb.from('profiles').select('id,username').in('id',ids):{data:[],error:null};
  if(p.error)console.warn('Short creator profiles could not be loaded',p.error.message);
  const handles=new Map((p.data||[]).map(x=>[x.id,x.username]));
- const mapped=rows.map(x=>({id:x.id,by:handles.get(x.creator_id)||cloudUser.id,url:sb.storage.from('vantoqe-shorts').getPublicUrl(x.media_path).data.publicUrl,type:/\.webm$/i.test(x.media_path)?'video/webm':'video/mp4',dur:0,cap:x.caption||'',tags:x.tags||[],likes:0,cm:[],mediaPath:x.media_path,cloud:true}));
+ const mapped=rows.map(x=>({id:x.id,by:handles.get(x.creator_id)||cloudUser.id,url:sb.storage.from('vantoqe-shorts').getPublicUrl(x.media_path).data.publicUrl,type:/\.webm$/i.test(x.media_path)?'video/webm':/\.mov$/i.test(x.media_path)?'video/quicktime':/\.3gp$/i.test(x.media_path)?'video/3gpp':'video/mp4',dur:0,cap:x.caption||'',tags:x.tags||[],likes:0,cm:[],mediaPath:x.media_path,cloud:true}));
  const existing=new Map((S.shorts||[]).map(x=>[String(x.id),x]));
  mapped.forEach(x=>existing.set(String(x.id),{...existing.get(String(x.id)),...x}));
  S.shorts=[...mapped,...[...existing.values()].filter(x=>!mapped.some(y=>String(y.id)===String(x.id)))];
@@ -2858,7 +2858,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
       <div class="short-edit-panel" id="short-edit-panel" hidden></div>
       <div class="short-overlay-layer" id="short-overlay-layer"></div>
       <label class="short-gallery" for="vfile" aria-label="Choose video from gallery">${ic('image',24)}</label>
-      <input id="vfile" type="file" accept="video/mp4,video/webm">
+      <input id="vfile" type="file" accept="video/*,.mp4,.webm,.mov,.m4v,.3gp,.3g2">
       <div class="short-camera-bottom"><span class="short-duration" id="short-duration">00:00</span><button type="button" class="short-record-button" data-short-record aria-label="Start recording" disabled><span></span></button><button type="button" class="short-pause-button" data-short-pause hidden>Pause</button><button type="button" class="short-stop-button" data-short-stop hidden>Stop</button><button type="button" class="short-flip" data-short-flip aria-label="Switch camera">${ic('back',23)}</button></div>
       <div class="short-speed" role="group" aria-label="Playback speed">
         <button type="button" data-short-speed="0.5">0.5×</button><button type="button" data-short-speed="1" class="active"><b>1×</b></button><button type="button" data-short-speed="2">2×</button>
@@ -2887,7 +2887,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   if(!cloudUser||!sb){e.textContent='Sign in to publish Shorts and save them online.';return}
   let file=pendingCloudShortFile;
   const cap=($('#v-cap')?.value||'').trim(),b=$('#modal [data-act="postShort"]');
-  if(!['video/mp4','video/webm'].includes(file.type)){e.textContent='Please choose an MP4 or WebM video for Shorts.';return}
+  if(!file.type.startsWith('video/')){e.textContent='Please choose a video file.';return}
   if(file.size>50*1024*1024){e.textContent='Choose a video under 50 MB.';return}
   b.disabled=true;b.textContent='Preparing video…';
   try{
@@ -2898,7 +2898,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
     file=await exportShortWithEffects(file);
     if(file.size>50*1024*1024)throw new Error('The edited video is larger than 50 MB. Choose a shorter clip or remove some effects.');
    }
-   const id=crypto.randomUUID(),ext=file.type==='video/webm'?'webm':'mp4',path=cloudUser.id+'/'+id+'.'+ext;
+   const id=crypto.randomUUID(),ext=({ 'video/webm':'webm','video/quicktime':'mov','video/x-m4v':'m4v','video/3gpp':'3gp','video/3gpp2':'3g2' })[file.type]||(file.name.split('.').pop()||'mp4').toLowerCase(),path=cloudUser.id+'/'+id+'.'+ext;
    b.textContent='Uploading…';
    const up=await sb.storage.from('vantoqe-shorts').upload(path,file,{contentType:file.type,upsert:false});
    if(up.error)throw up.error;
@@ -3944,17 +3944,29 @@ document.addEventListener('change',e=>{
     $('#aprev').innerHTML=`<audio controls src="${S.aUrl}" style="width:100%"></audio><span class="sub">${esc(f.name)}</span>`;return;
   }
   if(e.target.id==='vfile'){
-    const f=e.target.files[0],er=$('#err');if(!f)return;stopShortCamera();pendingCloudShortFile=f;
-    if(!['video/mp4','video/webm'].includes(f.type)){pendingCloudShortFile=null;if(er)er.textContent='Choose an MP4 or WebM video.';e.target.value='';return}
+    const f=e.target.files?.[0],er=$('#err');if(!f)return;
+    stopShortCamera();pendingCloudShortFile=null;
+    const videoType=f.type.startsWith('video/')?f.type:({mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime',m4v:'video/x-m4v',3gp:'video/3gpp',3g2:'video/3gpp2'}[(f.name.split('.').pop()||'').toLowerCase()]||'');
+    if(!videoType){if(er)er.textContent='Choose a video file from your gallery.';e.target.value='';return}
     if(f.size>80*1024*1024){if(er)er.textContent='That video is too large. Please choose a smaller one.';e.target.value='';return}
-    const url=URL.createObjectURL(f),vv=document.createElement('video');vv.preload='metadata';
-    vv.onloadedmetadata=()=>{
-      if(vv.duration>1200){if(er)er.textContent='Video too long.';URL.revokeObjectURL(url);e.target.value='';return}
-      S.vUrl=url;S.vDur=vv.duration||1;S.vType=f.type;const durationLabel=$('#short-duration');if(durationLabel){const mins=Math.floor(vv.duration/60),secs=Math.floor(vv.duration%60);durationLabel.textContent=String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0')}fileToData(f).then(u=>{if(u)S.vUrl=u});if(er)er.textContent='';
-      $('#vprev').innerHTML=`<video class="vprev" src="${url}" muted playsinline controls></video><span class="sub">${esc(f.name)}</span>`;
+    const url=URL.createObjectURL(f),preview=document.createElement('video');
+    pendingCloudShortFile=f;S.vUrl=url;S.vDur=1;S.vType=videoType;
+    preview.className='vprev';preview.controls=true;preview.muted=true;preview.playsInline=true;preview.preload='metadata';preview.src=url;
+    const holder=$('#vprev');if(holder)holder.replaceChildren(preview);
+    if(er)er.textContent='Loading video…';
+    preview.onloadedmetadata=()=>{
+      if(preview.duration>1200){if(er)er.textContent='Video too long. Please choose a video under 20 minutes.';pendingCloudShortFile=null;S.vUrl=null;URL.revokeObjectURL(url);e.target.value='';return}
+      S.vDur=Number.isFinite(preview.duration)?preview.duration:1;
+      const durationLabel=$('#short-duration');
+      if(durationLabel){const mins=Math.floor(S.vDur/60),secs=Math.floor(S.vDur%60);durationLabel.textContent=String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0')}
+      if(er)er.textContent='';
+      const next=$('#modal [data-act="shortCaptionStep"]');if(next)next.disabled=false;
     };
-    vv.onerror=()=>{if(er)er.textContent='That video can’t be played here. Please choose another.';URL.revokeObjectURL(url);e.target.value=''};
-    vv.src=url;return;
+    preview.onerror=()=>{
+      if(er)er.textContent='This video format cannot be previewed in this browser. Try an MP4 video.';
+      pendingCloudShortFile=null;S.vUrl=null;URL.revokeObjectURL(url);e.target.value='';
+    };
+    return;
   }
   if(e.target.id!=='file')return;
   const f=e.target.files[0],er=$('#err');if(!f)return;
@@ -4232,7 +4244,7 @@ html.capacitor .top{margin-left:0;margin-right:0}
 .short-tool{display:grid;justify-items:center;gap:4px;color:white;font-size:11px;text-shadow:0 1px 5px #000}
 .short-tool svg{width:42px;height:42px;padding:9px;border-radius:50%;background:#21112fc9}
 .short-gallery,.short-flip{position:absolute;bottom:86px;width:48px;height:48px;border-radius:50%;background:#21112fc9;color:#fff;display:grid;place-items:center;z-index:3}
-.short-gallery{left:28px}.short-flip{right:28px}
+.short-gallery{left:28px;cursor:pointer;pointer-events:auto;touch-action:manipulation}.short-flip{right:28px}
 .short-camera-bottom{position:absolute;bottom:78px;left:0;right:0;display:flex;justify-content:center;align-items:center;z-index:2;pointer-events:none}
 .short-camera-bottom>.short-record-button,.short-camera-bottom>.short-pause-button,.short-camera-bottom>.short-stop-button{pointer-events:auto;touch-action:manipulation;cursor:pointer}
 .short-duration{position:absolute;bottom:76px;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:999px;padding:5px 12px;background:#17101dc9;color:white;font-size:12px}
@@ -4752,6 +4764,13 @@ async function flipShortCamera(){
  shortFacingMode=shortFacingMode==='user'?'environment':'user';
  await startShortCamera();
 }
+document.addEventListener('click',e=>{
+ const gallery=e.target.closest('.short-gallery');
+ if(!gallery||!$('#modal .short-screen'))return;
+ e.preventDefault();
+ const input=$('#vfile');
+ if(input)input.click();
+},true);
 document.addEventListener('click',e=>{
  const start=e.target.closest('[data-short-record]');
  if(start&&$('#short-camera-stage')){e.preventDefault();beginShortRecording();return}
