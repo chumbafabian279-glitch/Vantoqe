@@ -1012,7 +1012,7 @@ async function joinLiveSession(id){try{const payload=await vantoqeLiveApi('join'
 
 /* actions */
 
-/* Vantoqe Shots — clean recording, editing and publishing flow */
+/* Vantoqe Shorts — clean recording, editing and publishing flow */
 const SHOT_MAX_SECONDS=1200,SHOT_MAX_BYTES=50*1024*1024;
 let shotRecorder=null,shotCameraStream=null,shotAudioTrack=null,shotRecordStream=null,shotCanvas=null,shotDrawRaf=0;
 let shotChunks=[],shotClips=[],shotClipDurations=[],shotClipPreviewUrl=null,shotStartedAt=0,shotElapsed=0,shotClock=null,shotPausedAt=0,shotPausedTotal=0,shotDiscardOnStop=false,shotFacingMode='user';
@@ -1203,7 +1203,7 @@ async function shotPublish(){
   const blob=await shotExportTrim(d);if(blob.size>SHOT_MAX_BYTES)throw new Error('This edited video is larger than the current 50 MB upload limit. Shorten it or use a smaller source video.');
   const mime=(blob.type||d.type||'video/webm').split(';')[0].toLowerCase(),ext=mime==='video/mp4'?'mp4':mime==='video/quicktime'?'mov':'webm',path=userId+'/'+Date.now()+'-'+(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2))+'.'+ext;
   if(b)b.textContent='Uploading 0%';await uploadShotToCloud(blob,path,token,(sent,total)=>{if(b)b.textContent='Uploading '+Math.min(100,Math.round(sent/Math.max(1,total)*100))+'%'});
-  uploadedPath=path;if(b)b.textContent='Saving Shot…';
+  uploadedPath=path;if(b)b.textContent='Saving Short…';
   const record={creator_id:userId,caption:d.caption||'',media_path:path,tags:[],text_overlay:JSON.stringify({text:d.text||'',position:d.textPosition||{x:8,y:38},size:d.textSize||24}),sticker:JSON.stringify({text:d.sticker||'',position:d.stickerPosition||{x:8,y:38},size:d.stickerSize||42}),filter:d.filter||'none',glitter:!!d.glitter,duration_seconds:Math.round(d.trimEnd-d.trimStart)};
   const saved=await fetch(VANTOQE_SUPABASE_URL+'/rest/v1/shorts?select=*',{method:'POST',headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(record)});
   const rows=await saved.json().catch(()=>[]);if(!saved.ok)throw new Error(rows.message||rows.error||'The video uploaded, but its Short record could not be saved.');
