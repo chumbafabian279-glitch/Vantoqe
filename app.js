@@ -920,7 +920,7 @@ function liveSetupModal(){
     <p class="creation-intro">Set up your broadcast before inviting viewers in.</p>
     <div class="live-preview"><span class="live-orbit">${ic('volume',42)}</span><span class="live-tag"><i></i> LIVE BROADCAST</span></div>
     <div class="field"><label for="live-title">Live title</label><input id="live-title" maxlength="100" placeholder="What are you sharing?"></div>
-    <div class="field"><label for="live-audience">Who can watch?</label><select id="live-audience"><option value="followers">Followers only</option><option value="public">Everyone</option></select></div>
+    <div class="field"><label for="live-audience">Who can watch?</label><select id="live-audience"><option value="public">Everyone</option><option value="followers" selected>Followers only</option></select></div>
     <p class="live-note">${ic('users',18)} <span>Your audience setting controls who can see your live session.</span></p>
     <p class="err" id="err" role="alert"></p><button class="btn block lift creation-submit" data-act="startLive">Start live</button><button class="btn ghost block mt" data-act="watchLive">Watch creators who are live</button>
   </div>`);
