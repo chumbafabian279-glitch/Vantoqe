@@ -4616,8 +4616,8 @@ async function beginShortRecording(){
    setShortRecordControls('ready');
    const next=$('#modal [data-act="shortCaptionStep"]');if(next)next.disabled=false;
   };
-  drawShortRecordingFrame(ctx,shortRecordCanvas,video);
   shortRecorder.start(1000);
+  drawShortRecordingFrame(ctx,shortRecordCanvas,video);
   setShortRecordControls('recording');
   const label=$('#short-duration');
   shortRecordTimer=setInterval(()=>{
