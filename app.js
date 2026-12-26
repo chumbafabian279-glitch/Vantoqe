@@ -217,7 +217,7 @@ function chrome(){
   const T=[['home','Home','home'],['explore','Explore','compass'],['shorts'],['fab'],['activity','Activity','bell'],['messages','Messages','mail'],['profile','Profile','user']];
   $('#nav').innerHTML=T.map(t=>navItem(t,cur,u)).join('');
 }
-function render(){renderInner();scheduleSave();hideVantoqeLoader()}
+function render(){renderInner();scheduleSave();hideVantoqeLoader();if(S.activeId&&S.route.name==='home')refreshLiveHome(false)}
 function renderInner(){
   if(S.auth){$('#top').style.display='none';$('#nav').style.display='none';$('#view').innerHTML=vAuth();return}
   $('#top').style.display='';$('#nav').style.display='';
@@ -352,9 +352,21 @@ function postCard(p){
 
   </article>`;
 }
+function liveHomeSection(){
+  if(!S.activeId||!liveHomeStreams.length)return '';
+  return `<section class="live-home-section">
+    <div class="row between"><div><h2 class="sec">Live now</h2><p class="sub">Creators broadcasting right now</p></div><button class="chip" data-act="watchLive">See all</button></div>
+    <div class="live-home-list">${liveHomeStreams.map(s=>`<button class="live-home-card" data-act="joinLive" data-id="${esc(s.id)}">
+      <span class="live-home-avatar">${ic('play',22)}<i>LIVE</i></span>
+      <span class="live-home-copy"><b>@${esc(s.host?.username||'creator')}</b><span>${esc(s.title||'Live session')}</span><small>${esc(s.host?.display_name||'Vantoqe creator')}</small></span>
+      <span class="live-home-arrow">${ic('chev',18)}</span>
+    </button>`).join('')}</div>
+  </section>`;
+}
 function vHome(){
   const list=S.posts.filter(p=>S.filter==='All work'||p.cat===S.filter).sort((a,b)=>{const k=p=>p.by===ME.h?0:S.following.has(p.by)?1:2;return k(a)-k(b)});
   return `<h1 class="hero">A little more <em>signal.</em><br>A lot less scroll.</h1>
+  ${liveHomeSection()}
   
   ${relayTeaser()}
   ${shortsRail()}
@@ -855,7 +867,7 @@ function vProfile(p){
 function openModal(html){
   const m=$('#modal');m.innerHTML=`<div class="scrim" data-act="closeModal"></div><div class="sheet" role="dialog" aria-modal="true"><button class="ibtn x" data-act="closeModal" aria-label="Close">${ic('x',22)}</button>${html}</div>`;
   m.classList.add('on');document.body.style.overflow='hidden';
-  const f=$('#modal input:not([type=file]),#modal textarea,#modal select');if(f)f.focus({preventScroll:true});
+  const f=$('#modal input:not([type=file]):not(#live-comment-input),#modal textarea,#modal select');if(f)f.focus({preventScroll:true});
 }
 function closeModal(){$('#modal').classList.remove('on');$('#modal').innerHTML='';document.body.style.overflow='';S.file=null;S.fileUrl=null}
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800)}
@@ -919,7 +931,7 @@ const VANTOQE_SUPABASE_URL='https://irbtmqolheahmonekddy.supabase.co';
 const VANTOQE_AUTH_URL=VANTOQE_SUPABASE_URL+'/functions/v1/vantoqe-auth';
 const VANTOQE_LIVE_URL=VANTOQE_SUPABASE_URL+'/functions/v1/vantoqe-live';
 const VANTOQE_SESSION_KEY='vantoqe-auth-session-v1';
-let VANTOQE_SESSION=null,liveRoom=null,liveStreamId=null,liveRole=null,liveClientPromise=null;
+let VANTOQE_SESSION=null,liveRoom=null,liveStreamId=null,liveRole=null,liveClientPromise=null,liveVideoTrack=null,liveFacingMode='user',liveInteractionTimer=null,liveHomeStreams=[],liveHomeBusy=false;const liveSeenReactionIds=new Set();
 try{VANTOQE_SESSION=JSON.parse(localStorage.getItem(VANTOQE_SESSION_KEY)||'null')}catch(_){VANTOQE_SESSION=null}
 function storeVantoqeSession(r){VANTOQE_SESSION={access_token:r.session.access_token,refresh_token:r.session.refresh_token,expires_at:r.session.expires_at||Math.floor(Date.now()/1000)+3600,user:r.user};try{localStorage.setItem(VANTOQE_SESSION_KEY,JSON.stringify(VANTOQE_SESSION))}catch(_){}}
 function clearVantoqeSession(){VANTOQE_SESSION=null;try{localStorage.removeItem(VANTOQE_SESSION_KEY)}catch(_){}}
@@ -927,10 +939,72 @@ async function vantoqeAuth(body){const r=await fetch(VANTOQE_AUTH_URL,{method:'P
 async function ensureVantoqeSession(){if(!VANTOQE_SESSION?.access_token||!VANTOQE_SESSION?.refresh_token)throw new Error('Sign in with your Vantoqe username and password before using Go Live.');if(Number(VANTOQE_SESSION.expires_at||0)>Date.now()/1000+90)return VANTOQE_SESSION.access_token;const r=await vantoqeAuth({action:'refresh',refresh_token:VANTOQE_SESSION.refresh_token});storeVantoqeSession(r);return VANTOQE_SESSION.access_token}
 async function vantoqeLiveApi(action,extra={}){const token=await ensureVantoqeSession();const r=await fetch(VANTOQE_LIVE_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({action,...extra})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'The live service could not complete that request.');return d}
 function liveKitClient(){if(!liveClientPromise)liveClientPromise=import('https://esm.sh/livekit-client@2.15.6').catch(()=>{liveClientPromise=null;throw new Error('Live video tools could not load. Check your internet connection and try again.')});return liveClientPromise}
-function liveStageModal(role,title){const host=role==='host';openModal('<div class="creation-form live-setup"><p class="eyebrow">'+(host?'YOU ARE BROADCASTING':'LIVE SESSION')+'</p><h2>'+esc(title||'Live session')+'</h2><div style="position:relative;background:#09070e;border-radius:18px;overflow:hidden;min-height:240px;aspect-ratio:9/16;max-height:62vh;display:grid;place-items:center"><video id="vantoqe-live-video" autoplay playsinline '+(host?'muted':'')+' style="width:100%;height:100%;object-fit:cover;position:absolute;inset:0"></video><div id="vantoqe-live-wait" style="position:relative;color:white;text-align:center;padding:20px">Connecting to live video…</div><span style="position:absolute;top:12px;left:12px;background:#d32f45;color:white;padding:6px 10px;border-radius:20px;font-size:12px">● LIVE</span></div><p id="vantoqe-live-status" class="sub" style="margin:12px 0">Connecting camera and microphone…</p><p id="vantoqe-live-error" class="err" role="alert"></p>'+(host?'<button class="btn block lift" data-act="endLiveNow">End live session</button>':'<button class="btn ghost block" data-act="leaveLiveNow">Leave live session</button>')+'</div>')}
-async function connectLiveRoom(payload,role){const kit=await liveKitClient(),room=new kit.Room({adaptiveStream:true,dynacast:true});liveRoom=room;liveStreamId=payload.stream.id;liveRole=role;room.on(kit.RoomEvent.TrackSubscribed,(track)=>{if(track.kind==='video'){const el=$('#vantoqe-live-video');if(el){track.attach(el);el.style.display='block'}}else if(track.kind==='audio')track.attach();const wait=$('#vantoqe-live-wait');if(wait)wait.style.display='none'});room.on(kit.RoomEvent.TrackUnsubscribed,(track)=>track.detach());room.on(kit.RoomEvent.Disconnected,()=>{const status=$('#vantoqe-live-status');if(status)status.textContent='You have left the live session.';if(liveRoom===room)liveRoom=null});await room.connect(payload.serverUrl,payload.token);if(role==='host'){const tracks=await kit.createLocalTracks({audio:true,video:{facingMode:'user',resolution:{width:720,height:1280}}});for(const track of tracks){await room.localParticipant.publishTrack(track);if(track.kind==='video'){const el=$('#vantoqe-live-video');if(el){track.attach(el);el.muted=true;const wait=$('#vantoqe-live-wait');if(wait)wait.style.display='none'}}}const status=$('#vantoqe-live-status');if(status)status.textContent='Your camera and microphone are live. Viewers can now join.'}else{const status=$('#vantoqe-live-status');if(status)status.textContent='Connected. Waiting for the broadcaster’s video…'}}
-async function startLiveSession(){const title=$('#live-title')?.value.trim(),audience=$('#live-audience')?.value||'followers',err=$('#err');if(!title){if(err)err.textContent='Add a title for your live session.';return}const btn=$('[data-act="startLive"]');if(btn){btn.disabled=true;btn.textContent='Starting…'}try{await ensureVantoqeSession();const payload=await vantoqeLiveApi('start',{title,audience});liveStageModal('host',title);await connectLiveRoom(payload,'host')}catch(e){if(liveRoom||liveStreamId){await endLiveSession(true)}else if($('#modal').classList.contains('on')){const el=$('#err');if(el)el.textContent=e.message}else toast(e.message);if(btn){btn.disabled=false;btn.textContent='Start live'}}}
-async function endLiveSession(callServer=true){const room=liveRoom,streamId=liveStreamId,role=liveRole;liveRoom=null;liveStreamId=null;liveRole=null;try{if(room){room.localParticipant?.trackPublications?.forEach(p=>p.track?.stop());await room.disconnect()}}catch(_){}if(callServer&&role==='host'&&streamId){try{await vantoqeLiveApi('end',{streamId})}catch(e){toast(e.message)}}closeModal();if(callServer)toast('Live session ended.')}
+function liveStageModal(role,title){
+  const host=role==='host';
+  openModal(`<div class="creation-form live-setup live-stage">
+    <p class="eyebrow">${host?'YOU ARE BROADCASTING':'LIVE SESSION'}</p><h2>${esc(title||'Live session')}</h2>
+    <div class="live-stage-frame">
+      <video id="vantoqe-live-video" autoplay playsinline ${host?'muted':''}></video>
+      <div id="vantoqe-live-wait" class="live-video-wait">Connecting to live video…</div>
+      <div id="vantoqe-live-reaction-layer" class="live-reaction-layer" aria-live="off"></div>
+      <div class="live-stage-top"><span class="live-status-pill"><i></i> LIVE</span>${host?'<button class="live-flip-camera" data-act="flipLiveCamera" aria-label="Switch front or rear camera">↻ Flip camera</button>':''}</div>
+    </div>
+    <p id="vantoqe-live-status" class="sub live-status-text">Connecting camera and microphone…</p>
+    <div class="live-engagement">
+      <button class="live-comment-count" id="live-comment-count" data-act="toggleLiveComments">0 comments</button>
+      <span class="sub">Join the conversation</span>
+    </div>
+    <div class="live-reaction-controls" aria-label="Send a reaction">
+      ${['❤️','👏','🔥','😂','😍','😮'].map(x=>`<button data-act="sendLiveReaction" data-id="${x}" aria-label="Send ${x} reaction">${x}</button>`).join('')}
+    </div>
+    <section id="live-comments-panel" class="live-comments-panel" hidden>
+      <div class="row between"><b>Live comments</b><button class="chip" data-act="toggleLiveComments">Hide</button></div>
+      <div id="live-comment-list" class="live-comment-list"><p class="sub">Loading comments…</p></div>
+      <div class="live-comment-compose"><input id="live-comment-input" maxlength="500" placeholder="Write a comment…" aria-label="Write a live comment"><button class="btn sm" data-act="sendLiveComment">Send</button></div>
+    </section>
+    <p id="vantoqe-live-error" class="err" role="alert"></p>
+    ${host?'<button class="btn block lift" data-act="endLiveNow">End live session</button>':'<button class="btn ghost block" data-act="leaveLiveNow">Leave live session</button>'}
+  </div>`);
+}
+async function connectLiveRoom(payload,role){
+  const kit=await liveKitClient(),room=new kit.Room({adaptiveStream:true,dynacast:true});
+  liveRoom=room;liveStreamId=payload.stream.id;liveRole=role;
+  room.on(kit.RoomEvent.TrackSubscribed,(track)=>{
+    if(track.kind==='video'){const el=$('#vantoqe-live-video');if(el){track.attach(el);el.style.display='block'}}
+    else if(track.kind==='audio')track.attach();
+    const wait=$('#vantoqe-live-wait');if(wait)wait.style.display='none';
+  });
+  room.on(kit.RoomEvent.TrackUnsubscribed,(track)=>track.detach());
+  room.on(kit.RoomEvent.Disconnected,()=>{const status=$('#vantoqe-live-status');if(status)status.textContent='You have left the live session.';if(liveRoom===room)liveRoom=null});
+  await room.connect(payload.serverUrl,payload.token);
+  if(role==='host'){
+    const tracks=await kit.createLocalTracks({audio:true,video:{facingMode:liveFacingMode,resolution:{width:720,height:1280}}});
+    for(const track of tracks){
+      await room.localParticipant.publishTrack(track);
+      if(track.kind==='video'){
+        liveVideoTrack=track;
+        const el=$('#vantoqe-live-video');if(el){track.attach(el);el.muted=true;const wait=$('#vantoqe-live-wait');if(wait)wait.style.display='none'}
+      }
+    }
+    const status=$('#vantoqe-live-status');if(status)status.textContent='Your camera and microphone are live. Viewers can now join.';
+  }else{
+    const status=$('#vantoqe-live-status');if(status)status.textContent='Connected. Waiting for the broadcaster’s video…';
+  }
+  startLiveInteractionPolling();
+}
+async function startLiveSession(){const title=$('#live-title')?.value.trim(),audience=$('#live-audience')?.value||'followers',err=$('#err');if(!title){if(err)err.textContent='Add a title for your live session.';return}const btn=$('[data-act="startLive"]');if(btn){btn.disabled=true;btn.textContent='Starting…'}try{await ensureVantoqeSession();liveFacingMode='user';const payload=await vantoqeLiveApi('start',{title,audience});liveStageModal('host',title);await connectLiveRoom(payload,'host')}catch(e){if(liveRoom||liveStreamId){await endLiveSession(true)}else if($('#modal').classList.contains('on')){const el=$('#err');if(el)el.textContent=e.message}else toast(e.message);if(btn){btn.disabled=false;btn.textContent='Start live'}}}
+async function flipLiveCamera(){if(liveRole!=='host'||!liveVideoTrack)return toast('Camera switching is available to the broadcaster.');const next=liveFacingMode==='user'?'environment':'user';const b=$('[data-act="flipLiveCamera"]');if(b)b.disabled=true;try{await liveVideoTrack.restartTrack({facingMode:next});liveFacingMode=next;const el=$('#vantoqe-live-video');if(el){liveVideoTrack.attach(el);el.muted=true}toast(next==='environment'?'Rear camera':'Front camera')}catch(e){const er=$('#vantoqe-live-error');if(er)er.textContent='Could not switch cameras. Your live session is still running.'}finally{if(b)b.disabled=false}}
+function renderLiveReaction(reaction,username){const layer=$('#vantoqe-live-reaction-layer');if(!layer)return;const el=document.createElement('span');el.className='live-floating-reaction';el.textContent=reaction;el.setAttribute('aria-label',username+' reacted');el.style.left=(12+Math.random()*76)+'%';layer.appendChild(el);setTimeout(()=>el.remove(),2600)}
+function renderLiveComments(comments){const list=$('#live-comment-list');if(!list)return;list.innerHTML=comments.length?comments.map(c=>'<p class="live-comment"><b>@'+esc(c.author?.username||'creator')+'</b> '+esc(c.body)+'</p>').join(''):'<p class="sub">No comments yet. Start the conversation.</p>';list.scrollTop=list.scrollHeight}
+function updateLiveCommentCount(count){const b=$('#live-comment-count');if(b)b.textContent=count+' '+(count===1?'comment':'comments')}
+async function refreshLiveInteractions(){if(!liveStreamId)return;try{const snap=await vantoqeLiveApi('snapshot',{streamId:liveStreamId});updateLiveCommentCount(snap.count||0);renderLiveComments(snap.comments||[]);(snap.reactions||[]).forEach(r=>{if(!liveSeenReactionIds.has(r.id)){liveSeenReactionIds.add(r.id);renderLiveReaction(r.reaction,r.username||'A viewer')}})}catch(e){if(!/ended|unavailable|followers/.test(e.message||'')){const er=$('#vantoqe-live-error');if(er)er.textContent=e.message}}}
+function startLiveInteractionPolling(){stopLiveInteractionPolling();liveSeenReactionIds.clear();refreshLiveInteractions();liveInteractionTimer=setInterval(refreshLiveInteractions,2200)}
+function stopLiveInteractionPolling(){if(liveInteractionTimer){clearInterval(liveInteractionTimer);liveInteractionTimer=null}}
+async function sendLiveReaction(reaction){if(!liveStreamId)return;renderLiveReaction(reaction,'You');try{await vantoqeLiveApi('react',{streamId:liveStreamId,reaction})}catch(e){const er=$('#vantoqe-live-error');if(er)er.textContent=e.message}}
+async function sendLiveComment(){const input=$('#live-comment-input'),body=input?.value.trim();if(!body)return toast('Write a comment first.');const btn=$('[data-act="sendLiveComment"]');if(btn)btn.disabled=true;try{await vantoqeLiveApi('comment',{streamId:liveStreamId,body});if(input)input.value='';await refreshLiveInteractions()}catch(e){const er=$('#vantoqe-live-error');if(er)er.textContent=e.message}finally{if(btn)btn.disabled=false}}
+function toggleLiveComments(){const panel=$('#live-comments-panel');if(!panel)return;panel.hidden=!panel.hidden;if(!panel.hidden){const input=$('#live-comment-input');if(input)input.focus({preventScroll:true})}}
+async function refreshLiveHome(silent=true){if(!S.activeId||S.route.name!=='home'||liveHomeBusy)return;liveHomeBusy=true;try{const result=await vantoqeLiveApi('list');const next=result.streams||[];const old=liveHomeStreams.map(x=>x.id+':'+x.title).join('|'),fresh=next.map(x=>x.id+':'+x.title).join('|');liveHomeStreams=next;if(old!==fresh&&S.route.name==='home'){$('#view').innerHTML=vHome();scheduleSave()}}catch(e){if(!silent)toast(e.message)}finally{liveHomeBusy=false}}
+async function endLiveSession(callServer=true){const room=liveRoom,streamId=liveStreamId,role=liveRole;stopLiveInteractionPolling();liveRoom=null;liveStreamId=null;liveRole=null;liveVideoTrack=null;try{if(room){room.localParticipant?.trackPublications?.forEach(p=>p.track?.stop());await room.disconnect()}}catch(_){}if(callServer&&role==='host'&&streamId){try{await vantoqeLiveApi('end',{streamId})}catch(e){toast(e.message)}}closeModal();if(callServer)toast('Live session ended.');if(S.activeId&&S.route.name==='home')refreshLiveHome(true)}
 async function browseLiveSessions(){try{const result=await vantoqeLiveApi('list'),streams=result.streams||[];openModal('<div class="creation-form"><p class="eyebrow">VANTOQE LIVE</p><h2>Live now</h2>'+(streams.length?streams.map(s=>'<button class="card th" style="width:100%;text-align:left;margin:8px 0" data-act="joinLive" data-id="'+esc(s.id)+'"><span class="pill" style="color:#fff;background:#c6384b">● LIVE</span><b style="display:block;margin-top:8px">'+esc(s.title)+'</b><span class="sub">@'+esc(s.host?.username||'creator')+' · '+esc(s.host?.display_name||'Creator')+'</span></button>').join(''):'<p class="sub">No creators are live right now.</p>')+'<button class="btn ghost block mt" data-act="closeModal">Close</button></div>')}catch(e){openModal('<h2>Live sessions</h2><p class="err">'+esc(e.message)+'</p><button class="btn ghost block" data-act="closeModal">Close</button>')}}
 async function joinLiveSession(id){try{const payload=await vantoqeLiveApi('join',{streamId:id});liveStageModal('viewer',payload.stream.title);await connectLiveRoom(payload,'viewer')}catch(e){const el=$('#err');if(el)el.textContent=e.message;else toast(e.message)}}
 
@@ -955,6 +1029,10 @@ const ACT={
  startLive(){startLiveSession()},
  watchLive(){browseLiveSessions()},
  joinLive(d){joinLiveSession(d.id)},
+ flipLiveCamera(){flipLiveCamera()},
+ toggleLiveComments(){toggleLiveComments()},
+ sendLiveReaction(d){sendLiveReaction(d.id)},
+ sendLiveComment(){sendLiveComment()},
  endLiveNow(){endLiveSession(true)},
  leaveLiveNow(){endLiveSession(false)},
  publish(){
