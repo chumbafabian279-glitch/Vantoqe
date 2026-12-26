@@ -4092,6 +4092,50 @@ html.capacitor .top{margin-left:0;margin-right:0}
 @media(prefers-reduced-motion:reduce){.create-option{transition:none}}
 
 
+
+/* Full-viewport Short creator: keep every control inside the visible screen */
+#modal .sheet:has(.short-screen){
+  box-sizing:border-box;
+  height:100vh;height:100dvh;
+  min-height:0;
+  overflow:hidden;
+  padding:calc(8px + env(safe-area-inset-top,0px)) 16px calc(8px + env(safe-area-inset-bottom,0px));
+}
+.short-screen{
+  box-sizing:border-box;
+  height:100%;
+  min-height:0;
+  overflow:hidden;
+  gap:10px;
+}
+.short-screen .creation-screen-head{height:46px;min-height:46px}
+.short-screen .short-camera-stage{
+  flex:1 1 0;
+  height:0;
+  min-height:0;
+  max-height:none;
+  border-radius:24px;
+}
+.short-screen .short-caption-field{flex:0 0 auto;gap:5px}
+.short-screen .short-caption-field textarea{
+  box-sizing:border-box;
+  min-height:54px;
+  height:58px;
+  max-height:58px;
+  resize:none;
+}
+.short-screen .creation-submit{
+  flex:0 0 54px;
+  min-height:54px;
+  margin-top:0;
+}
+@media(max-height:740px){
+  .short-screen{gap:7px}
+  .short-screen .creation-screen-head{height:40px;min-height:40px}
+  .short-screen .short-caption-field textarea{height:48px;min-height:48px;max-height:48px}
+  .short-screen .creation-submit{flex-basis:48px;min-height:48px}
+}
+
 /* Screenshot-matched creation screens */
 #modal .sheet:has(.creation-screen){top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,560px);max-height:100dvh;height:100dvh;overflow-y:auto;overscroll-behavior:contain;border:0;border-radius:0;padding:calc(14px + env(safe-area-inset-top)) 20px calc(18px + env(safe-area-inset-bottom));background:#fff8f2;box-shadow:none}
 #modal .sheet:has(.creation-screen)>.x{display:none}
