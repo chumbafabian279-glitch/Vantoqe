@@ -202,7 +202,7 @@ const ICON=document.querySelector('link[rel="icon"]').href;
 function chrome(){
   const r=S.route.name,u=unread();
   const callsBtn=`<button class="ibtn" data-act="tab" data-id="calls" aria-label="Calls" ${['calls','challenge','relay','project','shared'].includes(r)?'aria-current="true"':''}>${ic('briefcase',24)}</button>`;
-  const navItem=(t,cur,u)=>t[0]==='fab'?`<button class="fab" data-act="compose" aria-label="Post your work">${ic('plus',28)}</button>`:t[0]==='shorts'?`<button class="tab" data-act="openShorts">${ic('play',22)}<span>Shorts</span></button>`:`<button class="tab" data-act="tab" data-id="${t[0]}" ${cur===t[0]?'aria-current="page"':''}>${ic(t[2],22)}<span>${t[1]}</span>${t[0]==='activity'&&u?'<span class="dot"></span>':''}</button>`;
+  const navItem=(t,cur,u)=>t[0]==='fab'?`<button class="fab" data-act="compose" aria-label="Post your work">${ic('plus',28)}</button>`:t[0]==='shorts'?`<button class="tab" data-act="openShorts">${ic('play',22)}<span>Shots</span></button>`:`<button class="tab" data-act="tab" data-id="${t[0]}" ${cur===t[0]?'aria-current="page"':''}>${ic(t[2],22)}<span>${t[1]}</span>${t[0]==='activity'&&u?'<span class="dot"></span>':''}</button>`;
   if(!S.activeId){
     $('#top').innerHTML=`<button class="brand" data-act="tab" data-id="home" aria-label="Vantoqe home"><img class="logo-img" src="${ICON}" alt="" width="40" height="40"><span class="wm1">vantoqe</span></button>${callsBtn}<button class="btn ghost sm" data-act="goAuth" data-id="in">Sign in</button><button class="btn sm" data-act="goAuth" data-id="up">Join</button>`;
     const gc=({creator:'explore',challenge:'calls',relay:'calls',project:'calls',shared:'calls'})[r]||r;
@@ -645,19 +645,17 @@ function shortsRail(){
   return `<div class="row between mt2"><h2 class="sec">Shots</h2><button class="chip" data-act="openShorts">${ic('play',16)}Watch</button></div>
   <div class="hrow mt"><button class="sthumb snew" data-act="newShort" aria-label="Create a Shot">${ic('plus',28)}<span>Create a Shot</span></button>${S.shorts.map(shortThumb).join('')}</div>`;
 }
-function profileShorts(p){const l=S.shorts.filter(s=>s.by===p.h);return l.length?`<h2 class="sec mt2">Shorts</h2><div class="hrow mt">${l.map(shortThumb).join('')}</div>`:''}
+function profileShorts(p){const l=S.shorts.filter(s=>s.by===p.h);return l.length?`<h2 class="sec mt2">Shots</h2><div class="hrow mt">${l.map(shortThumb).join('')}</div>`:''}
 function shortActs(s){
   const liked=S.liked.has(s.id),saved=S.saved.has(s.id),own=!!S.activeId&&s.by===ME.h;
   const b=(act,icn,label,on,aria)=>`<button class="svb ${on?'on':''}" data-act="${act}" data-id="${s.id}" aria-label="${aria}"${on!==null?` aria-pressed="${on}"`:''}><span class="svc">${ic(icn,26)}</span><span>${label}</span></button>`;
   return b('svLike','heart',s.likes+(liked?1:0),liked,'Like')+b('svComments','comment',s.cm.length,null,'Comments')+b('svSave','bookmark','Save',saved,'Save')+b('svShare','share','Share',null,'Share')+b('svMute',SV.muted?'mute':'volume',SV.muted?'Sound off':'Sound on',null,'Toggle sound')+'';
 }
 function shortSlide(s){
-  const c=person(s.by)||{h:s.by,n:s.by},own=!!S.activeId&&s.by===ME.h,fol=S.following.has(s.by);
-  return `<section class="sv" id="sv-${s.id}" data-id="${s.id}" data-lp="short" data-copy="${esc(s.cap)}"${own?' data-lp-own="1"':''}><video class="svv filter-${esc(s.filter||'none')}" loop muted playsinline preload="metadata"${posterOf(s)?` poster="${posterOf(s)}"`:''}>${srcOf(s)}</video>
-  ${s.textOverlay?`<div class="sv-published-text">${esc(s.textOverlay)}</div>`:''}${s.sticker?`<div class="sv-published-sticker">${esc(s.sticker)}</div>`:''}${s.glitter?'<div class="sv-published-glitter">✦ · ✧ · ✦</div>':''}${s.cap?`<div class="sv-published-caption">${esc(s.cap)}</div>`:''}
-  <button class="svtap" data-act="svToggle" aria-label="Play or pause"></button><div class="svgrad"></div>
-  <div class="svinfo"><div class="row" style="gap:10px"><button class="uchip" data-act="svCreator" data-id="${esc(c.h)}">${avatar(c,28)}<span><span class="at">@</span>${esc(c.h)}</span></button>${own?'':`<button class="svfol" data-act="svFollow" data-id="${esc(c.h)}">${fol?'Following':'Follow'}</button>`}</div><p class="svtags">${s.tags.map(t=>'#'+esc(t)).join('  ')}</p></div>
-  <div class="svacts">${shortActs(s)}</div><div class="svbar"><i></i></div></section>`;
+ const c=person(s.by)||{h:s.by,n:s.by},own=!!S.activeId&&s.by===ME.h,fol=S.following.has(s.by),tm=shotOverlayMeta(s.textOverlay,{x:8,y:38},24),sm=shotOverlayMeta(s.sticker,{x:8,y:38},42);
+ const text=tm.text?'<div class="sv-published-text" style="left:'+Number(tm.position?.x??8)+'%;top:'+Number(tm.position?.y??38)+'%;font-size:'+Number(tm.size??24)+'px">'+esc(tm.text)+'</div>':'';
+ const sticker=sm.text?'<div class="sv-published-sticker" style="left:'+Number(sm.position?.x??8)+'%;top:'+Number(sm.position?.y??38)+'%;font-size:'+Number(sm.size??42)+'px">'+esc(sm.text)+'</div>':'';
+ return '<section class="sv" id="sv-'+s.id+'" data-id="'+s.id+'" data-lp="short" data-copy="'+esc(s.cap)+'"'+(own?' data-lp-own="1"':'')+'><video class="svv filter-'+esc(s.filter||'none')+'" loop muted playsinline preload="metadata"'+(posterOf(s)?' poster="'+posterOf(s)+'"':'')+'>'+srcOf(s)+'</video>'+text+sticker+(s.glitter?'<div class="sv-published-glitter">✦ · ✧ · ✦</div>':'')+(s.cap?'<div class="sv-published-caption">'+esc(s.cap)+'</div>':'')+'<button class="svtap" data-act="svToggle" aria-label="Play or pause"></button><div class="svgrad"></div><div class="svinfo"><div class="row" style="gap:10px"><button class="uchip" data-act="svCreator" data-id="'+esc(c.h)+'">'+avatar(c,28)+'<span><span class="at">@</span>'+esc(c.h)+'</span></button>'+(own?'':'<button class="svfol" data-act="svFollow" data-id="'+esc(c.h)+'">'+(fol?'Following':'Follow')+'</button>')+'</div><p class="svtags">'+s.tags.map(t=>'#'+esc(t)).join('  ')+'</p></div><div class="svacts">'+shortActs(s)+'</div><div class="svbar"><i></i></div></section>';
 }
 function openShorts(startId){
   if(!S.shorts.length)return;
@@ -684,7 +682,7 @@ function closeShorts(){
 function refreshShort(id){const s=S.shorts.find(x=>x.id===id),a=$('#sv-'+id+' .svacts');if(s&&a)a.innerHTML=shortActs(s)}
 function refreshAllShorts(){S.shorts.forEach(s=>refreshShort(s.id))}
 function shareShort(s){
-  const url='https://vantoqe.app/short/'+s.id;
+  const url='https://vantoqe.app/shot/'+s.id;
   if(navigator.share){navigator.share({title:'A short on Vantoqe',url}).catch(()=>{})}
   else if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(()=>toast('Link copied'),()=>toast('Your link: '+url));
   else toast('Your link: '+url);
@@ -1014,62 +1012,95 @@ async function joinLiveSession(id){try{const payload=await vantoqeLiveApi('join'
 
 /* actions */
 
-/* Vantoqe Shots creation and editing */
-const SHOT_MAX_SECONDS=1200;
-let shotRecorder=null,shotStream=null,shotChunks=[],shotStartedAt=0,shotElapsed=0,shotClock=null,shotPausedAt=0,shotPausedTotal=0;
+/* Vantoqe Shots — clean recording, editing and publishing flow */
+const SHOT_MAX_SECONDS=1200,SHOT_MAX_BYTES=50*1024*1024;
+let shotRecorder=null,shotCameraStream=null,shotAudioTrack=null,shotRecordStream=null,shotCanvas=null,shotDrawRaf=0;
+let shotChunks=[],shotStartedAt=0,shotElapsed=0,shotClock=null,shotPausedAt=0,shotPausedTotal=0,shotDiscardOnStop=false,shotFacingMode='user';
 function shotFormat(n){n=Math.max(0,Math.floor(n||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
-function shotStartMenu(){
- shotStopCleanup();
- openModal('<div class="creation-form shot-create"><p class="eyebrow">VIDEO STORYTELLING</p><h2>Create a Shot</h2><p class="creation-intro">Record a new video or choose one from your gallery.</p><button class="shot-choice" data-act="startShotRecord"><span class="shot-choice-icon">'+ic('video',26)+'</span><span><b>Record</b><small>Use your phone camera</small></span>'+ic('chev',18)+'</button><button class="shot-choice" data-act="chooseShotUpload"><span class="shot-choice-icon">'+ic('images',26)+'</span><span><b>Upload</b><small>Choose an existing video</small></span>'+ic('chev',18)+'</button><input id="shot-file" type="file" accept="video/*" hidden><p class="err" id="err" role="alert"></p></div>');
+function shotReleaseMedia(){
+ if(shotDrawRaf)cancelAnimationFrame(shotDrawRaf);shotDrawRaf=0;
+ if(shotClock){clearInterval(shotClock);shotClock=null}
+ [shotCameraStream,shotRecordStream].forEach(s=>s&&s.getTracks().forEach(t=>{try{t.stop()}catch(_){}}));
+ if(shotAudioTrack)try{shotAudioTrack.stop()}catch(_){}
+ shotCameraStream=null;shotAudioTrack=null;shotRecordStream=null;shotCanvas=null;
 }
 function shotStopCleanup(){
- if(shotClock){clearInterval(shotClock);shotClock=null}
+ shotDiscardOnStop=true;
  if(shotRecorder&&shotRecorder.state!=='inactive'){try{shotRecorder.stop()}catch(_){}}
- shotRecorder=null;shotChunks=[];
- if(shotStream){shotStream.getTracks().forEach(t=>t.stop());shotStream=null}
+ else shotReleaseMedia();
+ shotChunks=[];
+}
+function shotStartMenu(){
+ shotStopCleanup();
+ openModal('<div class="creation-form shot-create"><p class="eyebrow">VIDEO STORYTELLING</p><h2>Create a Shot</h2><p class="creation-intro">Record a new video or choose one from your gallery.</p><button class="shot-choice" data-act="startShotRecord"><span class="shot-choice-icon">'+ic('camera',26)+'</span><span><b>Record</b><small>Use your phone camera</small></span>'+ic('chev',18)+'</button><button class="shot-choice" data-act="chooseShotUpload"><span class="shot-choice-icon">'+ic('image',26)+'</span><span><b>Upload</b><small>Choose an existing video</small></span>'+ic('chev',18)+'</button><input id="shot-file" type="file" accept="video/mp4,video/webm,video/quicktime" hidden><p class="err" id="err" role="alert"></p></div>');
+}
+function shotDrawCameraFrame(){
+ const v=$('#shot-camera-preview'),c=shotCanvas;
+ if(c&&v&&v.readyState>=2&&v.videoWidth&&v.videoHeight){
+  const x=c.getContext('2d'),scale=Math.max(c.width/v.videoWidth,c.height/v.videoHeight),w=c.width/scale,h=c.height/scale;
+  x.drawImage(v,(v.videoWidth-w)/2,(v.videoHeight-h)/2,w,h,0,0,c.width,c.height);
+ }
+ if(shotRecorder&&shotRecorder.state!=='inactive')shotDrawRaf=requestAnimationFrame(shotDrawCameraFrame);
 }
 async function shotStartRecording(){
- if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast('Camera recording is not supported on this device.');return}
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('Camera recording is not supported on this device.');return}
  try{
-  shotStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:true});
-  shotChunks=[];shotElapsed=0;shotPausedAt=0;shotPausedTotal=0;shotStartedAt=Date.now();
-  shotRecorder=new MediaRecorder(shotStream);
-  shotRecorder.ondataavailable=e=>{if(e.data&&e.data.size)shotChunks.push(e.data)};
-  shotRecorder.onstop=()=>{
-   const blob=new Blob(shotChunks,{type:shotRecorder?shotRecorder.mimeType:'video/webm'});
-   const duration=Math.min(SHOT_MAX_SECONDS,shotElapsed||((Date.now()-shotStartedAt)/1000));
-   if(blob.size){S.shotDraft={blob,url:URL.createObjectURL(blob),type:blob.type,duration,caption:'',text:'',sticker:'',filter:'none',glitter:false,trimStart:0,trimEnd:duration,musicUrl:'',musicName:''};shotRenderEditor()}
-   if(shotStream){shotStream.getTracks().forEach(t=>t.stop());shotStream=null}
+  if(window.vantoqeRequestAppPermissions)await window.vantoqeRequestAppPermissions(['camera','microphone']);
+  const raw=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:shotFacingMode},width:{ideal:720},height:{ideal:1280}},audio:{echoCancellation:true,noiseSuppression:true}});
+  shotCameraStream=new MediaStream(raw.getVideoTracks());shotAudioTrack=raw.getAudioTracks()[0]||null;
+  shotCanvas=document.createElement('canvas');shotCanvas.width=720;shotCanvas.height=1280;
+  if(!shotCanvas.captureStream)throw new Error('Camera video recording is not supported by this Android WebView. Update Android System WebView and try again.');
+  shotRecordStream=shotCanvas.captureStream(30);if(shotAudioTrack)shotRecordStream.addTrack(shotAudioTrack);
+  shotChunks=[];shotElapsed=0;shotPausedAt=0;shotPausedTotal=0;shotStartedAt=Date.now();shotDiscardOnStop=false;
+  openModal('<div class="shot-recorder"><div class="row between"><h2>Record a Shot</h2><b class="shot-rec-indicator">● REC</b></div><video id="shot-camera-preview" autoplay muted playsinline></video><div class="row between"><strong id="shot-record-time" class="shot-record-time">00:00</strong><button class="btn ghost sm" data-act="flipShotCamera">Flip camera</button></div><div class="shot-record-actions"><button class="btn ghost" data-act="pauseShotRecord">Pause</button><button class="btn lift" data-act="stopShotRecord">Finish</button><button class="btn ghost" data-act="cancelShotRecord">Cancel</button></div><p class="sub">Pause and resume to record in sections.</p><p class="err" id="err" role="alert"></p></div>');
+  const preview=$('#shot-camera-preview');if(!preview)throw new Error('Camera preview could not be opened.');
+  preview.srcObject=shotCameraStream;await preview.play();
+  const mime=['video/webm;codecs=vp8,opus','video/webm;codecs=vp8','video/webm','video/mp4'].find(x=>MediaRecorder.isTypeSupported(x))||'';
+  const rec=new MediaRecorder(shotRecordStream,mime?{mimeType:mime,videoBitsPerSecond:900000,audioBitsPerSecond:96000}:{videoBitsPerSecond:900000,audioBitsPerSecond:96000});
+  shotRecorder=rec;rec.ondataavailable=e=>{if(e.data?.size)shotChunks.push(e.data)};
+  rec.onerror=()=>{const er=$('#err');if(er)er.textContent='Recording stopped because the browser reported an error.'};
+  rec.onstop=()=>{
+   const blob=new Blob(shotChunks,{type:rec.mimeType||'video/webm'}),duration=Math.min(SHOT_MAX_SECONDS,Math.max(1,Math.round((Date.now()-shotStartedAt-shotPausedTotal)/1000))),discard=shotDiscardOnStop;
+   shotRecorder=null;shotChunks=[];shotReleaseMedia();if(discard)return;
+   if(!blob.size){toast('No video was recorded. Please try again.');return}
+   S.shotDraft={blob,url:URL.createObjectURL(blob),type:blob.type||'video/webm',duration,caption:'',text:'',sticker:'',textPosition:{x:8,y:38},stickerPosition:{x:8,y:38},textSize:24,stickerSize:42,filter:'none',glitter:false,trimStart:0,trimEnd:duration,musicUrl:'',musicName:'',originalVolume:100,musicVolume:70};
+   shotRenderEditor();
   };
-  shotRecorder.start(1000);
-  openModal('<div class="shot-recorder"><div class="row between"><h2>Record a Shot</h2><b class="shot-rec-indicator">● REC</b></div><video id="shot-camera-preview" autoplay muted playsinline></video><div class="row between"><strong id="shot-record-time" class="shot-record-time">00:00</strong><button class="btn ghost sm" data-act="flipShotCamera">Flip camera</button></div><div class="shot-record-actions"><button class="btn ghost" data-act="pauseShotRecord">Pause</button><button class="btn lift" data-act="stopShotRecord">Finish recording</button></div><p class="sub">Pause and resume to record in sections.</p><p class="err" id="err" role="alert"></p></div>');
-  const v=$('#shot-camera-preview');if(v){v.srcObject=shotStream;await v.play().catch(()=>{})}
-  shotClock=setInterval(()=>{if(!shotRecorder||shotRecorder.state==='inactive')return;if(shotRecorder.state==='recording')shotElapsed=(Date.now()-shotStartedAt-shotPausedTotal)/1000;const t=$('#shot-record-time');if(t)t.textContent=shotFormat(shotElapsed);if(shotElapsed>=SHOT_MAX_SECONDS){shotRecorder.stop();clearInterval(shotClock);shotClock=null;toast('Video too long.')}},250);
- }catch(e){shotStopCleanup();const er=$('#err');if(er)er.textContent='Camera and microphone permission is needed to record.'}
+  rec.start(1000);shotDrawCameraFrame();
+  shotClock=setInterval(()=>{
+   if(!shotRecorder||shotRecorder.state==='inactive')return;
+   if(shotRecorder.state==='recording')shotElapsed=(Date.now()-shotStartedAt-shotPausedTotal)/1000;
+   const t=$('#shot-record-time');if(t)t.textContent=shotFormat(shotElapsed);
+   if(shotElapsed>=SHOT_MAX_SECONDS){toast('Video too long.');shotStopRecording()}
+  },250);
+ }catch(e){shotReleaseMedia();shotRecorder=null;const er=$('#err');if(er)er.textContent=e.message||'Camera and microphone permission is needed to record.'}
 }
-function shotPauseRecording(){if(shotRecorder&&shotRecorder.state==='recording'){shotPausedAt=Date.now();shotRecorder.pause();const b=document.querySelector('[data-act="pauseShotRecord"]');if(b){b.dataset.act='resumeShotRecord';b.textContent='Resume'}}}
-function shotResumeRecording(){if(shotRecorder&&shotRecorder.state==='paused'){shotPausedTotal+=Date.now()-shotPausedAt;shotPausedAt=0;shotRecorder.resume();const b=document.querySelector('[data-act="resumeShotRecord"]');if(b){b.dataset.act='pauseShotRecord';b.textContent='Pause'}}}
-function shotStopRecording(){if(shotClock){clearInterval(shotClock);shotClock=null}if(shotRecorder&&shotRecorder.state!=='inactive')shotRecorder.stop()}
+function shotPauseRecording(){if(shotRecorder?.state==='recording'){shotPausedAt=Date.now();shotRecorder.pause();const b=document.querySelector('[data-act="pauseShotRecord"]');if(b){b.dataset.act='resumeShotRecord';b.textContent='Resume'}}}
+function shotResumeRecording(){if(shotRecorder?.state==='paused'){shotPausedTotal+=Date.now()-shotPausedAt;shotPausedAt=0;shotRecorder.resume();const b=document.querySelector('[data-act="resumeShotRecord"]');if(b){b.dataset.act='pauseShotRecord';b.textContent='Pause'}}}
+function shotStopRecording(){if(!shotRecorder||shotRecorder.state==='inactive')return;if(shotRecorder.state==='paused'&&shotPausedAt){shotPausedTotal+=Date.now()-shotPausedAt;shotPausedAt=0}if(shotClock){clearInterval(shotClock);shotClock=null}shotRecorder.stop()}
+function shotCancelRecording(){shotStopCleanup();closeModal()}
 async function shotFlipCamera(){
- if(!shotStream)return;
- try{const old=shotStream,facing=old.getVideoTracks()[0].getSettings().facingMode==='environment'?'user':'environment';const next=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});const track=next.getVideoTracks()[0];old.getVideoTracks().forEach(t=>{old.removeTrack(t);t.stop()});old.addTrack(track);const v=$('#shot-camera-preview');if(v){v.srcObject=old;await v.play().catch(()=>{})}shotStream=old;
- }catch(_){toast('Could not switch cameras.')}
+ if(!shotCameraStream)return;
+ try{shotFacingMode=shotFacingMode==='user'?'environment':'user';const next=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:shotFacingMode},width:{ideal:720},height:{ideal:1280}},audio:false});const old=shotCameraStream;shotCameraStream=new MediaStream(next.getVideoTracks());old.getTracks().forEach(t=>t.stop());const v=$('#shot-camera-preview');if(v){v.srcObject=shotCameraStream;await v.play().catch(()=>{})}}
+ catch(_){toast('Could not switch cameras. Check camera permission and try again.')}
 }
 function shotLoadFile(f,input){
- const er=$('#err');if(f.size>180*1024*1024){if(er)er.textContent='That video is too large. Please choose a smaller one.';input.value='';return}
+ const er=$('#err');if(!f)return;
+ if(String(f.type||'').indexOf('video/')!==0){if(er)er.textContent='Choose an MP4, WebM or QuickTime video.';input.value='';return}
+ if(f.size>SHOT_MAX_BYTES){if(er)er.textContent='This video is larger than the current 50 MB upload limit.';input.value='';return}
  const url=URL.createObjectURL(f),v=document.createElement('video');v.preload='metadata';
- v.onloadedmetadata=()=>{const duration=Number(v.duration)||0;if(duration>SHOT_MAX_SECONDS){if(er)er.textContent='Video too long.';URL.revokeObjectURL(url);input.value='';return}if(!duration||!Number.isFinite(duration)){if(er)er.textContent='This video could not be read.';return}S.shotDraft={blob:f,url,type:f.type,duration,caption:'',text:'',sticker:'',filter:'none',glitter:false,trimStart:0,trimEnd:duration,musicUrl:'',musicName:''};shotRenderEditor()};
+ v.onloadedmetadata=()=>{const duration=Number(v.duration)||0;if(duration>SHOT_MAX_SECONDS){if(er)er.textContent='Video too long.';URL.revokeObjectURL(url);input.value='';return}if(!duration||!Number.isFinite(duration)){if(er)er.textContent='This video could not be read.';URL.revokeObjectURL(url);return}S.shotDraft={blob:f,url,type:f.type,duration,caption:'',text:'',sticker:'',textPosition:{x:8,y:38},stickerPosition:{x:8,y:38},textSize:24,stickerSize:42,filter:'none',glitter:false,trimStart:0,trimEnd:duration,musicUrl:'',musicName:'',originalVolume:100,musicVolume:70};shotRenderEditor()};
  v.onerror=()=>{if(er)er.textContent='This video could not be opened.';URL.revokeObjectURL(url)};v.src=url;
 }
 function shotOpenTool(name){
  const d=S.shotDraft,p=$('#shot-tool-panel');if(!d||!p)return;
  const html={
- text:'<label for="shot-text-input">Text on video</label><input id="shot-text-input" maxlength="90" value="'+esc(d.text)+'" placeholder="Add text"><button class="btn sm" data-act="shotApplyTool" data-id="text">Apply text</button><p class="sub">Drag text to move it; use the corner handle to resize.</p>',
- captions:'<label for="shot-caption-input">Caption</label><textarea id="shot-caption-input" maxlength="200" placeholder="Write a caption">'+esc(d.caption)+'</textarea><button class="btn sm" data-act="shotApplyTool" data-id="captions">Apply caption</button><p class="sub">Captions stay fixed at the bottom-left.</p>',
- stickers:'<p class="sub">Choose a sticker</p><div class="shot-sticker-grid">'+['✨','❤️','⭐','🔥','👏','🌈','🎨','🌸','😂','💫','🎵','🙌'].map(x=>'<button class="shot-sticker" data-act="shotApplyTool" data-id="sticker:'+x+'">'+x+'</button>').join('')+'</div>',
- glitter:'<p>Glitter effect</p><button class="btn sm" data-act="shotApplyTool" data-id="glitter">'+(d.glitter?'Turn glitter off':'Turn glitter on')+'</button>',
- filters:'<p class="sub">Choose a look</p><div class="shot-filter-grid">'+['none','warm','mono','dream','vivid'].map(x=>'<button class="chip" data-act="shotApplyTool" data-id="filter:'+x+'">'+(x==='none'?'Original':x[0].toUpperCase()+x.slice(1))+'</button>').join('')+'</div>',
- music:'<label for="shot-music-file">Choose music or a sound file</label><input id="shot-music-file" type="file" accept="audio/*"><p class="sub">'+(d.musicName?'Selected: '+esc(d.musicName):'Add an audio file from your device.')+'</p><label for="shot-original-volume">Original video volume</label><input id="shot-original-volume" type="range" min="0" max="100" value="'+(d.originalVolume==null?100:d.originalVolume)+'"><label for="shot-music-volume">Music volume</label><input id="shot-music-volume" type="range" min="0" max="100" value="'+(d.musicVolume==null?70:d.musicVolume)+'"><button class="btn sm" data-act="shotApplyTool" data-id="music">Preview music</button>'
+  text:'<label for="shot-text-input">Text on video</label><input id="shot-text-input" maxlength="90" value="'+esc(d.text)+'" placeholder="Add text"><button class="btn sm" data-act="shotApplyTool" data-id="text">Apply text</button><p class="sub">Drag text to move it; use its corner handle to resize.</p>',
+  captions:'<label for="shot-caption-input">Caption</label><textarea id="shot-caption-input" maxlength="200" placeholder="Write a caption">'+esc(d.caption)+'</textarea><button class="btn sm" data-act="shotApplyTool" data-id="captions">Apply caption</button><p class="sub">Captions stay fixed at the bottom-left and cannot be resized.</p>',
+  stickers:'<p class="sub">Choose a sticker</p><div class="shot-sticker-grid">'+['✨','❤️','⭐','🔥','👏','🌈','🎨','🌸','😂','💫','🎵','🙌'].map(x=>'<button class="shot-sticker" data-act="shotApplyTool" data-id="sticker:'+x+'">'+x+'</button>').join('')+'</div><p class="sub">Drag a sticker to move it; resize it with the corner handle.</p>',
+  glitter:'<p>Glitter effect</p><button class="btn sm" data-act="shotApplyTool" data-id="glitter">'+(d.glitter?'Turn glitter off':'Turn glitter on')+'</button>',
+  filters:'<p class="sub">Choose a look</p><div class="shot-filter-grid">'+['none','warm','mono','dream','vivid'].map(x=>'<button class="chip" data-act="shotApplyTool" data-id="filter:'+x+'">'+(x==='none'?'Original':x[0].toUpperCase()+x.slice(1))+'</button>').join('')+'</div>',
+  music:'<label for="shot-music-file">Choose music or a sound file</label><input id="shot-music-file" type="file" accept="audio/*"><p class="sub">'+(d.musicName?'Selected: '+esc(d.musicName):'Add a sound file from your device.')+'</p><label for="shot-original-volume">Original video volume</label><input id="shot-original-volume" type="range" min="0" max="100" value="'+d.originalVolume+'"><label for="shot-music-volume">Music volume</label><input id="shot-music-volume" type="range" min="0" max="100" value="'+d.musicVolume+'"><button class="btn sm" data-act="shotApplyTool" data-id="music">Preview music mix</button><p class="sub">Music and original sound are mixed into the published video.</p>'
  };
  p.innerHTML=html[name]||'';p.dataset.tool=name;
 }
@@ -1080,82 +1111,74 @@ function shotApply(action){
  else if(action.indexOf('sticker:')===0)d.sticker=action.slice(8);
  else if(action==='glitter')d.glitter=!d.glitter;
  else if(action.indexOf('filter:')===0)d.filter=action.slice(7);
- else if(action==='music'){d.originalVolume=Number($('#shot-original-volume')?.value||100);d.musicVolume=Number($('#shot-music-volume')?.value||70);const v=$('#shot-preview');if(v)v.volume=d.originalVolume/100;if(d.musicUrl){const au=new Audio(d.musicUrl);au.volume=d.musicVolume/100;au.play().catch(()=>{})}}
- shotRenderEditor();if(action.indexOf('sticker:')===0)shotOpenTool('stickers');if(action.indexOf('filter:')===0)shotOpenTool('filters');
+ else if(action==='music'){d.originalVolume=Number($('#shot-original-volume')?.value||100);d.musicVolume=Number($('#shot-music-volume')?.value||70);const v=$('#shot-preview');if(v)v.volume=d.originalVolume/100;if(d.musicUrl){const au=new Audio(d.musicUrl);au.volume=d.musicVolume/100;au.play().catch(()=>{});setTimeout(()=>{au.pause();au.currentTime=0},2500)}}
+ shotRenderEditor();if(action.indexOf('sticker:')===0)shotOpenTool('stickers');if(action.indexOf('filter:')===0)shotOpenTool('filters');if(action==='music')shotOpenTool('music');
 }
 function shotRenderEditor(){
  const d=S.shotDraft;if(!d)return;
- const toolbar=[['text','type','Text'],['captions','captions','Captions'],['stickers','smile','Stickers'],['glitter','sparkles','Glitter'],['filters','sliders-horizontal','Filters'],['music','music','Music']];
- let tools=toolbar.map(x=>'<button data-act="shotTool" data-id="'+x[0]+'" aria-label="'+x[2]+'"><span>'+ic(x[1],19)+'</span><small>'+x[2]+'</small></button>').join('');
- const text=d.text?'<div class="shot-movable shot-text" data-movable="text">'+esc(d.text)+'<span class="shot-resize">↘</span></div>':'';
- const sticker=d.sticker?'<div class="shot-movable shot-sticker-overlay" data-movable="sticker">'+esc(d.sticker)+'<span class="shot-resize">↘</span></div>':'';
+ const toolbar=[['text','book','Text'],['captions','book','Captions'],['stickers','shapes','Stickers'],['glitter','star','Glitter'],['filters','filter','Filters'],['music','music','Music']];
+ const tools=toolbar.map(x=>'<button data-act="shotTool" data-id="'+x[0]+'" aria-label="'+x[2]+'"><span>'+ic(x[1],19)+'</span><small>'+x[2]+'</small></button>').join('');
+ const tp=d.textPosition||{x:8,y:38},sp=d.stickerPosition||{x:8,y:38};
+ const text=d.text?'<div class="shot-movable shot-text" data-movable="text" style="left:'+tp.x+'%;top:'+tp.y+'%;font-size:'+d.textSize+'px">'+esc(d.text)+'<span class="shot-resize">↘</span></div>':'';
+ const sticker=d.sticker?'<div class="shot-movable shot-sticker-overlay" data-movable="sticker" style="left:'+sp.x+'%;top:'+sp.y+'%;font-size:'+d.stickerSize+'px">'+esc(d.sticker)+'<span class="shot-resize">↘</span></div>':'';
  const caption=d.caption?'<div class="shot-caption-overlay">'+esc(d.caption)+'</div>':'';
- openModal('<div class="shot-editor"><div class="row between"><div><p class="eyebrow">VIDEO EDITOR</p><h2>Edit your Shot</h2></div><button class="btn sm ghost" data-act="shotCancel">Cancel</button></div><div class="shot-stage-wrap"><div class="shot-stage filter-'+esc(d.filter)+' '+(d.glitter?'has-glitter':'')+'" id="shot-stage"><video id="shot-preview" src="'+d.url+'" playsinline controls></video>'+text+sticker+caption+'</div><div class="shot-toolbar">'+tools+'</div></div><div class="shot-trim"><div class="row between"><b>Trim video</b><span class="sub">'+shotFormat(d.trimStart)+' – '+shotFormat(d.trimEnd)+'</span></div><label>Start<input id="shot-trim-start" type="range" min="0" max="'+d.duration+'" step=".1" value="'+d.trimStart+'"></label><label>End<input id="shot-trim-end" type="range" min="0" max="'+d.duration+'" step=".1" value="'+d.trimEnd+'"></label></div><div id="shot-tool-panel" class="shot-tool-panel"></div><p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="shotPublish">Publish Shot</button></div>');
- const v=$('#shot-preview');if(v)v.volume=d.originalVolume==null?1:d.originalVolume/100;
+ openModal('<div class="shot-editor"><div class="row between"><div><p class="eyebrow">SHOT EDITOR</p><h2>Preview your Shot</h2></div><button class="btn sm ghost" data-act="shotCancel">Discard</button></div><div class="shot-stage-wrap"><div class="shot-stage filter-'+esc(d.filter)+' '+(d.glitter?'has-glitter':'')+'" id="shot-stage"><video id="shot-preview" src="'+d.url+'" playsinline controls></video>'+text+sticker+caption+'</div><div class="shot-toolbar">'+tools+'</div></div><div class="shot-trim"><div class="row between"><b>Trim video</b><span class="sub">'+shotFormat(d.trimStart)+' – '+shotFormat(d.trimEnd)+'</span></div><label>Start<input id="shot-trim-start" type="range" min="0" max="'+d.duration+'" step=".1" value="'+d.trimStart+'"></label><label>End<input id="shot-trim-end" type="range" min="0" max="'+d.duration+'" step=".1" value="'+d.trimEnd+'"></label></div><div id="shot-tool-panel" class="shot-tool-panel"></div><p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="shotPublish">Publish Shot</button></div>');
+ const v=$('#shot-preview');if(v)v.volume=d.originalVolume/100;
 }
 async function shotExportTrim(d){
- if(d.trimStart<=0&&d.trimEnd>=d.duration-.15)return d.blob;
- const v=document.createElement('video');v.src=d.url;v.playsInline=true;v.preload='auto';
- await new Promise((resolve,reject)=>{v.onloadedmetadata=resolve;v.onerror=()=>reject(new Error('Video read failed'))});
- const capture=v.captureStream||v.mozCaptureStream;if(!capture||!window.MediaRecorder)return d.blob;
- const stream=capture.call(v),mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')?'video/webm;codecs=vp9,opus':'video/webm',rec=new MediaRecorder(stream,{mimeType:mime}),parts=[];
- rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};const done=new Promise(resolve=>rec.onstop=()=>resolve(new Blob(parts,{type:mime})));
- v.currentTime=d.trimStart;await new Promise(resolve=>v.onseeked=resolve);rec.start();await v.play();
- await new Promise(resolve=>{const check=()=>{if(v.currentTime>=d.trimEnd){v.pause();v.removeEventListener('timeupdate',check);resolve()}};v.addEventListener('timeupdate',check)});
- rec.stop();return done;
+ const needsTrim=d.trimStart>.05||d.trimEnd<d.duration-.15,needsMusic=!!d.musicUrl;if(!needsTrim&&!needsMusic)return d.blob;
+ const video=document.createElement('video');video.src=d.url;video.playsInline=true;video.preload='auto';
+ await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Video could not be prepared for export.'))});
+ const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1280;const ctx=canvas.getContext('2d');
+ const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!ctx||!canvas.captureStream||!AudioCtx)throw new Error('Video editing export is not supported on this device.');
+ const audioCtx=new AudioCtx(),dest=audioCtx.createMediaStreamDestination(),source=audioCtx.createMediaElementSource(video),gain=audioCtx.createGain();
+ gain.gain.value=(d.originalVolume==null?100:d.originalVolume)/100;source.connect(gain);gain.connect(dest);
+ let music=null;if(d.musicUrl){music=new Audio(d.musicUrl);music.loop=true;const ms=audioCtx.createMediaElementSource(music),mg=audioCtx.createGain();mg.gain.value=(d.musicVolume==null?70:d.musicVolume)/100;ms.connect(mg);mg.connect(dest)}
+ const stream=canvas.captureStream(30);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+ const mime=['video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(x=>MediaRecorder.isTypeSupported(x))||'';
+ const rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:900000,audioBitsPerSecond:96000}:{videoBitsPerSecond:900000,audioBitsPerSecond:96000}),parts=[];
+ rec.ondataavailable=e=>{if(e.data?.size)parts.push(e.data)};const stopped=new Promise(resolve=>rec.onstop=()=>resolve(new Blob(parts,{type:rec.mimeType||'video/webm'})));
+ let raf=0;
+ try{
+  await audioCtx.resume();video.currentTime=d.trimStart;await new Promise(resolve=>{if(Math.abs(video.currentTime-d.trimStart)<.02)return resolve();video.onseeked=resolve});
+  const draw=()=>{if(video.readyState>=2&&video.videoWidth&&video.videoHeight){const scale=Math.max(canvas.width/video.videoWidth,canvas.height/video.videoHeight),w=canvas.width/scale,h=canvas.height/scale;ctx.drawImage(video,(video.videoWidth-w)/2,(video.videoHeight-h)/2,w,h,0,0,canvas.width,canvas.height)}if(video.currentTime>=d.trimEnd){video.pause();if(music)music.pause();if(rec.state!=='inactive')rec.stop();return}raf=requestAnimationFrame(draw)};
+  rec.start(1000);await video.play();if(music)await music.play().catch(()=>{});draw();const blob=await stopped;if(!blob.size)throw new Error('The edited video could not be exported. Please try again.');return blob;
+ }finally{if(raf)cancelAnimationFrame(raf);video.pause();if(music)music.pause();if(rec.state!=='inactive')try{rec.stop()}catch(_){}stream.getTracks().forEach(t=>t.stop());dest.stream.getTracks().forEach(t=>t.stop());try{await audioCtx.close()}catch(_){}}
 }
+function shotOverlayMeta(raw,pos,size){try{const o=JSON.parse(raw);if(o&&typeof o==='object'&&Object.prototype.hasOwnProperty.call(o,'text'))return o}catch(_){}return {text:raw||'',position:pos,size:size}}
 async function shotPublish(){
- const d=S.shotDraft,e=$('#err');if(!d)return;
- if(d.trimEnd<=d.trimStart){if(e)e.textContent='Choose a valid video section.';return}
- const b=document.querySelector('[data-act="shotPublish"]');if(b){b.disabled=true;b.textContent='Preparing video…'}
- let uploadedPath=null;
+ const d=S.shotDraft,e=$('#err');if(!d)return;if(d.trimEnd<=d.trimStart){if(e)e.textContent='Choose a valid video section.';return}
+ const b=document.querySelector('[data-act="shotPublish"]');if(b){b.disabled=true;b.textContent='Preparing video…'}let uploadedPath=null;
  try{
   const token=await ensureVantoqeSession(),userId=VANTOQE_SESSION?.user?.id;if(!userId)throw new Error('Sign in again before publishing a Shot.');
-  const blob=await shotExportTrim(d);if(blob.size>50*1024*1024)throw new Error('This video is larger than the current upload limit. Choose a smaller video.');
-  const mime=(blob.type||d.type||'video/webm').split(';')[0].toLowerCase(),ext=mime==='video/mp4'?'mp4':mime==='video/quicktime'?'mov':'webm';
-  const path=userId+'/'+Date.now()+'-'+(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2))+'.'+ext;
-  if(b)b.textContent='Uploading 0%';
-  await uploadShotToCloud(blob,path,token,(sent,total)=>{if(b)b.textContent='Uploading '+Math.min(100,Math.round(sent/Math.max(1,total)*100))+'%'});
+  const blob=await shotExportTrim(d);if(blob.size>SHOT_MAX_BYTES)throw new Error('This edited video is larger than the current 50 MB upload limit. Shorten it or use a smaller source video.');
+  const mime=(blob.type||d.type||'video/webm').split(';')[0].toLowerCase(),ext=mime==='video/mp4'?'mp4':mime==='video/quicktime'?'mov':'webm',path=userId+'/'+Date.now()+'-'+(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2))+'.'+ext;
+  if(b)b.textContent='Uploading 0%';await uploadShotToCloud(blob,path,token,(sent,total)=>{if(b)b.textContent='Uploading '+Math.min(100,Math.round(sent/Math.max(1,total)*100))+'%'});
   uploadedPath=path;if(b)b.textContent='Saving Shot…';
-  const record={creator_id:userId,caption:d.caption||'',media_path:path,tags:[],text_overlay:d.text||'',sticker:d.sticker||'',filter:d.filter||'none',glitter:!!d.glitter,duration_seconds:Math.round(d.trimEnd-d.trimStart)};
+  const record={creator_id:userId,caption:d.caption||'',media_path:path,tags:[],text_overlay:JSON.stringify({text:d.text||'',position:d.textPosition||{x:8,y:38},size:d.textSize||24}),sticker:JSON.stringify({text:d.sticker||'',position:d.stickerPosition||{x:8,y:38},size:d.stickerSize||42}),filter:d.filter||'none',glitter:!!d.glitter,duration_seconds:Math.round(d.trimEnd-d.trimStart)};
   const saved=await fetch(VANTOQE_SUPABASE_URL+'/rest/v1/shorts?select=*',{method:'POST',headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(record)});
   const rows=await saved.json().catch(()=>[]);if(!saved.ok)throw new Error(rows.message||rows.error||'The video uploaded, but its Shot record could not be saved.');
   const row=rows[0]||record,s={id:row.id,cloudId:row.id,cloudPath:path,by:ME.h,url:shotPublicUrl(path),type:mime,dur:record.duration_seconds,cap:record.caption,tags:[],likes:0,cm:[],textOverlay:record.text_overlay,sticker:record.sticker,filter:record.filter,glitter:record.glitter};
-  S.shorts.unshift(s);S.shotDraft=null;shotStopCleanup();try{URL.revokeObjectURL(d.url)}catch(_){}
-  closeModal();toast('Shot uploaded and published');if(SV.on)closeShorts();openShorts(s.id);render();scheduleSave();
- }catch(err){
-  if(uploadedPath){try{const token=await ensureVantoqeSession();await fetch(VANTOQE_SUPABASE_URL+'/storage/v1/object/'+VANTOQE_SHOTS_BUCKET+'/'+storagePathUrl(uploadedPath),{method:'DELETE',headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+token}})}catch(_){}}
-  if(e)e.textContent=err.message||'Could not upload this Shot. Check your connection and try again.';if(b){b.disabled=false;b.textContent='Publish Shot'}
- }
+  S.shorts.unshift(s);S.shotDraft=null;try{URL.revokeObjectURL(d.url);if(d.musicUrl)URL.revokeObjectURL(d.musicUrl)}catch(_){}
+  closeModal();toast('Shot uploaded and published');if(SV.on)closeShorts();render();scheduleSave();openShorts(s.id);
+ }catch(err){if(uploadedPath){try{const t=await ensureVantoqeSession();await fetch(VANTOQE_SUPABASE_URL+'/storage/v1/object/'+VANTOQE_SHOTS_BUCKET+'/'+storagePathUrl(uploadedPath),{method:'DELETE',headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+t}})}catch(_){}}
+  if(e)e.textContent=err.message||'Could not upload this Shot. Check your connection and try again.';if(b){b.disabled=false;b.textContent='Publish Shot'}}
 }
-
 function storagePathUrl(path){return path.split('/').map(encodeURIComponent).join('/')}
 function shotPublicUrl(path){return VANTOQE_SUPABASE_URL+'/storage/v1/object/public/'+VANTOQE_SHOTS_BUCKET+'/'+storagePathUrl(path)}
 async function uploadShotToCloud(blob,path,token,onProgress){
  const mime=(blob.type||'video/webm').split(';')[0].toLowerCase(),encoded=storagePathUrl(path);
- if(blob.size<=6*1024*1024){
-  const r=await fetch(VANTOQE_SUPABASE_URL+'/storage/v1/object/'+VANTOQE_SHOTS_BUCKET+'/'+encoded,{method:'POST',headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+token,'Content-Type':mime,'cache-control':'3600','x-upsert':'false'},body:blob});
-  if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.message||d.error||'Video upload failed.')}
-  if(onProgress)onProgress(blob.size,blob.size);return;
- }
- const {Upload}=await import('https://esm.sh/tus-js-client@4.3.1');
- await new Promise((resolve,reject)=>{
-  const upload=new Upload(blob,{endpoint:VANTOQE_SUPABASE_URL+'/storage/v1/upload/resumable',retryDelays:[0,1000,3000,5000,10000,20000],headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+token,'x-upsert':'false'},metadata:{bucketName:VANTOQE_SHOTS_BUCKET,objectName:path,contentType:mime,cacheControl:'3600'},chunkSize:6*1024*1024,onError:reject,onProgress:(sent,total)=>{if(onProgress)onProgress(sent,total)},onSuccess:resolve});
-  upload.findPreviousUploads().then(previous=>{if(previous.length)upload.resumeFromPreviousUpload(previous[0]);upload.start()}).catch(reject);
- });
+ if(blob.size<=6*1024*1024){const r=await fetch(VANTOQE_SUPABASE_URL+'/storage/v1/object/'+VANTOQE_SHOTS_BUCKET+'/'+encoded,{method:'POST',headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+token,'Content-Type':mime,'cache-control':'3600','x-upsert':'false'},body:blob});if(!r.ok){const x=await r.json().catch(()=>({}));throw new Error(x.message||x.error||'Video upload failed.')}if(onProgress)onProgress(blob.size,blob.size);return}
+ const {Upload}=await import('https://esm.sh/tus-js-client@4.3.1'),endpoint=VANTOQE_SUPABASE_URL.replace('.supabase.co','.storage.supabase.co')+'/storage/v1/upload/resumable';
+ await new Promise((resolve,reject)=>{const up=new Upload(blob,{endpoint,retryDelays:[0,1000,3000,5000,10000,20000],headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+token,'x-upsert':'false'},uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,metadata:{bucketName:VANTOQE_SHOTS_BUCKET,objectName:path,contentType:mime,cacheControl:'3600'},chunkSize:6*1024*1024,onError:reject,onProgress:(a,b)=>onProgress&&onProgress(a,b),onSuccess:resolve});up.findPreviousUploads().then(old=>{if(old.length)up.resumeFromPreviousUpload(old[0]);up.start()}).catch(reject)});
 }
 async function loadCloudShorts(){
- try{
-  const url=VANTOQE_SUPABASE_URL+'/rest/v1/shorts?select=id,creator_id,caption,media_path,tags,created_at,text_overlay,sticker,filter,glitter,duration_seconds,profiles(username,display_name,avatar_path)&order=created_at.desc&limit=100';
-  const r=await fetch(url,{headers:{apikey:VANTOQE_STORAGE_KEY}});if(!r.ok)return false;
-  const rows=await r.json(),cloud=rows.map(row=>{const p=Array.isArray(row.profiles)?row.profiles[0]:row.profiles,username=p?.username||row.creator_id;return {id:row.id,cloudId:row.id,cloudPath:row.media_path,by:username,url:shotPublicUrl(row.media_path),type:'video/mp4',dur:Number(row.duration_seconds)||0,cap:row.caption||'',tags:row.tags||[],likes:0,cm:[],textOverlay:row.text_overlay||'',sticker:row.sticker||'',filter:row.filter||'none',glitter:!!row.glitter,createdAt:row.created_at,creatorName:p?.display_name||username,avatarPath:p?.avatar_path||null}});
-  const ids=new Set(cloud.map(x=>x.id)),local=S.shorts.filter(x=>!x.cloudId&&!ids.has(x.id));S.shorts=[...cloud,...local];
-  if(BOOTED){if(SV.on){const feed=$('#svfeed'),at=feed?feed.scrollTop:0;openShorts();const next=$('#svfeed');if(next)next.scrollTop=at}else render()}
-  return true;
+ try{const url=VANTOQE_SUPABASE_URL+'/rest/v1/shorts?select=id,creator_id,caption,media_path,tags,created_at,text_overlay,sticker,filter,glitter,duration_seconds,profiles(username,display_name,avatar_path)&order=created_at.desc&limit=100',r=await fetch(url,{headers:{apikey:VANTOQE_STORAGE_KEY}});if(!r.ok)return false;
+  const rows=await r.json(),cloud=rows.map(row=>{const p=Array.isArray(row.profiles)?row.profiles[0]:row.profiles,u=p?.username||row.creator_id;return {id:row.id,cloudId:row.id,cloudPath:row.media_path,by:u,url:shotPublicUrl(row.media_path),type:(row.media_path||'').endsWith('.mp4')?'video/mp4':(row.media_path||'').endsWith('.mov')?'video/quicktime':'video/webm',dur:Number(row.duration_seconds)||0,cap:row.caption||'',tags:row.tags||[],likes:0,cm:[],textOverlay:row.text_overlay||'',sticker:row.sticker||'',filter:row.filter||'none',glitter:!!row.glitter,createdAt:row.created_at,creatorName:p?.display_name||u,avatarPath:p?.avatar_path||null}});
+  const ids=new Set(cloud.map(x=>x.id)),local=S.shorts.filter(x=>!x.cloudId&&!ids.has(x.id));S.shorts=[...cloud,...local];if(BOOTED){if(SV.on){const feed=$('#svfeed'),at=feed?feed.scrollTop:0;openShorts();const next=$('#svfeed');if(next)next.scrollTop=at}else render()}return true;
  }catch(e){console.warn('Cloud Shots could not be loaded',e);return false}
 }
-
-function shotCancel(){S.shotDraft=null;shotStopCleanup();closeModal()}
+function shotCancel(){const d=S.shotDraft;S.shotDraft=null;shotStopCleanup();if(d)try{URL.revokeObjectURL(d.url);if(d.musicUrl)URL.revokeObjectURL(d.musicUrl)}catch(_){}closeModal()}
 document.addEventListener('input',e=>{
  if(e.target.id==='shot-trim-start'&&S.shotDraft){S.shotDraft.trimStart=Math.min(Number(e.target.value),S.shotDraft.trimEnd-.2);const v=$('#shot-preview');if(v)v.currentTime=S.shotDraft.trimStart;const t=document.querySelector('.shot-trim .sub');if(t)t.textContent=shotFormat(S.shotDraft.trimStart)+' – '+shotFormat(S.shotDraft.trimEnd)}
  if(e.target.id==='shot-trim-end'&&S.shotDraft){S.shotDraft.trimEnd=Math.max(Number(e.target.value),S.shotDraft.trimStart+.2);const t=document.querySelector('.shot-trim .sub');if(t)t.textContent=shotFormat(S.shotDraft.trimStart)+' – '+shotFormat(S.shotDraft.trimEnd)}
@@ -1167,11 +1190,11 @@ document.addEventListener('change',e=>{
  if(e.target.id==='shot-music-file'){const f=e.target.files&&e.target.files[0];if(f&&S.shotDraft){if(S.shotDraft.musicUrl)URL.revokeObjectURL(S.shotDraft.musicUrl);S.shotDraft.musicUrl=URL.createObjectURL(f);S.shotDraft.musicName=f.name;shotOpenTool('music')}}
 });
 document.addEventListener('pointerdown',e=>{
- const item=e.target.closest('.shot-movable');if(!item||!S.shotDraft)return;const sx=e.clientX,sy=e.clientY,r=item.getBoundingClientRect(),st=$('#shot-stage').getBoundingClientRect(),resize=e.target.classList.contains('shot-resize');
- const move=ev=>{if(resize){const size=Math.max(16,Math.min(64,(r.width+ev.clientX-sx)/st.width*100));item.style.fontSize=size+'px'}else{item.style.left=Math.max(0,Math.min(88,(r.left-st.left+ev.clientX-sx)/st.width*100))+'%';item.style.top=Math.max(0,Math.min(88,(r.top-st.top+ev.clientY-sy)/st.height*100))+'%'}};
- const up=()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up)};document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);
+ const item=e.target.closest('.shot-movable');if(!item||!S.shotDraft)return;
+ const d=S.shotDraft,k=item.dataset.movable,sx=e.clientX,sy=e.clientY,stage=$('#shot-stage').getBoundingClientRect(),resize=e.target.classList.contains('shot-resize'),pos=k==='text'?(d.textPosition||(d.textPosition={x:8,y:38})):(d.stickerPosition||(d.stickerPosition={x:8,y:38})),base=k==='text'?(d.textSize||24):(d.stickerSize||42);e.preventDefault();
+ const move=ev=>{if(resize){const z=Math.max(16,Math.min(100,base+(ev.clientX-sx)*.35));item.style.fontSize=z+'px';if(k==='text')d.textSize=z;else d.stickerSize=z}else{pos.x=Math.max(0,Math.min(88,pos.x+(ev.clientX-sx)/stage.width*100));pos.y=Math.max(0,Math.min(92,pos.y+(ev.clientY-sy)/stage.height*100));item.style.left=pos.x+'%';item.style.top=pos.y+'%'}};
+ const up=()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up)};document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
 });
-
 const ACT={
  tab(d){if(d.sub)S.callsTab=d.sub;go({name:d.id})},
  back(){if(S.stack.length){const r=S.stack.pop();S.route=r;render();window.scrollTo(0,0)}else go({name:'home'})},
@@ -1231,6 +1254,7 @@ const ACT={
  newShort(){shotStartMenu()},
  startShotRecord(){shotStartRecording()},
  pauseShotRecord(){shotPauseRecording()},
+  cancelShotRecord(){shotCancelRecording()},
  resumeShotRecord(){shotResumeRecording()},
  stopShotRecord(){shotStopRecording()},
  flipShotCamera(){shotFlipCamera()},
