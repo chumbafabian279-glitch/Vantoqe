@@ -51,8 +51,7 @@ input,textarea,select{font:inherit;color:inherit}
 .sdur{position:absolute;top:8px;right:8px;font:600 11px var(--mono);background:rgba(0,0,0,.45);padding:2px 7px;border-radius:999px}
 .sby{position:absolute;left:10px;right:10px;bottom:9px;font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .snew{display:grid;place-items:center;align-content:center;gap:8px;background:var(--card);color:var(--ink);border:1.5px dashed var(--line);font-weight:700;font-size:13px;text-align:center}
-#shorts{position:fixed;inset:0;z-index:40;background:#000;color:#fff}
-#shorts[hidden]{display:none}
+
 .svtop{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:linear-gradient(rgba(0,0,0,.5),transparent)}
 .svtop b{font-family:var(--serif);font-size:22px}
 .svtop .svbtn{color:#fff;background:rgba(0,0,0,.4)}
@@ -423,7 +422,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .live-audience-choice small{font-size:12px;color:var(--mut);line-height:1.35}
 
 
-/* Vantoqe Shots creator and editor */
+/* Removed: Shots creator and editor */
 .shot-create .shot-choice{width:100%;display:flex;align-items:center;gap:14px;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--card);margin-top:12px;min-height:76px}
 .shot-choice-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:15px;background:var(--coral-soft);color:var(--coral)}
 .shot-choice>span:nth-child(2){display:grid;gap:3px;flex:1}.shot-choice small{color:var(--mut);font-size:13px}
