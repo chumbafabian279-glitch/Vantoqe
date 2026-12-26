@@ -2463,15 +2463,20 @@ function creationMenu(){
 }
 function composeModal(){
   S.file=null;S.fileUrl=null;
-  openModal(`<div class="creation-form">
-    <p class="eyebrow">SHARE YOUR WORK</p><h2>Create a post</h2>
-    <p class="creation-intro">Give your work a place to be seen.</p>
-    ${drop()}
-    <div class="field"><label for="p-title">Title</label><input id="p-title" maxlength="60" placeholder="Name this piece"></div>
-    <div class="field"><label for="p-cap">Caption</label><textarea id="p-cap" maxlength="400" placeholder="Tell people about your work…"></textarea></div>
-    <div class="field"><label for="p-cat">Category</label><select id="p-cat">${catOpts('Photography')}</select></div>
+  openModal(`<div class="creation-screen post-screen">
+    <div class="creation-screen-head"><button class="creation-back" data-act="compose" aria-label="Back">${ic('chev',23)}</button><h2>Create a post</h2><button class="creation-close" data-act="closeModal" aria-label="Close">${ic('x',23)}</button></div>
+    <label class="post-photo-stage" for="file">
+      <div id="prev" class="post-photo-placeholder"><span class="post-photo-icon">${ic('image',30)}</span><b>Choose a photo</b><small>Add the image you want to share</small></div>
+      <span class="post-change-photo">${ic('image',18)} Change photo</span>
+      <input id="file" type="file" accept="image/jpeg,image/png,image/webp">
+    </label>
+    <div class="creation-field"><label for="p-title">Title</label><input id="p-title" maxlength="100" placeholder="Name this piece"><small class="field-count"><span id="post-title-count">0</span>/100</small></div>
+    <div class="creation-field"><label for="p-cap">Caption</label><textarea id="p-cap" maxlength="2000" placeholder="Write a caption…"></textarea><small class="field-count"><span id="post-caption-count">0</span>/2000</small></div>
+    <div class="creation-field"><label for="p-cat">Category</label><div class="category-select-wrap"><span>${ic('camera',21)}</span><select id="p-cat">${catOpts('Photography')}</select></div></div>
     <p class="err" id="err" role="alert"></p><button class="btn block lift creation-submit" data-act="publish">Publish</button>
   </div>`);
+  $('#p-title').addEventListener('input',e=>$('#post-title-count').textContent=e.target.value.length);
+  $('#p-cap').addEventListener('input',e=>$('#post-caption-count').textContent=e.target.value.length);
 }
 
 async function deleteCloudPostRow(id){
@@ -2839,12 +2844,18 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
  },
  newShort(){
   S.vUrl=null;S.vDur=0;S.vType='';pendingCloudShortFile=null;
-  openModal(`<div class="creation-form short-creation">
-    <p class="eyebrow">VIDEO STORYTELLING</p><h2>Create a Short</h2>
-    <p class="creation-intro">Choose a vertical video and add a little context.</p>
-    <label class="drop short-drop" for="vfile"><div id="vprev" style="width:100%;display:grid;justify-items:center;gap:8px"><div class="ico">${ic('play',30)}</div><b>Choose a video</b><span class="sub">MP4 or WebM · up to 10 minutes</span></div><input id="vfile" type="file" accept="video/mp4,video/webm"></label>
-    <div class="field"><label for="v-cap">Caption</label><textarea id="v-cap" maxlength="200" placeholder="Say something about your Short…"></textarea></div>
-    <p class="err" id="err" role="alert"></p><button class="btn block lift creation-submit" data-act="postShort">Post Short</button>
+  openModal(`<div class="creation-screen short-screen">
+    <div class="creation-screen-head"><button class="creation-back" data-act="compose" aria-label="Back">${ic('chev',23)}</button><h2>Create a Short</h2><button class="creation-close" data-act="closeModal" aria-label="Close">${ic('x',23)}</button></div>
+    <div class="short-camera-stage" id="short-camera-stage">
+      <div id="vprev" class="short-camera-placeholder"><span class="short-camera-play">${ic('play',34)}</span><b>Choose a video</b><small>Vertical video · up to 10 minutes</small></div>
+      <div class="short-tools"><div class="short-tool">${ic('sparkles',24)}<span>Filters</span></div><div class="short-tool">${ic('music',24)}<span>Music</span></div><div class="short-tool">${ic('type',24)}<span>Text</span></div><div class="short-tool">${ic('smile',24)}<span>Stickers</span></div></div>
+      <label class="short-gallery" for="vfile" aria-label="Choose video from gallery">${ic('image',24)}</label>
+      <input id="vfile" type="file" accept="video/mp4,video/webm">
+      <div class="short-camera-bottom"><span class="short-duration" id="short-duration">00:00 / 10:00</span><span class="short-record-button" aria-hidden="true"></span><span class="short-flip">${ic('refresh-cw',23)}</span></div>
+      <div class="short-speed"><span>0.5×</span><b>1×</b><span>2×</span></div>
+    </div>
+    <div class="short-caption-field"><label for="v-cap">Caption</label><textarea id="v-cap" maxlength="200" placeholder="Say something about your Short…"></textarea></div>
+    <p class="err" id="err" role="alert"></p><button class="btn block lift creation-submit" data-act="postShort">Next</button>
   </div>`);
  },
  async postShort(){
@@ -3154,18 +3165,17 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
  async liveStartForm(){
   if(!cloudUser||!sb){promptJoin('start a live session');return}
   const {data:p}=await sb.from('profiles').select('live_public_approved').eq('id',cloudUser.id).maybeSingle();
-  const audienceOptions=p?.live_public_approved?'<option value="followers">Followers only</option><option value="public">Public</option>':'<option value="followers">Followers only</option>';
-  openModal(`<div class="creation-form live-setup">
-    <p class="eyebrow">CONNECT WITH YOUR COMMUNITY</p><h2>Go live</h2>
-    <p class="creation-intro">Set up your broadcast before inviting viewers in.</p>
-    <div class="live-preview"><span class="live-orbit">${ic('volume',42)}</span><span class="live-tag"><i></i> LIVE BROADCAST</span></div>
-    <div class="field"><label for="live-title">Live title</label><input id="live-title" maxlength="90" placeholder="What are you sharing?"></div>
-    <div class="field"><label for="live-audience">Who can watch?</label><select id="live-audience">${audienceOptions}</select></div>
-    <p class="live-note">${ic('users',18)} <span>Followers-only is the default. Public live access requires account approval.</span></p>
+  const audienceOptions=p?.live_public_approved?'<option value="public">Everyone</option><option value="followers">Followers only</option>':'<option value="followers">Followers only</option>';
+  openModal(`<div class="creation-screen live-screen">
+    <div class="creation-screen-head"><button class="creation-back" data-act="compose" aria-label="Back">${ic('chev',23)}</button><h2>Go live</h2><button class="creation-close" data-act="closeModal" aria-label="Close">${ic('x',23)}</button></div>
+    <div class="live-broadcast-art"><span class="live-badge"><i></i> LIVE</span><div class="live-tower">${ic('radio-tower',100)}</div><div class="live-wave live-wave-one"></div><div class="live-wave live-wave-two"></div></div>
+    <div class="creation-field live-title-field"><label for="live-title">Live title</label><input id="live-title" maxlength="100" placeholder="What’s happening?"><small class="field-count"><span id="live-title-count">0</span>/100</small></div>
+    <div class="creation-field"><label for="live-audience">Audience</label><div class="category-select-wrap"><span>${ic('users',22)}</span><select id="live-audience">${audienceOptions}</select></div></div>
+    <div class="live-privacy-note">${ic('shield-check',25)}<span>${p?.live_public_approved?'Your live stream can be public and seen by everyone on Vantoqe.':'Your live stream will be visible to your followers.'}</span></div>
     <p class="err" id="live-error" role="alert"></p>
-    <button class="btn block lift creation-submit" data-act="startLive">Start live</button>
-    <button class="btn ghost block" data-act="newLive">Back to live sessions</button>
+    <button class="btn block lift creation-submit" data-act="startLive">${ic('radio-tower',22)} Start live</button>
   </div>`);
+  $('#live-title').addEventListener('input',e=>$('#live-title-count').textContent=e.target.value.length);
  },
  async startLive(){
   const title=$('#live-title')?.value.trim(),audience=$('#live-audience')?.value||'followers',err=$('#live-error');
@@ -4080,6 +4090,70 @@ html.capacitor .top{margin-left:0;margin-right:0}
 .live-note{display:flex;align-items:flex-start;gap:9px;padding:12px 14px;border-radius:15px;background:var(--coral-soft);color:var(--ink);font-size:12px;line-height:1.45;margin:0}.live-note svg{flex:none;color:var(--plum)}
 @media(min-width:600px){.sheet:has(.creation-menu),.sheet:has(.creation-form){bottom:18px;border-radius:28px;max-height:calc(92dvh - 36px)}}
 @media(prefers-reduced-motion:reduce){.create-option{transition:none}}
+
+
+/* Screenshot-matched creation screens */
+#modal .sheet:has(.creation-screen){top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,560px);max-height:100dvh;height:100dvh;overflow-y:auto;overscroll-behavior:contain;border:0;border-radius:0;padding:calc(14px + env(safe-area-inset-top)) 20px calc(18px + env(safe-area-inset-bottom));background:#fff8f2;box-shadow:none}
+#modal .sheet:has(.creation-screen)>.x{display:none}
+#modal:has(.creation-screen) .scrim{background:rgba(36,16,52,.78);backdrop-filter:blur(8px)}
+.creation-screen{min-height:100%;display:flex;flex-direction:column;gap:16px;color:#24153f}
+.creation-screen-head{height:48px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:6px;flex:none}
+.creation-screen-head h2{font-family:var(--serif);font-size:clamp(27px,7vw,36px);line-height:1;margin:0;padding:0;text-align:center;white-space:nowrap}
+.creation-back,.creation-close{width:44px;height:44px;display:grid;place-items:center;color:#24153f;background:transparent;border:0;border-radius:50%}
+.creation-back svg{transform:rotate(180deg)}
+.post-photo-stage{height:clamp(210px,34vh,270px);position:relative;display:block;flex:none;border-radius:24px;overflow:hidden;background:linear-gradient(135deg,#7653a8,#b99bc8 52%,#f4c47e);cursor:pointer}
+.post-photo-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:#fff;background:linear-gradient(140deg,#72509c,#b78cb2 55%,#e7b77d)}
+.post-photo-placeholder .post-photo-icon{width:62px;height:62px;border-radius:20px;background:#fff3;color:#fff;display:grid;place-items:center}
+.post-photo-placeholder b{font-size:17px}.post-photo-placeholder small{font-size:12px;color:#fff}
+.post-photo-stage #prev{position:absolute;inset:0;display:block!important}
+.post-photo-stage #prev img{width:100%;height:100%;max-height:none;object-fit:cover;border-radius:0}
+.post-photo-stage #prev .sub{display:none}
+.post-photo-stage input[type=file],.short-camera-stage input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.post-change-photo{position:absolute;bottom:12px;left:12px;display:flex;align-items:center;gap:8px;background:rgba(37,21,52,.78);color:white;padding:10px 13px;border-radius:999px;font-size:13px;font-weight:700;z-index:2}
+.creation-field{display:grid;gap:7px;position:relative}
+.creation-field>label,.short-caption-field>label{font-size:15px;font-weight:750;color:#24153f}
+.creation-field input,.creation-field textarea,.short-caption-field textarea{width:100%;border:1px solid #e3d9d1;background:#f8f0e9;border-radius:18px;padding:13px 15px;color:#24153f;font:inherit;font-size:15px;outline:none;min-height:52px}
+.creation-field textarea,.short-caption-field textarea{min-height:92px;resize:vertical}
+.creation-field input:focus,.creation-field textarea:focus,.short-caption-field textarea:focus{border-color:#8c62b3;box-shadow:0 0 0 2px #8c62b322}
+.field-count{justify-self:end;color:#827889;font-size:11px;margin-top:-4px}
+.category-select-wrap{display:flex;align-items:center;gap:12px;border:1px solid #e3d9d1;background:#f8f0e9;border-radius:18px;padding:0 15px;min-height:58px;color:#673e98}
+.category-select-wrap select{appearance:none;flex:1;min-width:0;border:0;background:transparent;color:#24153f;font:inherit;font-size:15px;outline:none;min-height:54px}
+.category-select-wrap:after{content:"⌄";font-size:24px;color:#24153f}
+.creation-screen .creation-submit{margin-top:auto;min-height:58px;border-radius:999px;background:#ed3f32;box-shadow:none;font-size:16px;display:flex;align-items:center;justify-content:center;gap:10px}
+.short-screen{gap:12px}
+.short-camera-stage{position:relative;flex:1;min-height:430px;max-height:calc(100dvh - 215px);border-radius:25px;overflow:hidden;background:radial-gradient(circle at 50% 35%,#9060b7,#42215f 72%,#21112f);color:#fff}
+.short-camera-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;background:linear-gradient(160deg,#6c498e,#2e1948)}
+.short-camera-placeholder .short-camera-play{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:#ffffff22;border:1px solid #ffffff55}
+.short-camera-placeholder b{font-size:16px}.short-camera-placeholder small{font-size:12px;color:#eee}
+.short-camera-stage #vprev{position:absolute;inset:0;display:block!important;width:100%!important;height:100%!important}
+.short-camera-stage #vprev video{width:100%;height:100%;object-fit:cover;border-radius:0;max-height:none;background:#100b18}
+.short-camera-stage #vprev .sub{position:absolute;left:12px;bottom:116px;background:#21112fcc;color:white;padding:6px 10px;border-radius:99px}
+.short-tools{position:absolute;right:13px;top:22px;display:grid;gap:14px;z-index:3}
+.short-tool{display:grid;justify-items:center;gap:4px;color:white;font-size:11px;text-shadow:0 1px 5px #000}
+.short-tool svg{width:42px;height:42px;padding:9px;border-radius:50%;background:#21112fc9}
+.short-gallery,.short-flip{position:absolute;bottom:86px;width:48px;height:48px;border-radius:50%;background:#21112fc9;color:#fff;display:grid;place-items:center;z-index:3}
+.short-gallery{left:28px}.short-flip{right:28px}
+.short-camera-bottom{position:absolute;bottom:78px;left:0;right:0;display:flex;justify-content:center;align-items:center;z-index:2;pointer-events:none}
+.short-duration{position:absolute;bottom:76px;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:999px;padding:5px 12px;background:#17101dc9;color:white;font-size:12px}
+.short-record-button{width:78px;height:78px;border-radius:50%;background:#ed4034;border:7px solid #fff;box-shadow:0 0 0 2px #ffffff44}
+.short-speed{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;border-radius:99px;padding:7px 16px;background:#17101dcc;color:#fff;font-size:12px;z-index:3}
+.short-speed b{background:#fff;color:#21112f;border-radius:99px;padding:5px 10px}
+.short-caption-field{display:grid;gap:7px}
+.short-caption-field textarea{min-height:54px;max-height:76px}
+.live-screen{gap:15px}
+.live-broadcast-art{height:clamp(190px,29vh,250px);flex:none;position:relative;overflow:hidden;border-radius:24px;background:linear-gradient(140deg,#542184,#6d2e9d 55%,#3c176d);display:grid;place-items:center;color:#f9dfff}
+.live-broadcast-art:before,.live-broadcast-art:after{content:"";position:absolute;border:1px solid #ffffff24;border-radius:50%;width:190px;height:190px;left:50%;top:55%;transform:translate(-50%,-50%)}
+.live-broadcast-art:after{width:250px;height:250px}
+.live-badge{position:absolute;top:18px;left:50%;transform:translateX(-50%);background:#ed4034;color:#fff;padding:8px 14px;border-radius:11px;font-weight:800;display:flex;gap:7px;align-items:center;z-index:2}
+.live-badge i{width:9px;height:9px;background:white;border-radius:50%}
+.live-tower{z-index:1;filter:drop-shadow(0 5px 12px #220b3c66)}
+.live-wave{position:absolute;bottom:-65px;width:120%;height:130px;border-radius:50% 50% 0 0;background:#ffffff12}
+.live-wave-two{bottom:-90px;background:#ffffff0c}
+.live-title-field{margin-top:0}
+.live-privacy-note{display:flex;align-items:center;gap:12px;background:#f8eae8;border:1px solid #f1deda;color:#38234e;padding:14px;border-radius:17px;font-size:13px;line-height:1.45}
+.live-privacy-note svg{color:#319b62;flex:none}
+@media(min-width:600px){#modal .sheet:has(.creation-screen){top:20px;bottom:20px;height:auto;max-height:calc(100dvh - 40px);border-radius:30px;width:min(calc(100% - 40px),560px);padding:22px 24px}}
+@media(max-height:700px){.short-camera-stage{min-height:330px}.post-photo-stage{height:190px}.live-broadcast-art{height:170px}}
 
 </style>
 <script>
