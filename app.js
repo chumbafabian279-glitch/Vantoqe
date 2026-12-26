@@ -951,14 +951,14 @@ function liveStageModal(role,title){
       <div id="vantoqe-live-wait" class="live-video-wait">Connecting to live video…</div>
       <div id="vantoqe-live-reaction-layer" class="live-reaction-layer" aria-live="off"></div>
       <div class="live-stage-top"><span class="live-status-pill"><i></i> LIVE</span>${host?'<button class="live-flip-camera" data-act="flipLiveCamera" aria-label="Switch front or rear camera">↻ Flip camera</button>':''}</div>
+      <div class="live-reaction-controls" aria-label="Send a reaction">
+        ${['❤️','👏','🔥','😂','😍','😮'].map(x=>`<button data-act="sendLiveReaction" data-id="${x}" aria-label="Send ${x} reaction">${x}</button>`).join('')}
+      </div>
     </div>
     <p id="vantoqe-live-status" class="sub live-status-text">Connecting camera and microphone…</p>
     <div class="live-engagement">
       <button class="live-comment-count" id="live-comment-count" data-act="toggleLiveComments">0 comments</button>
       <span class="sub">Join the conversation</span>
-    </div>
-    <div class="live-reaction-controls" aria-label="Send a reaction">
-      ${['❤️','👏','🔥','😂','😍','😮'].map(x=>`<button data-act="sendLiveReaction" data-id="${x}" aria-label="Send ${x} reaction">${x}</button>`).join('')}
     </div>
     <section id="live-comments-panel" class="live-comments-panel" hidden>
       <div class="row between"><b>Live comments</b><button class="chip" data-act="toggleLiveComments">Hide</button></div>
