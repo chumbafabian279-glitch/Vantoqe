@@ -774,17 +774,7 @@ html.vantoqe-keyboard-open body:has(.chat-page) .chat-page{height:100%!important
  .msg-avatar{width:60px!important;height:60px!important;min-width:60px!important;min-height:60px!important;flex-basis:60px!important}
 }
 </style>
-<style id="vq-live-fullscreen-styles">
-#modal.live-fullscreen{position:fixed!important;inset:0!important;z-index:99999!important;background:#050505!important}#modal.live-fullscreen .scrim{display:none!important}#modal.live-fullscreen .sheet{box-sizing:border-box!important}
-.vq-live-screen{height:100%;height:100dvh;width:100%;display:flex;flex-direction:column;background:#050505;color:#fff;position:relative;overflow:hidden;font-family:inherit}
-.vq-live-top{height:58px;min-height:58px;display:flex;align-items:center;gap:12px;padding:0 16px;padding-top:env(safe-area-inset-top);background:rgba(0,0,0,.82);z-index:3}.vq-live-badge{display:inline-flex;align-items:center;gap:7px;background:#d92f46;color:white;border-radius:7px;padding:6px 10px;font-size:12px;font-weight:900;letter-spacing:.06em}.vq-live-badge i{width:7px;height:7px;border-radius:50%;background:white;animation:vqLiveBlink .85s infinite}.vq-live-title{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}.vq-live-settings{width:44px;height:44px;border:0;border-radius:50%;background:#252525;color:#fff;font-size:23px}.vq-live-viewer-label{font-size:11px;color:#ff697b;font-weight:800}
-.vq-live-stage{flex:1;min-height:0;position:relative;background:#080808;display:grid;place-items:center;overflow:hidden}.vq-live-stage video{width:100%!important;height:100%!important;object-fit:cover!important}.vq-live-connecting{display:flex;flex-direction:column;align-items:center;gap:12px;color:white;text-align:center}.vq-live-connecting small{color:#aaa}.vq-live-spinner{width:35px;height:35px;border:3px solid #555;border-top-color:white;border-radius:50%;animation:vqLiveSpin .8s linear infinite}
-.vq-live-bottom{padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#080808 12%);display:flex;flex-direction:column;gap:9px;z-index:2}.vq-live-count{display:flex;align-items:center;gap:7px;font-size:13px}.vq-live-count>span{font-size:10px;color:#ff5268}.vq-live-count small{color:#bbb}.vq-live-comments{max-height:22vh;overflow:auto;display:flex;flex-direction:column;gap:7px}.vq-live-comment{width:fit-content;max-width:92%;background:rgba(35,35,35,.78);border-radius:12px;padding:7px 10px;font-size:13px;line-height:1.35;overflow-wrap:anywhere}.vq-live-comment b{margin-right:3px}.vq-live-comment button{margin-left:8px;background:transparent;border:0;color:#ff9ca8;font-size:11px}
-.vq-live-reactions{display:flex;gap:10px;align-items:center}.vq-live-reactions button{border:0;background:#242424;border-radius:20px;min-width:44px;height:40px;font-size:20px}.vq-live-compose{display:flex;gap:8px;align-items:center}.vq-live-compose input{flex:1;min-width:0;height:44px;border:1px solid #444;border-radius:24px;background:#202020;color:white;padding:0 15px;font-size:14px}.vq-live-compose button{border:0;border-radius:22px;background:#fff;color:#111;font-weight:800;padding:0 17px;height:44px}
-.vq-live-settings-panel{position:absolute;z-index:6;right:12px;top:calc(64px + env(safe-area-inset-top));width:min(310px,calc(100vw - 24px));padding:15px;border-radius:16px;background:#1b1b1b;border:1px solid #444;box-shadow:0 12px 40px #000b}.vq-live-settings-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.vq-live-settings-heading button{background:transparent;border:0;color:#fff;font-size:18px}.vq-live-setting-action,.vq-live-setting-end{width:100%;min-height:46px;padding:13px;border-radius:10px;text-align:left;font-weight:750;border:1px solid #555;background:#292929;color:white}.vq-live-setting-end{margin-top:10px;background:#a91f32;border-color:#a91f32;text-align:center}.vq-live-record-note{font-size:11px;line-height:1.4;color:#bbb;margin:8px 2px}.vq-live-recording-indicator{position:absolute;top:calc(68px + env(safe-area-inset-top));left:14px;background:#a91f32;padding:6px 10px;border-radius:8px;font-size:11px;font-weight:800;z-index:4}.vq-live-recording-indicator:not([hidden]){display:block}
-@keyframes vqLiveBlink{50%{opacity:.15}}@keyframes vqLiveSpin{to{transform:rotate(360deg)}}
-</style>
-</head>
+<style id="vq-live-fullscreen-styles">#modal.live-fullscreen{position:fixed!important;inset:0!important;z-index:99999!important;background:#050505!important}#modal.live-fullscreen .scrim{display:none!important}#modal.live-fullscreen .sheet{box-sizing:border-box!important}.vq-live-screen{height:100%;height:100dvh;width:100%;display:flex;flex-direction:column;background:#050505;color:#fff;position:relative;overflow:hidden;font-family:inherit}.vq-live-top{height:58px;min-height:58px;display:flex;align-items:center;gap:12px;padding:0 16px;padding-top:env(safe-area-inset-top);background:rgba(0,0,0,.82);z-index:3}.vq-live-badge{display:inline-flex;align-items:center;gap:7px;background:#d92f46;color:white;border-radius:7px;padding:6px 10px;font-size:12px;font-weight:900;letter-spacing:.06em}.vq-live-badge i{width:7px;height:7px;border-radius:50%;background:white;animation:vqLiveBlink .85s infinite}.vq-live-title{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}.vq-live-settings{width:44px;height:44px;border:0;border-radius:50%;background:#252525;color:#fff;font-size:23px}.vq-live-viewer-label{font-size:11px;color:#ff697b;font-weight:800}.vq-live-stage{flex:1;min-height:0;position:relative;background:#080808;display:grid;place-items:center;overflow:hidden}.vq-live-stage video{width:100%!important;height:100%!important;object-fit:cover!important}.vq-live-connecting{display:flex;flex-direction:column;align-items:center;gap:12px;color:white;text-align:center}.vq-live-connecting small{color:#aaa}.vq-live-spinner{width:35px;height:35px;border:3px solid #555;border-top-color:white;border-radius:50%;animation:vqLiveSpin .8s linear infinite}.vq-live-bottom{padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#080808 12%);display:flex;flex-direction:column;gap:9px;z-index:2}.vq-live-count{display:flex;align-items:center;gap:7px;font-size:13px}.vq-live-count>span{font-size:10px;color:#ff5268}.vq-live-count small{color:#bbb}.vq-live-comments{max-height:22vh;overflow:auto;display:flex;flex-direction:column;gap:7px}.vq-live-comment{width:fit-content;max-width:92%;background:rgba(35,35,35,.78);border-radius:12px;padding:7px 10px;font-size:13px;line-height:1.35;overflow-wrap:anywhere}.vq-live-comment b{margin-right:3px}.vq-live-comment button{margin-left:8px;background:transparent;border:0;color:#ff9ca8;font-size:11px}.vq-live-reactions{display:flex;gap:10px;align-items:center}.vq-live-reactions button{border:0;background:#242424;border-radius:20px;min-width:44px;height:40px;font-size:20px}.vq-live-compose{display:flex;gap:8px;align-items:center}.vq-live-compose input{flex:1;min-width:0;height:44px;border:1px solid #444;border-radius:24px;background:#202020;color:white;padding:0 15px;font-size:14px}.vq-live-compose button{border:0;border-radius:22px;background:#fff;color:#111;font-weight:800;padding:0 17px;height:44px}.vq-live-settings-panel{position:absolute;z-index:6;right:12px;top:calc(64px + env(safe-area-inset-top));width:min(310px,calc(100vw - 24px));padding:15px;border-radius:16px;background:#1b1b1b;border:1px solid #444;box-shadow:0 12px 40px #000b}.vq-live-settings-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.vq-live-settings-heading button{background:transparent;border:0;color:#fff;font-size:18px}.vq-live-setting-action,.vq-live-setting-end{width:100%;min-height:46px;padding:13px;border-radius:10px;text-align:left;font-weight:750;border:1px solid #555;background:#292929;color:white}.vq-live-setting-end{margin-top:10px;background:#a91f32;border-color:#a91f32;text-align:center}.vq-live-record-note{font-size:11px;line-height:1.4;color:#bbb;margin:8px 2px}.vq-live-recording-indicator{position:absolute;top:calc(68px + env(safe-area-inset-top));left:14px;background:#a91f32;padding:6px 10px;border-radius:8px;font-size:11px;font-weight:800;z-index:4}.vq-live-recording-indicator:not([hidden]){display:block}@keyframes vqLiveBlink{50%{opacity:.15}}@keyframes vqLiveSpin{to{transform:rotate(360deg)}}</style></head>
 <body>
 <div id="app-loader" role="status" aria-label="Loading Vantoqe"><div class="loader-mark"><img id="app-loader-icon" alt="Vantoqe"><span class="loader-orbit" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
 <script>document.getElementById('app-loader-icon').src=document.querySelector('link[rel="icon"]').href;</script>
@@ -2558,7 +2548,7 @@ async function loadCloudShorts(){
  const p=ids.length?await sb.from('profiles').select('id,username').in('id',ids):{data:[],error:null};
  if(p.error)console.warn('Short creator profiles could not be loaded',p.error.message);
  const handles=new Map((p.data||[]).map(x=>[x.id,x.username]));
- const mapped=rows.map(x=>({id:x.id,by:handles.get(x.creator_id)||cloudUser.id,url:sb.storage.from('vantoqe-shorts').getPublicUrl(x.media_path).data.publicUrl,type:/\.webm$/i.test(x.media_path)?'video/webm':/\.mov$/i.test(x.media_path)?'video/quicktime':/\.3gp$/i.test(x.media_path)?'video/3gpp':'video/mp4',dur:0,cap:x.caption||'',tags:x.tags||[],likes:0,cm:[],mediaPath:x.media_path,cloud:true}));
+ const mapped=rows.map(x=>({id:x.id,by:handles.get(x.creator_id)||cloudUser.id,url:sb.storage.from('vantoqe-shorts').getPublicUrl(x.media_path).data.publicUrl,type:/\.webm$/i.test(x.media_path)?'video/webm':'video/mp4',dur:0,cap:x.caption||'',tags:x.tags||[],likes:0,cm:[],mediaPath:x.media_path,cloud:true}));
  const existing=new Map((S.shorts||[]).map(x=>[String(x.id),x]));
  mapped.forEach(x=>existing.set(String(x.id),{...existing.get(String(x.id)),...x}));
  S.shorts=[...mapped,...[...existing.values()].filter(x=>!mapped.some(y=>String(y.id)===String(x.id)))];
@@ -2682,26 +2672,19 @@ let cloudTimer=null;
 function scheduleCloudSave(){if(!cloudUser)return;clearTimeout(cloudTimer);cloudTimer=setTimeout(saveCloudNow,900)}
 sb?.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_IN'&&session?.user&&!cloudUser){setTimeout(()=>finishCloudSignIn(session.user),0)}if(event==='SIGNED_OUT'){stopCloudMessaging();cloudUser=null;cloudThreads=[];cloudPeople=[]}});
 async function openLiveRoom(payload,isHost){
- const lk=window.LivekitClient;
- if(!lk?.Room){toast('Live video could not load. Check your connection and try again.');return}
- liveRoom=new lk.Room({adaptiveStream:true,dynacast:true});
- liveStreamId=payload.stream.id;liveHostMode=!!isHost;
+ const lk=window.LivekitClient;if(!lk?.Room){toast('Live video could not load. Check your connection and try again.');return}
+ liveRoom=new lk.Room({adaptiveStream:true,dynacast:true});liveStreamId=payload.stream.id;liveHostMode=!!isHost;
  const title=esc(payload.stream.title||'Live session');
  const html='<div class="vq-live-screen"><header class="vq-live-top"><span class="vq-live-badge"><i></i> LIVE</span><strong class="vq-live-title">'+title+'</strong>'+(isHost?'<button class="vq-live-settings" data-act="toggleLiveSettings" aria-label="Live settings">⚙</button>':'<span class="vq-live-viewer-label">LIVE NOW</span>')+'</header><div id="live-stage" class="vq-live-stage"><div class="vq-live-connecting"><span class="vq-live-spinner"></span><b>Connecting…</b><small>Preparing your live session</small></div></div><div class="vq-live-bottom"><div class="vq-live-count"><span>●</span><b id="live-viewers">'+(isHost?'1':'0')+'</b><small>watching</small></div><div id="live-comments" class="vq-live-comments" aria-live="polite"></div><div class="vq-live-reactions"><button data-act="sendLiveReaction" data-id="❤️" aria-label="Send heart">❤️</button><button data-act="sendLiveReaction" data-id="👏" aria-label="Send applause">👏</button><button data-act="sendLiveReaction" data-id="😂" aria-label="Send laughing face">😂</button><button data-act="sendLiveReaction" data-id="🔥" aria-label="Send fire">🔥</button><button data-act="sendLiveReaction" data-id="😍" aria-label="Send love">😍</button></div><form class="vq-live-compose" onsubmit="return false"><input id="live-comment" aria-label="Live comment" maxlength="500" placeholder="Write a comment…"><button data-act="sendLiveComment">Send</button></form></div>'+(isHost?'<div id="vq-live-settings-panel" class="vq-live-settings-panel" hidden><div class="vq-live-settings-heading"><b>Broadcaster settings</b><button data-act="toggleLiveSettings" aria-label="Close settings">✕</button></div><button id="vq-record-button" class="vq-live-setting-action" data-act="toggleLiveRecording">● <span>Record live session</span></button><p class="vq-live-record-note">Recording is saved as a video file on this device when you stop it.</p><button class="vq-live-setting-end" data-act="confirmEndLive">End live session</button></div><div id="vq-live-recording-indicator" class="vq-live-recording-indicator" hidden>● Recording</div>':'')+'</div>';
- openModal(html);
- const modal=$('#modal'),sheet=$('#modal .sheet');modal.classList.add('live-fullscreen');
+ openModal(html);const modal=$('#modal'),sheet=$('#modal .sheet');modal.classList.add('live-fullscreen');
  if(sheet)sheet.style.cssText='position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:hidden!important;background:#050505!important;color:#fff!important';
- const close=$('#modal .x');if(close)close.style.display='none';
- const stage=$('#live-stage'),viewerCount=$('#live-viewers');
+ const close=$('#modal .x');if(close)close.style.display='none';const stage=$('#live-stage'),viewerCount=$('#live-viewers');
  const updateCount=()=>{if(viewerCount&&liveRoom)viewerCount.textContent=String(liveRoom.remoteParticipants.size+(isHost?1:0))};
  const attachTrack=track=>{if(!stage)return;const el=track.attach();el.style.width='100%';el.style.height='100%';el.style.objectFit='cover';stage.innerHTML='';stage.appendChild(el)};
- liveRoom.on(lk.RoomEvent.TrackSubscribed,track=>attachTrack(track));
- liveRoom.on(lk.RoomEvent.LocalTrackPublished,publication=>{if(publication.track?.kind==='video')attachTrack(publication.track)});
- liveRoom.on(lk.RoomEvent.ParticipantConnected,updateCount);liveRoom.on(lk.RoomEvent.ParticipantDisconnected,updateCount);
+ liveRoom.on(lk.RoomEvent.TrackSubscribed,track=>attachTrack(track));liveRoom.on(lk.RoomEvent.LocalTrackPublished,publication=>{if(publication.track?.kind==='video')attachTrack(publication.track)});liveRoom.on(lk.RoomEvent.ParticipantConnected,updateCount);liveRoom.on(lk.RoomEvent.ParticipantDisconnected,updateCount);
  try{await liveRoom.connect(payload.serverUrl,payload.token);if(isHost)await liveRoom.localParticipant.enableCameraAndMicrophone();updateCount();if(stage&&!stage.querySelector('video')&&!isHost)stage.innerHTML='<div class="vq-live-connecting"><b>Waiting for the host’s video…</b></div>';}
  catch(error){console.warn('Live connection failed',error);if(isHost)await sb.functions.invoke('vantoqe-live',{body:{action:'end',streamId:liveStreamId}});await liveRoom.disconnect();liveRoom=null;liveStreamId=null;liveHostMode=false;$('#modal').classList.remove('live-fullscreen');closeModal();toast('Could not connect to live video. Check camera and microphone permissions.');return}
- const commentBox=$('#live-comments');
- const appendComment=async row=>{if(!commentBox||commentBox.querySelector('[data-comment-id="'+row.id+'"]'))return;const {data:p}=await sb.from('profiles').select('username,display_name').eq('id',row.author_id).maybeSingle();const div=document.createElement('div');div.dataset.commentId=row.id;div.className='vq-live-comment';const name=document.createElement('b');name.textContent=p?.display_name||p?.username||'Creator';const body=document.createElement('span');body.textContent=' '+row.body;div.append(name,body);if(liveHostMode){const remove=document.createElement('button');remove.textContent='Remove';remove.dataset.act='deleteLiveComment';remove.dataset.id=row.id;div.appendChild(remove)}commentBox.appendChild(div);commentBox.scrollTop=commentBox.scrollHeight};
+ const commentBox=$('#live-comments');const appendComment=async row=>{if(!commentBox||commentBox.querySelector('[data-comment-id="'+row.id+'"]'))return;const {data:p}=await sb.from('profiles').select('username,display_name').eq('id',row.author_id).maybeSingle();const div=document.createElement('div');div.dataset.commentId=row.id;div.className='vq-live-comment';const name=document.createElement('b');name.textContent=p?.display_name||p?.username||'Creator';const body=document.createElement('span');body.textContent=' '+row.body;div.append(name,body);if(liveHostMode){const remove=document.createElement('button');remove.textContent='Remove';remove.dataset.act='deleteLiveComment';remove.dataset.id=row.id;div.appendChild(remove)}commentBox.appendChild(div);commentBox.scrollTop=commentBox.scrollHeight};
  const {data:existing}=await sb.from('live_comments').select('id,author_id,body,created_at').eq('stream_id',liveStreamId).order('created_at',{ascending:true}).limit(100);for(const row of existing||[])await appendComment(row);
  liveChannel=sb.channel('live-comments-'+liveStreamId).on('postgres_changes',{event:'INSERT',schema:'public',table:'live_comments',filter:'stream_id=eq.'+liveStreamId},payload=>appendComment(payload.new)).subscribe();
 }
@@ -2850,7 +2833,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
       <div class="short-edit-panel" id="short-edit-panel" hidden></div>
       <div class="short-overlay-layer" id="short-overlay-layer"></div>
       <label class="short-gallery" for="vfile" aria-label="Choose video from gallery">${ic('image',24)}</label>
-      <input id="vfile" type="file" accept="video/*,.mp4,.webm,.mov,.m4v,.3gp,.3g2">
+      <input id="vfile" type="file" accept="video/mp4,video/webm">
       <div class="short-camera-bottom"><span class="short-duration" id="short-duration">00:00</span><button type="button" class="short-record-button" data-short-record aria-label="Start recording" disabled><span></span></button><button type="button" class="short-pause-button" data-short-pause hidden>Pause</button><button type="button" class="short-stop-button" data-short-stop hidden>Stop</button><button type="button" class="short-flip" data-short-flip aria-label="Switch camera">${ic('back',23)}</button></div>
       <div class="short-speed" role="group" aria-label="Playback speed">
         <button type="button" data-short-speed="0.5">0.5×</button><button type="button" data-short-speed="1" class="active"><b>1×</b></button><button type="button" data-short-speed="2">2×</button>
@@ -2879,7 +2862,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   if(!cloudUser||!sb){e.textContent='Sign in to publish Shorts and save them online.';return}
   let file=pendingCloudShortFile;
   const cap=($('#v-cap')?.value||'').trim(),b=$('#modal [data-act="postShort"]');
-  if(!file.type.startsWith('video/')){e.textContent='Please choose a video file.';return}
+  if(!['video/mp4','video/webm'].includes(file.type)){e.textContent='Please choose an MP4 or WebM video for Shorts.';return}
   if(file.size>50*1024*1024){e.textContent='Choose a video under 50 MB.';return}
   b.disabled=true;b.textContent='Preparing video…';
   try{
@@ -2890,7 +2873,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
     file=await exportShortWithEffects(file);
     if(file.size>50*1024*1024)throw new Error('The edited video is larger than 50 MB. Choose a shorter clip or remove some effects.');
    }
-   const id=crypto.randomUUID(),ext=({ 'video/webm':'webm','video/quicktime':'mov','video/x-m4v':'m4v','video/3gpp':'3gp','video/3gpp2':'3g2' })[file.type]||(file.name.split('.').pop()||'mp4').toLowerCase(),path=cloudUser.id+'/'+id+'.'+ext;
+   const id=crypto.randomUUID(),ext=file.type==='video/webm'?'webm':'mp4',path=cloudUser.id+'/'+id+'.'+ext;
    b.textContent='Uploading…';
    const up=await sb.storage.from('vantoqe-shorts').upload(path,file,{contentType:file.type,upsert:false});
    if(up.error)throw up.error;
@@ -3228,21 +3211,8 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   if(error){toast('Could not send comment.');return}
   input.value='';
  },
-
  toggleLiveSettings(){const panel=$('#vq-live-settings-panel');if(panel)panel.hidden=!panel.hidden},
- async toggleLiveRecording(){
-  if(!liveHostMode||!liveRoom){toast('Only the broadcaster can record this session.');return}
-  const indicator=$('#vq-live-recording-indicator'),button=$('#vq-record-button');
-  if(liveRecorder&&liveRecorder.state==='recording'){liveRecorder.stop();return}
-  if(!window.MediaRecorder){toast('Recording is not supported by this browser.');return}
-  const tracks=[];liveRoom.localParticipant.trackPublications.forEach(pub=>{const track=pub.track?.mediaStreamTrack;if(track&&track.readyState==='live')tracks.push(track)});
-  if(!tracks.length){toast('Camera and microphone are not ready yet.');return}
-  try{const stream=new MediaStream(tracks);liveRecordChunks=[];const types=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];const mime=types.find(type=>MediaRecorder.isTypeSupported(type));liveRecorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
-   liveRecorder.ondataavailable=e=>{if(e.data?.size)liveRecordChunks.push(e.data)};
-   liveRecorder.onstop=()=>{const blob=new Blob(liveRecordChunks,{type:liveRecorder?.mimeType||'video/webm'});if(blob.size){const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='vantoqe-live-'+new Date().toISOString().replace(/[:.]/g,'-')+'.webm';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('Recording saved')}liveRecordChunks=[];liveRecorder=null;if(indicator)indicator.hidden=true;if(button)button.innerHTML='● <span>Record live session</span>'};
-   liveRecorder.start(1000);if(indicator)indicator.hidden=false;if(button)button.innerHTML='■ <span>Stop recording and save</span>';toast('Recording started')
-  }catch(error){console.warn('Live recording failed',error);toast('Could not start recording on this device.')}
- },
+ async toggleLiveRecording(){if(!liveHostMode||!liveRoom){toast('Only the broadcaster can record this session.');return}const indicator=$('#vq-live-recording-indicator'),button=$('#vq-record-button');if(liveRecorder&&liveRecorder.state==='recording'){liveRecorder.stop();return}if(!window.MediaRecorder){toast('Recording is not supported by this browser.');return}const tracks=[];liveRoom.localParticipant.trackPublications.forEach(pub=>{const track=pub.track?.mediaStreamTrack;if(track&&track.readyState==='live')tracks.push(track)});if(!tracks.length){toast('Camera and microphone are not ready yet.');return}try{const stream=new MediaStream(tracks);liveRecordChunks=[];const types=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];const mime=types.find(type=>MediaRecorder.isTypeSupported(type));liveRecorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);liveRecorder.ondataavailable=e=>{if(e.data?.size)liveRecordChunks.push(e.data)};liveRecorder.onstop=()=>{const blob=new Blob(liveRecordChunks,{type:liveRecorder?.mimeType||'video/webm'});if(blob.size){const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='vantoqe-live-'+new Date().toISOString().replace(/[:.]/g,'-')+'.webm';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('Recording saved')}liveRecordChunks=[];liveRecorder=null;if(indicator)indicator.hidden=true;if(button)button.innerHTML='● <span>Record live session</span>'};liveRecorder.start(1000);if(indicator)indicator.hidden=false;if(button)button.innerHTML='■ <span>Stop recording and save</span>';toast('Recording started')}catch(error){console.warn('Live recording failed',error);toast('Could not start recording on this device.')}},
  confirmEndLive(){if(liveHostMode&&window.confirm('End this live session for everyone?'))ACT.endLive()},
  async sendLiveReaction(d){const emoji=String(d.id||'');if(!liveStreamId||!cloudUser||!['❤️','👏','😂','🔥','😍'].includes(emoji))return;const {error}=await sb.from('live_comments').insert({stream_id:liveStreamId,author_id:cloudUser.id,body:emoji});if(error)toast('Could not send reaction.')}, async endLive(){
   const id=liveStreamId;
@@ -3952,29 +3922,17 @@ document.addEventListener('change',e=>{
     $('#aprev').innerHTML=`<audio controls src="${S.aUrl}" style="width:100%"></audio><span class="sub">${esc(f.name)}</span>`;return;
   }
   if(e.target.id==='vfile'){
-    const f=e.target.files?.[0],er=$('#err');if(!f)return;
-    stopShortCamera();pendingCloudShortFile=null;
-    const videoType=f.type.startsWith('video/')?f.type:({mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime',m4v:'video/x-m4v',3gp:'video/3gpp',3g2:'video/3gpp2'}[(f.name.split('.').pop()||'').toLowerCase()]||'');
-    if(!videoType){if(er)er.textContent='Choose a video file from your gallery.';e.target.value='';return}
+    const f=e.target.files[0],er=$('#err');if(!f)return;stopShortCamera();pendingCloudShortFile=f;
+    if(!['video/mp4','video/webm'].includes(f.type)){pendingCloudShortFile=null;if(er)er.textContent='Choose an MP4 or WebM video.';e.target.value='';return}
     if(f.size>80*1024*1024){if(er)er.textContent='That video is too large. Please choose a smaller one.';e.target.value='';return}
-    const url=URL.createObjectURL(f),preview=document.createElement('video');
-    pendingCloudShortFile=f;S.vUrl=url;S.vDur=1;S.vType=videoType;
-    preview.className='vprev';preview.controls=true;preview.muted=true;preview.playsInline=true;preview.preload='metadata';preview.src=url;
-    const holder=$('#vprev');if(holder)holder.replaceChildren(preview);
-    if(er)er.textContent='Loading video…';
-    preview.onloadedmetadata=()=>{
-      if(preview.duration>1200){if(er)er.textContent='Video too long. Please choose a video under 20 minutes.';pendingCloudShortFile=null;S.vUrl=null;URL.revokeObjectURL(url);e.target.value='';return}
-      S.vDur=Number.isFinite(preview.duration)?preview.duration:1;
-      const durationLabel=$('#short-duration');
-      if(durationLabel){const mins=Math.floor(S.vDur/60),secs=Math.floor(S.vDur%60);durationLabel.textContent=String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0')}
-      if(er)er.textContent='';
-      const next=$('#modal [data-act="shortCaptionStep"]');if(next)next.disabled=false;
+    const url=URL.createObjectURL(f),vv=document.createElement('video');vv.preload='metadata';
+    vv.onloadedmetadata=()=>{
+      if(vv.duration>1200){if(er)er.textContent='Video too long.';URL.revokeObjectURL(url);e.target.value='';return}
+      S.vUrl=url;S.vDur=vv.duration||1;S.vType=f.type;const durationLabel=$('#short-duration');if(durationLabel){const mins=Math.floor(vv.duration/60),secs=Math.floor(vv.duration%60);durationLabel.textContent=String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0')}fileToData(f).then(u=>{if(u)S.vUrl=u});if(er)er.textContent='';
+      $('#vprev').innerHTML=`<video class="vprev" src="${url}" muted playsinline controls></video><span class="sub">${esc(f.name)}</span>`;
     };
-    preview.onerror=()=>{
-      if(er)er.textContent='This video format cannot be previewed in this browser. Try an MP4 video.';
-      pendingCloudShortFile=null;S.vUrl=null;URL.revokeObjectURL(url);e.target.value='';
-    };
-    return;
+    vv.onerror=()=>{if(er)er.textContent='That video can’t be played here. Please choose another.';URL.revokeObjectURL(url);e.target.value=''};
+    vv.src=url;return;
   }
   if(e.target.id!=='file')return;
   const f=e.target.files[0],er=$('#err');if(!f)return;
@@ -4252,7 +4210,7 @@ html.capacitor .top{margin-left:0;margin-right:0}
 .short-tool{display:grid;justify-items:center;gap:4px;color:white;font-size:11px;text-shadow:0 1px 5px #000}
 .short-tool svg{width:42px;height:42px;padding:9px;border-radius:50%;background:#21112fc9}
 .short-gallery,.short-flip{position:absolute;bottom:86px;width:48px;height:48px;border-radius:50%;background:#21112fc9;color:#fff;display:grid;place-items:center;z-index:3}
-.short-gallery{left:28px;cursor:pointer;pointer-events:auto;touch-action:manipulation}.short-flip{right:28px}
+.short-gallery{left:28px}.short-flip{right:28px}
 .short-camera-bottom{position:absolute;bottom:78px;left:0;right:0;display:flex;justify-content:center;align-items:center;z-index:2;pointer-events:none}
 .short-camera-bottom>.short-record-button,.short-camera-bottom>.short-pause-button,.short-camera-bottom>.short-stop-button{pointer-events:auto;touch-action:manipulation;cursor:pointer}
 .short-duration{position:absolute;bottom:76px;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:999px;padding:5px 12px;background:#17101dc9;color:white;font-size:12px}
@@ -4772,13 +4730,6 @@ async function flipShortCamera(){
  shortFacingMode=shortFacingMode==='user'?'environment':'user';
  await startShortCamera();
 }
-document.addEventListener('click',e=>{
- const gallery=e.target.closest('.short-gallery');
- if(!gallery||!$('#modal .short-screen'))return;
- e.preventDefault();
- const input=$('#vfile');
- if(input)input.click();
-},true);
 document.addEventListener('click',e=>{
  const start=e.target.closest('[data-short-record]');
  if(start&&$('#short-camera-stage')){e.preventDefault();beginShortRecording();return}
