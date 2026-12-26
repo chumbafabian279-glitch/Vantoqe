@@ -75,39 +75,6 @@ input,textarea,select{font:inherit;color:inherit}
 .story-orbit.add .story-sphere{background:radial-gradient(circle at 28% 22%,#fff 0 5%,#f6e4b6 20%,#e1503a 65%,#7b2d36 100%);color:#fff}
 .story-orbit.add .story-sphere .plus{font-size:29px;line-height:1;font-weight:400;text-shadow:0 2px 5px rgba(42,33,66,.3);z-index:3}
 .story-orbit:focus-visible .story-sphere{outline:3px solid var(--coral);outline-offset:4px}
-.sthumb{position:relative;flex:none;width:118px;aspect-ratio:9/16;border-radius:22px;overflow:hidden;background:var(--plum);color:#fff;display:block;text-align:left}
-.sthumb img,.sthumb video{width:100%;height:100%;object-fit:cover;display:block}
-.sthumb .sgrad{position:absolute;inset:auto 0 0 0;height:55%;background:linear-gradient(transparent,rgba(0,0,0,.65))}
-.sdur{position:absolute;top:8px;right:8px;font:600 11px var(--mono);background:rgba(0,0,0,.45);padding:2px 7px;border-radius:999px}
-.sby{position:absolute;left:10px;right:10px;bottom:9px;font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.snew{display:grid;place-items:center;align-content:center;gap:8px;background:var(--card);color:var(--ink);border:1.5px dashed var(--line);font-weight:700;font-size:13px;text-align:center}
-#shorts{position:fixed;inset:0;z-index:40;background:#000;color:#fff}
-#shorts[hidden]{display:none}
-.svtop{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:linear-gradient(rgba(0,0,0,.5),transparent)}
-.svtop b{font-family:var(--serif);font-size:22px}
-.svtop .svbtn{color:#fff;background:rgba(0,0,0,.4)}
-.svfeed{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
-.svfeed::-webkit-scrollbar{display:none}
-.sv{position:relative;height:100vh;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;max-width:520px;margin:0 auto}
-.svv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#1B1530}
-.svtap{position:absolute;inset:0;width:100%;height:100%;z-index:1}
-.svgrad{position:absolute;left:0;right:0;bottom:0;height:48%;background:linear-gradient(transparent,rgba(0,0,0,.72));pointer-events:none;z-index:2}
-.svinfo{position:absolute;left:16px;right:84px;bottom:calc(24px + env(safe-area-inset-bottom));z-index:3;display:grid;gap:8px}
-.svinfo .uchip{background:rgba(255,255,255,.92);color:#B8321F}
-.svcap{font-size:16px;line-height:1.35}
-.svtags{opacity:.85;font-size:14px}
-.svfol{border:1.5px solid #fff;border-radius:999px;padding:5px 14px;font-weight:700;font-size:14px;color:#fff}
-.svacts{position:absolute;right:8px;bottom:calc(30px + env(safe-area-inset-bottom));z-index:3;display:grid;gap:12px}
-.svb{display:grid;justify-items:center;gap:2px;font-size:12px;font-weight:700;color:#fff;min-width:56px}
-.svb .svc{width:50px;height:50px;border-radius:50%;background:rgba(0,0,0,.4);display:grid;place-items:center}
-.svb.on .svc{color:#FF7A63}.svb.on svg{fill:currentColor}
-.svbar{position:absolute;left:0;right:0;bottom:0;height:32px;padding-top:14px;box-sizing:border-box;background:transparent;z-index:8;touch-action:none;cursor:pointer}
-.svbar::before{content:'';position:absolute;left:0;right:0;top:14px;height:4px;background:rgba(255,255,255,.38)}
-.svbar i{position:relative;display:block;height:3px;width:0;background:var(--gold);pointer-events:none}
-.sv.speed2x::after{content:'2×';position:absolute;top:18px;left:50%;transform:translateX(-50%);z-index:5;padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-weight:800;font-size:15px;pointer-events:none}
-.sv-heart-pop{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);z-index:6;color:#ff6b82;font-size:76px;text-shadow:0 3px 18px #0008;pointer-events:none;animation:svHeartPop .65s ease-out forwards}
-@keyframes svHeartPop{0%{opacity:0;scale:.35}35%{opacity:1;scale:1.12}100%{opacity:0;scale:1.3}}
-.sv.paused::after{content:'\25B6';position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px;border-radius:50%;background:rgba(0,0,0,.5);display:grid;place-items:center;font-size:30px;z-index:2;pointer-events:none}
 .vprev{width:100%;max-height:320px;border-radius:20px;background:#000}
 
 .audiocard{display:flex;gap:14px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:14px}
@@ -545,7 +512,6 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
  margin-top:8px!important;
 }
 
-/* Match the Home Shorts rail: one sideways-scrolling row */
 .home-swipe-track{
  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch!important;
  gap:12px!important;overflow-x:scroll!important;overflow-y:hidden!important;
@@ -1553,7 +1519,7 @@ function vRelay(id){
   <h2 class="sec mt2" style="font-size:22px">The chain</h2><div class="mt">${chain}</div>${modPanel('relay',r)}`;
 }
 /* long-press menu */
-const LPT={communityComment:'Comment',piece:'Piece',relay:'Piece',layer:'Addition',shared:'Shared post',post:'Post',comment:'Comment',msg:'Message',entry:'Entry',turn:'Turn',role:'Your part',project:'Project',call:'Call',note:'Notification',invite:'Request',collab:'Collaboration',work:'Work',short:'Short',scomment:'Comment'};
+const LPT={communityComment:'Comment',piece:'Piece',relay:'Piece',layer:'Addition',shared:'Shared post',post:'Post',comment:'Comment',msg:'Message',entry:'Entry',turn:'Turn',role:'Your part',project:'Project',call:'Call',note:'Notification',invite:'Request',collab:'Collaboration',work:'Work'};
 function lpOptions(d){
   const O=[],own=!!d.lpOwn,copy=d.copy||'';
   const add=(l,i,a,dd,danger)=>O.push({l,i,a,d:dd||{},danger});
@@ -1576,7 +1542,7 @@ function lpOptions(d){
    case 'invite':add('Withdraw request','trash','withdrawInvite',{id:d.id},1);break;
    case 'collab':add('Remove collaboration','trash','askDel',{kind:'collab',id:d.id},1);break;
    case 'work':{const w=S.posts.find(x=>x.id===d.id);if(!w)break;add(S.saved.has(d.id)?'Unsave':'Save','bookmark','save',{id:d.id});add('Share','share','sharePost',{id:d.id});cp();if(own){add(w.feat?'Unfeature':'Feature','star','featureWork',{id:d.id});add('Edit','pencil','editPost',{id:d.id});add('Delete','trash','askDel',{kind:'post',id:d.id},1)}break}
-   case 'short':add(S.saved.has(d.id)?'Unsave':'Save','bookmark','svSave',{id:d.id});add('Share','share','svShare',{id:d.id});cp();if(own)add('Delete','trash','svDelete',{id:d.id},1);break;
+
    case 'scomment':cp();if(own){add('Edit','pencil','svEditComment',{id:d.id,pid:d.pid});add('Delete','trash','svDelComment',{id:d.id,pid:d.pid},1)}break;
   }
   return O;
@@ -1879,7 +1845,7 @@ function studioItems(){
   const me=ME.h,I=[],tile=(i,k)=>`<span class="anico k-${k}">${ic(i,24)}</span>`;
   const thumbOf=w=>w.img?`<span class="anico pic"><img src="${w.img}" alt=""></span>`:w.art?`<span class="anico pic">${art(w.art)}</span>`:null;
   S.posts.filter(x=>x.by===me).forEach(x=>I.push({t:'post',title:x.title||'Untitled',meta:x.cat+' · '+x.date,thumb:thumbOf(x)||tile('comment','lav'),acts:[{l:'Edit',i:'pencil',a:'editPost',d:{id:x.id},p:1},{l:'Delete',i:'trash',a:'askDel',d:{kind:'post',id:x.id},x:1}]}));
-  S.shorts.filter(x=>x.by===me).forEach(x=>I.push({t:'short',title:x.cap||'Short video',meta:'Short · '+fmtDur(x.dur),thumb:x.clip?`<span class="anico pic"><img src="${CLIPS[x.clip].poster}" alt=""></span>`:tile('play','coral'),acts:[{l:'Edit',i:'pencil',a:'editShort',d:{id:x.id},p:1},{l:'Open',i:'play',a:'openShorts',d:{id:x.id}},{l:'Delete',i:'trash',a:'svDelete',d:{id:x.id},x:1}]}));
+
   const piece=(k,x,thumb)=>{const own=isOwner(k,x),n=mineItems(k,x).length,acts=[];
     acts.push({l:'Open',i:'chev',a:k==='relay'?'openRelay':k==='shared'?'openShared':'openProject',d:{id:x.id},p:!own&&!n});
     if(own)acts.unshift({l:'Edit details',i:'pencil',a:'editPiece',d:{k,id:x.id},p:1});
@@ -1900,7 +1866,7 @@ function studioCard(i){
 }
 function vStudio(){
   const all=studioItems(),f=S.stF||'all';
-  const groups=[['all','All'],['post','Posts'],['short','Shorts'],['piece','Pieces'],['call','Calls'],['entry','Entries'],['comment','Comments']];
+  const groups=[['all','All'],['post','Posts'],['piece','Pieces'],['call','Calls'],['entry','Entries'],['comment','Comments']];
   const cnt=k=>k==='all'?all.length:all.filter(i=>i.t===k).length;
   const cur=cnt(f)?f:'all',list=all.filter(i=>cur==='all'||i.t===cur);
   const chips=groups.filter(g=>g[0]==='all'||cnt(g[0])).map(g=>`<button class="chip" data-act="stFilter" data-id="${g[0]}" aria-pressed="${cur===g[0]}">${g[1]} ${cnt(g[0])}</button>`).join('');
