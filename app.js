@@ -202,22 +202,22 @@ const ICON=document.querySelector('link[rel="icon"]').href;
 function chrome(){
   const r=S.route.name,u=unread();
   const callsBtn=`<button class="ibtn" data-act="tab" data-id="calls" aria-label="Calls" ${['calls','challenge','relay','project','shared'].includes(r)?'aria-current="true"':''}>${ic('briefcase',24)}</button>`;
-  const navItem=(t,cur,u)=>t[0]==='fab'?`<button class="fab" data-act="compose" aria-label="Post your work">${ic('plus',28)}</button>`:`<button class="tab" data-act="tab" data-id="${t[0]}" ${cur===t[0]?'aria-current="page"':''}>${ic(t[2],22)}<span>${t[1]}</span>${t[0]==='activity'&&u?'<span class="dot"></span>':''}</button>`;
+  const navItem=(t,cur,u)=>t[0]==='fab'?`<button class="fab" data-act="compose" aria-label="Post your work">${ic('plus',28)}</button>`:t[0]==='shorts'?`<button class="tab" data-act="openShorts">${ic('play',22)}<span>Shots</span></button>`:`<button class="tab" data-act="tab" data-id="${t[0]}" ${cur===t[0]?'aria-current="page"':''}>${ic(t[2],22)}<span>${t[1]}</span>${t[0]==='activity'&&u?'<span class="dot"></span>':''}</button>`;
   if(!S.activeId){
     $('#top').innerHTML=`<button class="brand" data-act="tab" data-id="home" aria-label="Vantoqe home"><img class="logo-img" src="${ICON}" alt="" width="40" height="40"><span class="wm1">vantoqe</span></button>${callsBtn}<button class="btn ghost sm" data-act="goAuth" data-id="in">Sign in</button><button class="btn sm" data-act="goAuth" data-id="up">Join</button>`;
     const gc=({creator:'explore',challenge:'calls',relay:'calls',project:'calls',shared:'calls'})[r]||r;
-    $('#nav').style.gridTemplateColumns='repeat(3,1fr)';
-    $('#nav').innerHTML=[['home','Home','home'],['explore','Explore','compass'],['fab']].map(t=>navItem(t,gc,0)).join('');
+    $('#nav').style.gridTemplateColumns='repeat(4,1fr)';
+    $('#nav').innerHTML=[['home','Home','home'],['explore','Explore','compass'],['shorts'],['fab']].map(t=>navItem(t,gc,0)).join('');
     return;
   }
   $('#nav').style.gridTemplateColumns='';
   $('#top').innerHTML=`<button class="brand" data-act="tab" data-id="home" aria-label="Vantoqe home"><img class="logo-img" src="${ICON}" alt="" width="40" height="40"><span class="wm1">vantoqe</span></button>
    ${callsBtn}<button data-act="tab" data-id="profile" aria-label="Your profile">${avatar(ME,40)}</button>`;
   const cur=({creator:'explore',challenge:'calls',relay:'calls',project:'calls',shared:'calls',thread:'messages',settings:'profile',saved:'profile'})[r]||r;
-  const T=[['home','Home','home'],['explore','Explore','compass'],['fab'],['activity','Activity','bell'],['messages','Messages','mail'],['profile','Profile','user']];
+  const T=[['home','Home','home'],['explore','Explore','compass'],['shorts'],['fab'],['activity','Activity','bell'],['messages','Messages','mail'],['profile','Profile','user']];
   $('#nav').innerHTML=T.map(t=>navItem(t,cur,u)).join('');
 }
-function render(){S.shorts=[];renderInner();scheduleSave();hideVantoqeLoader();if(S.activeId&&S.route.name==='home')refreshLiveHome(false)}
+function render(){renderInner();scheduleSave();hideVantoqeLoader();if(S.activeId&&S.route.name==='home')refreshLiveHome(false)}
 function renderInner(){
   if(S.auth){$('#top').style.display='none';$('#nav').style.display='none';$('#view').innerHTML=vAuth();return}
   $('#top').style.display='';$('#nav').style.display='';
@@ -369,7 +369,7 @@ function vHome(){
   ${liveHomeSection()}
   
   ${relayTeaser()}
-  
+  ${shortsRail()}
   <hr class="rule" style="margin-top:20px">
   <div class="row between" style="align-items:flex-start"><div><h2 class="sec">Your orbit</h2></div>
    <button class="chip" data-act="filterToggle" aria-expanded="${S.filterOpen}">${ic('filter',18)}${esc(S.filter)}</button></div>
@@ -591,7 +591,7 @@ function vRelay(id){
   <h2 class="sec mt2" style="font-size:22px">The chain</h2><div class="mt">${chain}</div>${modPanel('relay',r)}`;
 }
 /* long-press menu */
-const LPT={relay:'Piece',layer:'Addition',shared:'Shared post',post:'Post',comment:'Comment',msg:'Message',entry:'Entry',turn:'Turn',role:'Your part',project:'Project',call:'Call',note:'Notification',invite:'Request',collab:'Collaboration',work:'Work'};
+const LPT={relay:'Piece',layer:'Addition',shared:'Shared post',post:'Post',comment:'Comment',msg:'Message',entry:'Entry',turn:'Turn',role:'Your part',project:'Project',call:'Call',note:'Notification',invite:'Request',collab:'Collaboration',work:'Work',short:'Short',scomment:'Comment'};
 function lpOptions(d){
   const O=[],own=!!d.lpOwn,copy=d.copy||'';
   const add=(l,i,a,dd,danger)=>O.push({l,i,a,d:dd||{},danger});
@@ -612,7 +612,7 @@ function lpOptions(d){
    case 'invite':add('Withdraw request','trash','withdrawInvite',{id:d.id},1);break;
    case 'collab':add('Remove collaboration','trash','askDel',{kind:'collab',id:d.id},1);break;
    case 'work':{const w=S.posts.find(x=>x.id===d.id);if(!w)break;add(S.saved.has(d.id)?'Unsave':'Save','bookmark','save',{id:d.id});add('Share','share','sharePost',{id:d.id});cp();if(own){add(w.feat?'Unfeature':'Feature','star','featureWork',{id:d.id});add('Edit','pencil','editPost',{id:d.id});add('Delete','trash','askDel',{kind:'post',id:d.id},1)}break}
-
+   case 'short':add(S.saved.has(d.id)?'Unsave':'Save','bookmark','svSave',{id:d.id});add('Share','share','svShare',{id:d.id});cp();if(own)add('Delete','trash','svDelete',{id:d.id},1);break;
    case 'scomment':cp();if(own){add('Edit','pencil','svEditComment',{id:d.id,pid:d.pid});add('Delete','trash','svDelComment',{id:d.id,pid:d.pid},1)}break;
   }
   return O;
@@ -638,9 +638,14 @@ const SV={on:false,muted:true,obs:null};
 const fmtDur=s=>Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
 const posterOf=s=>s.clip?CLIPS[s.clip].poster:'';
 const srcOf=s=>s.clip?`<source src="${CLIPS[s.clip].mp4}" type="video/mp4"><source src="${CLIPS[s.clip].webm}" type="video/webm">`:`<source src="${s.url}" type="${esc(s.type||'video/mp4')}">`;
-function shortThumb(){return ''}
-function shortsRail(){return ''}
-function profileShorts(){return ''}
+function shortThumb(s){
+  return `<button class="sthumb" data-act="openShorts" data-id="${s.id}" aria-label="Watch short by @${esc(s.by)}">${s.clip?`<img src="${posterOf(s)}" alt="">`:`<video src="${s.url}#t=0.1" muted playsinline preload="metadata"></video>`}<span class="sgrad"></span><span class="sdur">${fmtDur(s.dur)}</span><span class="sby">@${esc(s.by)}</span></button>`;
+}
+function shortsRail(){
+  return `<div class="row between mt2"><h2 class="sec">Shots</h2><button class="chip" data-act="openShorts">${ic('play',16)}Watch</button></div>
+  <div class="hrow mt">${S.shorts.map(shortThumb).join('')}</div>`;
+}
+function profileShorts(p){const l=S.shorts.filter(s=>s.by===p.h);return l.length?`<h2 class="sec mt2">Shots</h2><div class="hrow mt">${l.map(shortThumb).join('')}</div>`:''}
 function shortActs(s){
   const liked=S.liked.has(s.id),saved=S.saved.has(s.id),own=!!S.activeId&&s.by===ME.h;
   const b=(act,icn,label,on,aria)=>`<button class="svb ${on?'on':''}" data-act="${act}" data-id="${s.id}" aria-label="${aria}"${on!==null?` aria-pressed="${on}"`:''}><span class="svc">${ic(icn,26)}</span><span>${label}</span></button>`;
@@ -652,8 +657,28 @@ function shortSlide(s){
  const sticker=sm.text?'<div class="sv-published-sticker" style="left:'+Number(sm.position?.x??8)+'%;top:'+Number(sm.position?.y??38)+'%;font-size:'+Number(sm.size??42)+'px">'+esc(sm.text)+'</div>':'';
  return '<section class="sv" id="sv-'+s.id+'" data-id="'+s.id+'" data-lp="short" data-copy="'+esc(s.cap)+'"'+(own?' data-lp-own="1"':'')+'><video class="svv filter-'+esc(s.filter||'none')+'" loop muted playsinline preload="metadata"'+(posterOf(s)?' poster="'+posterOf(s)+'"':'')+'>'+srcOf(s)+'</video>'+text+sticker+(s.glitter?'<div class="sv-published-glitter">✦ · ✧ · ✦</div>':'')+(s.cap?'<div class="sv-published-caption">'+esc(s.cap)+'</div>':'')+'<button class="svtap" data-act="svToggle" aria-label="Play or pause"></button><div class="svgrad"></div><div class="svinfo"><div class="row" style="gap:10px"><button class="uchip" data-act="svCreator" data-id="'+esc(c.h)+'">'+avatar(c,28)+'<span><span class="at">@</span>'+esc(c.h)+'</span></button>'+(own?'':'<button class="svfol" data-act="svFollow" data-id="'+esc(c.h)+'">'+(fol?'Following':'Follow')+'</button>')+'</div><p class="svtags">'+s.tags.map(t=>'#'+esc(t)).join('  ')+'</p></div><div class="svacts">'+shortActs(s)+'</div><div class="svbar"><i></i></div></section>';
 }
-function openShorts(){return}
-function closeShorts(){return}
+function openShorts(startId){
+  if(!S.shorts.length)return;
+  const el=$('#shorts');el.hidden=false;SV.on=true;document.body.style.overflow='hidden';
+  el.innerHTML=`<div class="svtop"><button class="ibtn svbtn" data-act="closeShorts" aria-label="Close">${ic('x',24)}</button><b>Shots</b></div><div class="svfeed" id="svfeed">${S.shorts.map(shortSlide).join('')}</div>`;
+  const feed=$('#svfeed');
+  if(SV.obs)SV.obs.disconnect();
+  SV.obs=new IntersectionObserver(es=>es.forEach(en=>{
+    const v=en.target.querySelector('video');
+    if(en.isIntersecting){v.muted=SV.muted;en.target.classList.remove('paused');const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}
+    else{v.pause();try{v.currentTime=0}catch(e){}}
+  }),{root:feed,threshold:.65});
+  feed.querySelectorAll('.sv').forEach(sl=>{
+    SV.obs.observe(sl);const v=sl.querySelector('video'),bar=sl.querySelector('.svbar i');
+    v.addEventListener('timeupdate',()=>{if(v.duration)bar.style.width=(v.currentTime/v.duration*100)+'%'});
+  });
+  const t=startId&&$('#sv-'+startId);if(t)t.scrollIntoView({block:'start'});
+}
+function closeShorts(){
+  const el=$('#shorts');el.querySelectorAll('video').forEach(v=>v.pause());
+  if(SV.obs){SV.obs.disconnect();SV.obs=null}
+  el.hidden=true;el.innerHTML='';SV.on=false;document.body.style.overflow=$('#modal').classList.contains('on')?'hidden':'';
+}
 function refreshShort(id){const s=S.shorts.find(x=>x.id===id),a=$('#sv-'+id+' .svacts');if(s&&a)a.innerHTML=shortActs(s)}
 function refreshAllShorts(){S.shorts.forEach(s=>refreshShort(s.id))}
 function shareShort(s){
@@ -828,7 +853,7 @@ function vProfile(p){
   <p class="mono mt2" style="color:var(--coral)">Selected work</p><h2 class="h1" style="margin:4px 0 8px;font-size:40px">Portfolio</h2>
   ${cats.length>1?`<div class="chips mt">${['All',...cats].map(c=>`<button class="chip" data-act="pfCat" data-id="${esc(c)}" aria-pressed="${S.pfCat===c}">${esc(c)}</button>`).join('')}</div>`:''}
   <div class="mt">${shown.length?`<div class="grid2">${shown.map(w=>`<button class="work" data-act="viewWork" data-id="${w.id}" data-lp="work" data-copy="${esc((w.title||'')+(w.cap?'. '+w.cap:''))}"${S.activeId&&w.by===ME.h?' data-lp-own="1"':''}><span class="wmd">${media(w)}</span><span>${w.feat?'★ ':''}${esc(w.title||'Untitled')}</span></button>`).join('')}</div>`:`<div class="empty"><div class="ico">${ic('image',30)}</div><h3>${p.me?'Your portfolio starts with one piece.':'Nothing here yet.'}</h3><p>${p.me?'Post your first photograph, painting, or piece of writing. You can feature the best ones.':'Check back soon.'}</p>${p.me?'<button class="btn" data-act="compose">Post your work</button>':''}</div>`}</div>
-  
+  ${profileShorts(p)}
   ${profileProjects(p)}
   ${profileShared(p)}
   ${profileRelays(p)}
@@ -1001,7 +1026,10 @@ function shotStopCleanup(){
  else shotReleaseMedia();
  shotChunks=[];
 }
-function shotStartMenu(){return}
+function shotStartMenu(){
+ shotStopCleanup();
+ openModal('<div class="creation-form shot-create"><p class="eyebrow">VIDEO STORYTELLING</p><h2>Create a Shot</h2><p class="creation-intro">Record a new video or choose one from your gallery.</p><button class="shot-choice" data-act="startShotRecord"><span class="shot-choice-icon">'+ic('camera',26)+'</span><span><b>Record</b><small>Use your phone camera</small></span>'+ic('chev',18)+'</button><button class="shot-choice" data-act="chooseShotUpload"><span class="shot-choice-icon">'+ic('image',26)+'</span><span><b>Upload</b><small>Choose an existing video</small></span>'+ic('chev',18)+'</button><input id="shot-file" type="file" accept="video/mp4,video/webm,video/quicktime" hidden><p class="err" id="err" role="alert"></p></div>');
+}
 function shotDrawCameraFrame(){
  const v=$('#shot-camera-preview'),c=shotCanvas;
  if(c&&v&&v.readyState>=2&&v.videoWidth&&v.videoHeight){
@@ -1114,7 +1142,25 @@ async function shotExportTrim(d){
  }finally{if(raf)cancelAnimationFrame(raf);video.pause();if(music)music.pause();if(rec.state!=='inactive')try{rec.stop()}catch(_){}stream.getTracks().forEach(t=>t.stop());dest.stream.getTracks().forEach(t=>t.stop());try{await audioCtx.close()}catch(_){}}
 }
 function shotOverlayMeta(raw,pos,size){try{const o=JSON.parse(raw);if(o&&typeof o==='object'&&Object.prototype.hasOwnProperty.call(o,'text'))return o}catch(_){}return {text:raw||'',position:pos,size:size}}
-async function shotPublish(){return false}
+async function shotPublish(){
+ const d=S.shotDraft,e=$('#err');if(!d)return;if(d.trimEnd<=d.trimStart){if(e)e.textContent='Choose a valid video section.';return}
+ const b=document.querySelector('[data-act="shotPublish"]');if(b){b.disabled=true;b.textContent='Preparing video…'}let uploadedPath=null;
+ try{
+  const token=await ensureVantoqeSession(),userId=VANTOQE_SESSION?.user?.id;if(!userId)throw new Error('Sign in again before publishing a Shot.');
+  const blob=await shotExportTrim(d);if(blob.size>SHOT_MAX_BYTES)throw new Error('This edited video is larger than the current 50 MB upload limit. Shorten it or use a smaller source video.');
+  const mime=(blob.type||d.type||'video/webm').split(';')[0].toLowerCase(),ext=mime==='video/mp4'?'mp4':mime==='video/quicktime'?'mov':'webm',path=userId+'/'+Date.now()+'-'+(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2))+'.'+ext;
+  if(b)b.textContent='Uploading 0%';await uploadShotToCloud(blob,path,token,(sent,total)=>{if(b)b.textContent='Uploading '+Math.min(100,Math.round(sent/Math.max(1,total)*100))+'%'});
+  uploadedPath=path;if(b)b.textContent='Saving Shot…';
+  const record={creator_id:userId,caption:d.caption||'',media_path:path,tags:[],text_overlay:JSON.stringify({text:d.text||'',position:d.textPosition||{x:8,y:38},size:d.textSize||24}),sticker:JSON.stringify({text:d.sticker||'',position:d.stickerPosition||{x:8,y:38},size:d.stickerSize||42}),filter:d.filter||'none',glitter:!!d.glitter,duration_seconds:Math.round(d.trimEnd-d.trimStart)};
+  const saved=await fetch(VANTOQE_SUPABASE_URL+'/rest/v1/shorts?select=*',{method:'POST',headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(record)});
+  const rows=await saved.json().catch(()=>[]);if(!saved.ok)throw new Error(rows.message||rows.error||'The video uploaded, but its Shot record could not be saved.');
+  const row=rows[0]||record,s={id:row.id,cloudId:row.id,cloudPath:path,by:ME.h,url:shotPublicUrl(path),type:mime,dur:record.duration_seconds,cap:record.caption,tags:[],likes:0,cm:[],textOverlay:record.text_overlay,sticker:record.sticker,filter:record.filter,glitter:record.glitter};
+  S.shorts.unshift(s);S.shotDraft=null;try{URL.revokeObjectURL(d.url);if(d.musicUrl)URL.revokeObjectURL(d.musicUrl)}catch(_){}
+  closeModal();toast('Shot uploaded and published');if(SV.on)closeShorts();render();scheduleSave();openShorts(s.id);
+ }catch(err){if(uploadedPath){try{const t=await ensureVantoqeSession();await fetch(VANTOQE_SUPABASE_URL+'/storage/v1/object/'+VANTOQE_SHOTS_BUCKET+'/'+storagePathUrl(uploadedPath),{method:'DELETE',headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+t}})}catch(_){}}
+  if(e)e.textContent=err.message||'Could not upload this Shot. Check your connection and try again.';if(b){b.disabled=false;b.textContent='Publish Shot'}}
+}
+function storagePathUrl(path){return path.split('/').map(encodeURIComponent).join('/')}
 function shotPublicUrl(path){return VANTOQE_SUPABASE_URL+'/storage/v1/object/public/'+VANTOQE_SHOTS_BUCKET+'/'+storagePathUrl(path)}
 async function uploadShotToCloud(blob,path,token,onProgress){
  const mime=(blob.type||'video/webm').split(';')[0].toLowerCase(),encoded=storagePathUrl(path);
@@ -1122,7 +1168,12 @@ async function uploadShotToCloud(blob,path,token,onProgress){
  const {Upload}=await import('https://esm.sh/tus-js-client@4.3.1'),endpoint=VANTOQE_SUPABASE_URL.replace('.supabase.co','.storage.supabase.co')+'/storage/v1/upload/resumable';
  await new Promise((resolve,reject)=>{const up=new Upload(blob,{endpoint,retryDelays:[0,1000,3000,5000,10000,20000],headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+token,'x-upsert':'false'},uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,metadata:{bucketName:VANTOQE_SHOTS_BUCKET,objectName:path,contentType:mime,cacheControl:'3600'},chunkSize:6*1024*1024,onError:reject,onProgress:(a,b)=>onProgress&&onProgress(a,b),onSuccess:resolve});up.findPreviousUploads().then(old=>{if(old.length)up.resumeFromPreviousUpload(old[0]);up.start()}).catch(reject)});
 }
-async function loadCloudShorts(){S.shorts=[];return false}
+async function loadCloudShorts(){
+ try{const url=VANTOQE_SUPABASE_URL+'/rest/v1/shorts?select=id,creator_id,caption,media_path,tags,created_at,text_overlay,sticker,filter,glitter,duration_seconds,profiles(username,display_name,avatar_path)&order=created_at.desc&limit=100',r=await fetch(url,{headers:{apikey:VANTOQE_STORAGE_KEY}});if(!r.ok)return false;
+  const rows=await r.json(),cloud=rows.map(row=>{const p=Array.isArray(row.profiles)?row.profiles[0]:row.profiles,u=p?.username||row.creator_id;return {id:row.id,cloudId:row.id,cloudPath:row.media_path,by:u,url:shotPublicUrl(row.media_path),type:(row.media_path||'').endsWith('.mp4')?'video/mp4':(row.media_path||'').endsWith('.mov')?'video/quicktime':'video/webm',dur:Number(row.duration_seconds)||0,cap:row.caption||'',tags:row.tags||[],likes:0,cm:[],textOverlay:row.text_overlay||'',sticker:row.sticker||'',filter:row.filter||'none',glitter:!!row.glitter,createdAt:row.created_at,creatorName:p?.display_name||u,avatarPath:p?.avatar_path||null}});
+  const ids=new Set(cloud.map(x=>x.id)),local=S.shorts.filter(x=>!x.cloudId&&!ids.has(x.id));S.shorts=[...cloud,...local];if(BOOTED){if(SV.on){const feed=$('#svfeed'),at=feed?feed.scrollTop:0;openShorts();const next=$('#svfeed');if(next)next.scrollTop=at}else render()}return true;
+ }catch(e){console.warn('Cloud Shots could not be loaded',e);return false}
+}
 function shotCancel(){const d=S.shotDraft;S.shotDraft=null;shotStopCleanup();if(d)try{URL.revokeObjectURL(d.url);if(d.musicUrl)URL.revokeObjectURL(d.musicUrl)}catch(_){}closeModal()}
 document.addEventListener('input',e=>{
  if(e.target.id==='shot-trim-start'&&S.shotDraft){S.shotDraft.trimStart=Math.min(Number(e.target.value),S.shotDraft.trimEnd-.2);const v=$('#shot-preview');if(v)v.currentTime=S.shotDraft.trimStart;const t=document.querySelector('.shot-trim .sub');if(t)t.textContent=shotFormat(S.shotDraft.trimStart)+' – '+shotFormat(S.shotDraft.trimEnd)}
@@ -1176,7 +1227,7 @@ const ACT={
   S.posts.unshift(p);S.fileUrl=null;closeModal();toast('Published');go({name:'home'});
  },
  callsTab(d){S.callsTab=d.id;render()},
- openShorts(){return},
+ openShorts(d){openShorts(d&&d.id)},
  closeShorts(){closeShorts()},
  svToggle(d,b){const v=b.parentElement.querySelector('video');if(v.paused){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});b.parentElement.classList.remove('paused')}else{v.pause();b.parentElement.classList.add('paused')}},
  svMute(){SV.muted=!SV.muted;document.querySelectorAll('#shorts video').forEach(v=>v.muted=SV.muted);refreshAllShorts()},
