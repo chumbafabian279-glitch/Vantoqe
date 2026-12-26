@@ -4622,9 +4622,9 @@ async function exportShortWithEffects(file){
   if(!audioTracks.length&&typeof video.captureStream==='function'){
    try{audioTracks.push(...video.captureStream().getAudioTracks())}catch(_){}
   }
-  const stream=new MediaStream([...canvasStream.getVideoTracks(),...audioTracks]);
+  mediaStream=new MediaStream([...canvasStream.getVideoTracks(),...audioTracks]);
   const mime=['video/webm;codecs=vp8,opus','video/webm;codecs=vp8','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t))||'';
-  recorder=new MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:700000,audioBitsPerSecond:96000});
+  recorder=new MediaRecorder(mediaStream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:700000,audioBitsPerSecond:96000});
   const chunks=[];
   recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
   const stopped=new Promise(resolve=>{recorder.onstop=resolve});
