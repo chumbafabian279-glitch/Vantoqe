@@ -33,6 +33,8 @@ jobs:
           java-version: '21'
       - name: Install dependencies
         run: npm install
+      - name: Check JavaScript syntax
+        run: node --check app.js
       - name: Prepare web assets
         run: npm run mobile:prepare
       - name: Generate Android project
