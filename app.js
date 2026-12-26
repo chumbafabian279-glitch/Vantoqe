@@ -148,7 +148,7 @@ function rebuildShadows(){
 function activate(a){saveSession();a.loggedIn=true;loadSession(a);rebuildShadows();S.auth=null;render();window.scrollTo(0,0)}
 function notifyAcct(h,text,go){const a=acctOf(h);if(a)a.data.notes.unshift({id:'n'+Date.now()+Math.random(),t:'info',text,from:ME.h,go,unread:1,ago:'now'})}
 function deliver(h,t,id){const a=acctOf(h);if(!a)return;let th=a.data.threads.find(x=>x.h===ME.h);if(!th){th={h:ME.h,msgs:[]};a.data.threads.unshift(th)}th.msgs.push({id,me:0,t});notifyAcct(h,`${ME.n} sent you a message.`)}
-const GATE={startShared:'start a shared post',shMode:'edit this post',suggestEdit:'suggest an edit',startProject:'start a collab project',takeRole:'join a collab project',svLike:'like shorts',svSave:'save shorts',svFollow:'follow creators',addShortComment:'comment on shorts',svShare:'share shorts',like:'like posts',save:'save posts',saveW:'save posts',addComment:'comment on posts',follow:'follow creators',pfollow:'follow creators',startThread:'send messages',invite:'collaborate with creators',compose:'post your work',respond:'respond to calls',newCall:'publish a call',join:'join challenges',vote:'vote in challenges',sharePost:'share posts',share:'share portfolios',editProfile:'edit your profile',findMsg:'send messages',sendMsg:'send messages',toggleAdmin:'use admin tools',startRelay:'start a piece',addTurn:'add to a piece',shareRelay:'share pieces'};
+const GATE={newShot:'create a Shot',startShared:'start a shared post',shMode:'edit this post',suggestEdit:'suggest an edit',startProject:'start a collab project',takeRole:'join a collab project',svLike:'like shorts',svSave:'save shorts',svFollow:'follow creators',addShortComment:'comment on shorts',svShare:'share shorts',like:'like posts',save:'save posts',saveW:'save posts',addComment:'comment on posts',follow:'follow creators',pfollow:'follow creators',startThread:'send messages',invite:'collaborate with creators',compose:'post your work',respond:'respond to calls',newCall:'publish a call',join:'join challenges',vote:'vote in challenges',sharePost:'share posts',share:'share portfolios',editProfile:'edit your profile',findMsg:'send messages',sendMsg:'send messages',toggleAdmin:'use admin tools',startRelay:'start a piece',addTurn:'add to a piece',shareRelay:'share pieces'};
 function enterGuest(){
   Object.assign(ME,{h:'',n:'',bio:'',sp:['Creator'],link:'',img:null,f:0});
   const g=freshData();SESSION_KEYS.forEach(k=>S[k]=g[k]);S.notes=[];
@@ -642,7 +642,7 @@ function shortThumb(s){
   return `<button class="sthumb" data-act="openShorts" data-id="${s.id}" aria-label="Watch short by @${esc(s.by)}">${s.clip?`<img src="${posterOf(s)}" alt="">`:`<video src="${s.url}#t=0.1" muted playsinline preload="metadata"></video>`}<span class="sgrad"></span><span class="sdur">${fmtDur(s.dur)}</span><span class="sby">@${esc(s.by)}</span></button>`;
 }
 function shortsRail(){
-  return `<div class="row between mt2"><h2 class="sec">Shots</h2><button class="chip" data-act="openShorts">${ic('play',16)}Watch</button></div>
+  return `<div class="row between mt2"><h2 class="sec">Shots</h2><div class="row" style="gap:8px"><button class="chip" data-act="newShot">${ic('plus',16)}Create</button><button class="chip" data-act="openShorts">${ic('play',16)}Watch</button></div></div>
   <div class="hrow mt">${S.shorts.map(shortThumb).join('')}</div>`;
 }
 function profileShorts(p){const l=S.shorts.filter(s=>s.by===p.h);return l.length?`<h2 class="sec mt2">Shots</h2><div class="hrow mt">${l.map(shortThumb).join('')}</div>`:''}
@@ -890,6 +890,10 @@ function creationMenu(){
         <span class="create-icon post-icon">${ic('image',25)}</span>
         <span class="create-copy"><b>Create a post</b><small>Share a photo, artwork or writing</small></span><span class="create-arrow">${ic('chev',18)}</span>
       </button>
+      <button class="create-option" data-act="newShot">
+        <span class="create-icon short-icon">${ic('play',25)}</span>
+        <span class="create-copy"><b>Create a Shot</b><small>Record, edit and share a video</small></span><span class="create-arrow">${ic('chev',18)}</span>
+      </button>
       <button class="create-option" data-act="goLive">
         <span class="create-icon live-icon">${ic('volume',25)}</span>
         <span class="create-copy"><b>Go live</b><small>Broadcast to your audience</small></span><span class="create-arrow">${ic('chev',18)}</span>
@@ -1011,7 +1015,7 @@ async function joinLiveSession(id){try{const payload=await vantoqeLiveApi('join'
 /* Vantoqe Shots — clean recording, editing and publishing flow */
 const SHOT_MAX_SECONDS=1200,SHOT_MAX_BYTES=50*1024*1024;
 let shotRecorder=null,shotCameraStream=null,shotAudioTrack=null,shotRecordStream=null,shotCanvas=null,shotDrawRaf=0;
-let shotChunks=[],shotStartedAt=0,shotElapsed=0,shotClock=null,shotPausedAt=0,shotPausedTotal=0,shotDiscardOnStop=false,shotFacingMode='user';
+let shotChunks=[],shotClips=[],shotClipDurations=[],shotClipPreviewUrl=null,shotStartedAt=0,shotElapsed=0,shotClock=null,shotPausedAt=0,shotPausedTotal=0,shotDiscardOnStop=false,shotFacingMode='user';
 function shotFormat(n){n=Math.max(0,Math.floor(n||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
 function shotReleaseMedia(){
  if(shotDrawRaf)cancelAnimationFrame(shotDrawRaf);shotDrawRaf=0;
@@ -1027,7 +1031,7 @@ function shotStopCleanup(){
  shotChunks=[];
 }
 function shotStartMenu(){
- shotStopCleanup();
+ shotStopCleanup();shotClips=[];shotClipDurations=[];if(shotClipPreviewUrl){URL.revokeObjectURL(shotClipPreviewUrl);shotClipPreviewUrl=null}
  openModal('<div class="creation-form shot-create"><p class="eyebrow">VIDEO STORYTELLING</p><h2>Create a Shot</h2><p class="creation-intro">Record a new video or choose one from your gallery.</p><button class="shot-choice" data-act="startShotRecord"><span class="shot-choice-icon">'+ic('camera',26)+'</span><span><b>Record</b><small>Use your phone camera</small></span>'+ic('chev',18)+'</button><button class="shot-choice" data-act="chooseShotUpload"><span class="shot-choice-icon">'+ic('image',26)+'</span><span><b>Upload</b><small>Choose an existing video</small></span>'+ic('chev',18)+'</button><input id="shot-file" type="file" accept="video/mp4,video/webm,video/quicktime" hidden><p class="err" id="err" role="alert"></p></div>');
 }
 function shotDrawCameraFrame(){
@@ -1059,18 +1063,67 @@ async function shotStartRecording(){
    const blob=new Blob(shotChunks,{type:rec.mimeType||'video/webm'}),duration=Math.min(SHOT_MAX_SECONDS,Math.max(1,Math.round((Date.now()-shotStartedAt-shotPausedTotal)/1000))),discard=shotDiscardOnStop;
    shotRecorder=null;shotChunks=[];shotReleaseMedia();if(discard)return;
    if(!blob.size){toast('No video was recorded. Please try again.');return}
-   S.shotDraft={blob,url:URL.createObjectURL(blob),type:blob.type||'video/webm',duration,caption:'',text:'',sticker:'',textPosition:{x:8,y:38},stickerPosition:{x:8,y:38},textSize:24,stickerSize:42,filter:'none',glitter:false,trimStart:0,trimEnd:duration,musicUrl:'',musicName:'',originalVolume:100,musicVolume:70};
-   shotRenderEditor();
+   shotClips.push(blob);shotClipDurations.push(duration);shotClipReview();
   };
   rec.start(1000);shotDrawCameraFrame();
   shotClock=setInterval(()=>{
    if(!shotRecorder||shotRecorder.state==='inactive')return;
    if(shotRecorder.state==='recording')shotElapsed=(Date.now()-shotStartedAt-shotPausedTotal)/1000;
    const t=$('#shot-record-time');if(t)t.textContent=shotFormat(shotElapsed);
-   if(shotElapsed>=SHOT_MAX_SECONDS){toast('Video too long.');shotStopRecording()}
+   if(shotClipDurations.reduce((a,b)=>a+b,0)+shotElapsed>=SHOT_MAX_SECONDS){toast('Video too long.');shotStopRecording()}
   },250);
  }catch(e){shotReleaseMedia();shotRecorder=null;const er=$('#err');if(er)er.textContent=e.message||'Camera and microphone permission is needed to record.'}
 }
+function shotClipReview(){
+ const total=shotClipDurations.reduce((a,b)=>a+b,0),last=shotClips[shotClips.length-1];
+ if(shotClipPreviewUrl){URL.revokeObjectURL(shotClipPreviewUrl);shotClipPreviewUrl=null}
+ const preview=last?(shotClipPreviewUrl=URL.createObjectURL(last)):'';
+ openModal('<div class="shot-clip-review"><p class="eyebrow">VIDEO STORYTELLING</p><h2>Your Shot clips</h2><p class="sub">'+shotClips.length+' clip'+(shotClips.length===1?'':'s')+' · '+shotFormat(total)+' total</p>'+(preview?'<video class="shot-clip-preview" src="'+preview+'" controls playsinline></video>':'<div class="shot-clip-empty">Record your first clip to begin.</div>')+'<div class="shot-clip-actions">'+(total<SHOT_MAX_SECONDS?'<button class="btn ghost" data-act="addShotClip">Add another clip</button>':'')+(shotClips.length?'<button class="btn ghost" data-act="deleteLastShotClip">Delete last clip</button>':'')+'<button class="btn lift" data-act="continueShotClips" '+(!shotClips.length?'disabled':'')+'>Preview and edit</button></div><button class="btn ghost block" data-act="cancelShotClipFlow">Cancel</button><p class="err" id="err" role="alert"></p></div>');
+}
+function shotAddClip(){if(shotClipDurations.reduce((a,b)=>a+b,0)>=SHOT_MAX_SECONDS){toast('Video too long.');return}shotStartRecording()}
+function shotDeleteLastClip(){if(!shotClips.length)return;shotClips.pop();shotClipDurations.pop();shotClipReview()}
+async function shotCombineClips(clips){
+ if(clips.length===1)return clips[0];
+ if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw new Error('This device cannot combine video clips. Update Android System WebView and try again.');
+ const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1280;
+ const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Video editing is unavailable on this device.');
+ const stream=canvas.captureStream(30),AudioCtx=window.AudioContext||window.webkitAudioContext;
+ let audioCtx=null,destination=null,recorder=null,raf=0;
+ if(AudioCtx){audioCtx=new AudioCtx();destination=audioCtx.createMediaStreamDestination();destination.stream.getAudioTracks().forEach(t=>stream.addTrack(t));await audioCtx.resume()}
+ const mime=['video/webm;codecs=vp8,opus','video/webm;codecs=vp8','video/webm','video/mp4'].find(x=>MediaRecorder.isTypeSupported(x))||'';
+ const parts=[];
+ try{
+  recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:850000,audioBitsPerSecond:96000}:{videoBitsPerSecond:850000,audioBitsPerSecond:96000});
+  recorder.ondataavailable=e=>{if(e.data?.size)parts.push(e.data)};
+  const stopped=new Promise(resolve=>recorder.onstop=()=>resolve(new Blob(parts,{type:recorder.mimeType||mime||'video/webm'})));
+  recorder.start(1000);
+  for(const clip of clips){
+   const url=URL.createObjectURL(clip),video=document.createElement('video');video.preload='auto';video.playsInline=true;video.src=url;
+   await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('A recorded clip could not be opened.'))});
+   let source=null;if(audioCtx&&destination){try{source=audioCtx.createMediaElementSource(video);source.connect(destination)}catch(_){}}
+   const ended=new Promise((resolve,reject)=>{video.onended=resolve;video.onerror=()=>reject(new Error('A recorded clip could not be played.'))});
+   const draw=()=>{if(video.readyState>=2&&video.videoWidth&&video.videoHeight){const scale=Math.max(canvas.width/video.videoWidth,canvas.height/video.videoHeight),w=canvas.width/scale,h=canvas.height/scale;ctx.drawImage(video,(video.videoWidth-w)/2,(video.videoHeight-h)/2,w,h,0,0,canvas.width,canvas.height)}if(!video.ended)raf=requestAnimationFrame(draw)};
+   await video.play();draw();await ended;if(raf)cancelAnimationFrame(raf);raf=0;
+   try{source?.disconnect()}catch(_){}video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(url);
+  }
+  recorder.stop();const blob=await stopped;if(!blob.size)throw new Error('The clips could not be combined. Please try again.');return blob;
+ }finally{
+  if(raf)cancelAnimationFrame(raf);if(recorder&&recorder.state!=='inactive')try{recorder.stop()}catch(_){}
+  stream.getTracks().forEach(t=>t.stop());if(destination)destination.stream.getTracks().forEach(t=>t.stop());if(audioCtx)try{await audioCtx.close()}catch(_){}
+ }
+}
+async function shotContinueClips(){
+ if(!shotClips.length)return;
+ const button=$('[data-act="continueShotClips"]'),err=$('#err');if(button){button.disabled=true;button.textContent='Combining clips…'}
+ try{
+  const blob=await shotCombineClips(shotClips);if(blob.size>SHOT_MAX_BYTES)throw new Error('The combined video is larger than the 50 MB upload limit. Record shorter clips.');
+  const type=blob.type||shotClips[0].type||'video/webm',duration=shotClipDurations.reduce((a,b)=>a+b,0),url=URL.createObjectURL(blob);
+  if(shotClipPreviewUrl){URL.revokeObjectURL(shotClipPreviewUrl);shotClipPreviewUrl=null}
+  S.shotDraft={blob,url,type,duration,caption:'',text:'',sticker:'',textPosition:{x:8,y:38},stickerPosition:{x:8,y:38},textSize:24,stickerSize:42,filter:'none',glitter:false,trimStart:0,trimEnd:duration,musicUrl:'',musicName:'',originalVolume:100,musicVolume:70};
+  shotClips=[];shotClipDurations=[];shotRenderEditor();
+ }catch(e){if(err)err.textContent=e.message||'Could not combine clips.';if(button){button.disabled=false;button.textContent='Preview and edit'}}
+}
+function shotCancelClipFlow(){shotClips=[];shotClipDurations=[];if(shotClipPreviewUrl){URL.revokeObjectURL(shotClipPreviewUrl);shotClipPreviewUrl=null}closeModal()}
 function shotPauseRecording(){if(shotRecorder?.state==='recording'){shotPausedAt=Date.now();shotRecorder.pause();const b=document.querySelector('[data-act="pauseShotRecord"]');if(b){b.dataset.act='resumeShotRecord';b.textContent='Resume'}}}
 function shotResumeRecording(){if(shotRecorder?.state==='paused'){shotPausedTotal+=Date.now()-shotPausedAt;shotPausedAt=0;shotRecorder.resume();const b=document.querySelector('[data-act="resumeShotRecord"]');if(b){b.dataset.act='pauseShotRecord';b.textContent='Pause'}}}
 function shotStopRecording(){if(!shotRecorder||shotRecorder.state==='inactive')return;if(shotRecorder.state==='paused'&&shotPausedAt){shotPausedTotal+=Date.now()-shotPausedAt;shotPausedAt=0}if(shotClock){clearInterval(shotClock);shotClock=null}shotRecorder.stop()}
@@ -1174,7 +1227,7 @@ async function loadCloudShorts(){
   const ids=new Set(cloud.map(x=>x.id)),local=S.shorts.filter(x=>!x.cloudId&&!ids.has(x.id));S.shorts=[...cloud,...local];if(BOOTED){if(SV.on){const feed=$('#svfeed'),at=feed?feed.scrollTop:0;openShorts();const next=$('#svfeed');if(next)next.scrollTop=at}else render()}return true;
  }catch(e){console.warn('Cloud Shots could not be loaded',e);return false}
 }
-function shotCancel(){const d=S.shotDraft;S.shotDraft=null;shotStopCleanup();if(d)try{URL.revokeObjectURL(d.url);if(d.musicUrl)URL.revokeObjectURL(d.musicUrl)}catch(_){}closeModal()}
+function shotCancel(){const d=S.shotDraft;S.shotDraft=null;shotStopCleanup();shotClips=[];shotClipDurations=[];if(shotClipPreviewUrl){URL.revokeObjectURL(shotClipPreviewUrl);shotClipPreviewUrl=null}if(d)try{URL.revokeObjectURL(d.url);if(d.musicUrl)URL.revokeObjectURL(d.musicUrl)}catch(_){}closeModal()}
 document.addEventListener('input',e=>{
  if(e.target.id==='shot-trim-start'&&S.shotDraft){S.shotDraft.trimStart=Math.min(Number(e.target.value),S.shotDraft.trimEnd-.2);const v=$('#shot-preview');if(v)v.currentTime=S.shotDraft.trimStart;const t=document.querySelector('.shot-trim .sub');if(t)t.textContent=shotFormat(S.shotDraft.trimStart)+' – '+shotFormat(S.shotDraft.trimEnd)}
  if(e.target.id==='shot-trim-end'&&S.shotDraft){S.shotDraft.trimEnd=Math.max(Number(e.target.value),S.shotDraft.trimStart+.2);const t=document.querySelector('.shot-trim .sub');if(t)t.textContent=shotFormat(S.shotDraft.trimStart)+' – '+shotFormat(S.shotDraft.trimEnd)}
@@ -1227,6 +1280,22 @@ const ACT={
   S.posts.unshift(p);S.fileUrl=null;closeModal();toast('Published');go({name:'home'});
  },
  callsTab(d){S.callsTab=d.id;render()},
+ newShot(){shotStartMenu()},
+ startShotRecord(){shotStartRecording()},
+ chooseShotUpload(){const input=$('#shot-file');if(input)input.click()},
+ pauseShotRecord(){shotPauseRecording()},
+ resumeShotRecord(){shotResumeRecording()},
+ stopShotRecord(){shotStopRecording()},
+ cancelShotRecord(){shotCancelRecording()},
+ flipShotCamera(){shotFlipCamera()},
+ addShotClip(){shotAddClip()},
+ deleteLastShotClip(){shotDeleteLastClip()},
+ continueShotClips(){shotContinueClips()},
+ cancelShotClipFlow(){shotCancelClipFlow()},
+ shotTool(d){shotOpenTool(d.id)},
+ shotApplyTool(d){shotApply(d.id)},
+ shotPublish(){shotPublish()},
+ shotCancel(){shotCancel()},
  openShorts(d){openShorts(d&&d.id)},
  closeShorts(){closeShorts()},
  svToggle(d,b){const v=b.parentElement.querySelector('video');if(v.paused){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});b.parentElement.classList.remove('paused')}else{v.pause();b.parentElement.classList.add('paused')}},
