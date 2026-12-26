@@ -3188,11 +3188,14 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   const el=$('#live-list');if(!el||!sb)return;
   const {data,error}=await sb.from('live_streams').select('id,title,audience,started_at,host_id').eq('status','live').order('started_at',{ascending:false}).limit(30);
   if(error){el.innerHTML='<p class="sub">Live sessions could not be loaded right now.</p>';return}
-  if(!data?.length){el.innerHTML='<div class="empty"><div class="ico">'+ic('video',26)+'</div><h3>No one is live right now.</h3><p>When creators go live, they will appear here.</p></div>';return}
-  const ids=[...new Set(data.map(x=>x.host_id))];
+  const {data:followRows}=await sb.from('follows').select('following_id').eq('follower_id',cloudUser.id);
+  const followedIds=new Set((followRows||[]).map(x=>x.following_id));
+  const visible=data.filter(x=>x.host_id===cloudUser.id||x.audience==='public'||followedIds.has(x.host_id));
+  if(!visible.length){el.innerHTML='<div class="empty"><div class="ico">'+ic('video',26)+'</div><h3>No one is live right now.</h3><p>Public live sessions and sessions from creators you follow will appear here.</p></div>';return}
+  const ids=[...new Set(visible.map(x=>x.host_id))];
   const {data:people}=await sb.from('profiles').select('id,username,display_name,avatar_path').in('id',ids);
   const byId=new Map((people||[]).map(p=>[p.id,p]));
-  el.innerHTML=data.map(s=>{
+  el.innerHTML=visible.map(s=>{
    const p=byId.get(s.host_id),name=p?.display_name||p?.username||'Creator';
    const avatarUrl=p?.avatar_path?sb.storage.from('vantoqe-avatars').getPublicUrl(p.avatar_path).data.publicUrl:'';
    return '<button class="lpb" style="align-items:center" data-act="joinLive" data-id="'+esc(s.id)+'"><span class="av" style="width:40px;height:40px;flex:none">'+(avatarUrl?'<img src="'+esc(avatarUrl)+'" alt="" style="width:100%;height:100%;object-fit:cover">':ic('user',20))+'</span><span style="flex:1;text-align:left"><b>'+esc(name)+'</b><small style="display:block;color:var(--muted)">'+esc(s.title)+' · '+(s.audience==='public'?'Public':'Followers')+'</small></span><span class="pill coral">LIVE</span></button>';
@@ -3201,17 +3204,18 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
  async liveStartForm(){
   if(!cloudUser||!sb){promptJoin('start a live session');return}
   const {data:p}=await sb.from('profiles').select('live_public_approved').eq('id',cloudUser.id).maybeSingle();
-  const audienceOptions=p?.live_public_approved?'<option value="public">Everyone</option><option value="followers">Followers only</option>':'<option value="followers">Followers only</option>';
+  const audienceOptions='<option value="public">Everyone</option><option value="followers" selected>Followers only</option>';
   openModal(`<div class="creation-screen live-screen">
     <div class="creation-screen-head"><button class="creation-back" data-act="compose" aria-label="Back">${ic('chev',23)}</button><h2>Go live</h2><button class="creation-close" data-act="closeModal" aria-label="Close">${ic('x',23)}</button></div>
     <div class="live-broadcast-art"><span class="live-badge"><i></i> LIVE</span><div class="live-tower">${ic('volume',100)}</div><div class="live-wave live-wave-one"></div><div class="live-wave live-wave-two"></div></div>
     <div class="creation-field live-title-field"><label for="live-title">Live title</label><input id="live-title" maxlength="100" placeholder="What’s happening?"><small class="field-count"><span id="live-title-count">0</span>/100</small></div>
     <div class="creation-field"><label for="live-audience">Audience</label><div class="category-select-wrap"><span>${ic('users',22)}</span><select id="live-audience">${audienceOptions}</select></div></div>
-    <div class="live-privacy-note">${ic('check',25)}<span>${p?.live_public_approved?'Your live stream can be public and seen by everyone on Vantoqe.':'Your live stream will be visible to your followers.'}</span></div>
+    <div class="live-privacy-note" id="live-audience-note">${ic('check',25)}<span>Your live stream will be visible to your followers.</span></div>
     <p class="err" id="live-error" role="alert"></p>
     <button class="btn block lift creation-submit" data-act="startLive">${ic('volume',22)} Start live</button>
   </div>`);
   $('#live-title').addEventListener('input',e=>$('#live-title-count').textContent=e.target.value.length);
+  $('#live-audience').addEventListener('change',e=>{const note=$('#live-audience-note');if(note)note.querySelector('span').textContent=e.target.value==='public'?'Anyone on Vantoqe can find and watch your live session.':'Only people who follow you can watch your live session.';});
  },
  async startLive(){
   const title=$('#live-title')?.value.trim(),audience=$('#live-audience')?.value||'followers',err=$('#live-error');
