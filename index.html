@@ -3204,7 +3204,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   if(!title){if(err)err.textContent='Add a title first.';return}
   if(!sb||!cloudUser){if(err)err.textContent='Sign in to start a live session.';return}
   const {data,error}=await sb.functions.invoke('vantoqe-live',{body:{action:'start',title,audience}});
-  if(error||data?.error){if(err)err.textContent=data?.error||'Live service is not ready yet.';return}
+  if(error||data?.error){const detail=data?.error||error?.message||error?.context?.statusText||'The live service could not be reached. Check your connection and try again.';if(err)err.textContent=detail;console.warn('Vantoqe live start request failed',{message:error?.message,status:error?.context?.status,dataError:data?.error});return}
   await openLiveRoom(data,true);
  },
  async joinLive(d){
