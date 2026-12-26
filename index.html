@@ -2847,11 +2847,11 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   openModal(`<div class="creation-screen short-screen">
     <div class="creation-screen-head"><button class="creation-back" data-act="compose" aria-label="Back">${ic('chev',23)}</button><h2>Create a Short</h2><button class="creation-close" data-act="closeModal" aria-label="Close">${ic('x',23)}</button></div>
     <div class="short-camera-stage" id="short-camera-stage">
-      <div id="vprev" class="short-camera-placeholder"><span class="short-camera-play">${ic('play',34)}</span><b>Choose a video</b><small>Vertical video · up to 10 minutes</small></div>
+      <div id="vprev" class="short-camera-placeholder"><span class="short-camera-play">${ic('play',34)}</span><b>Choose a video</b></div>
       <div class="short-tools"><div class="short-tool">${ic('shapes',24)}<span>Filters</span></div><div class="short-tool">${ic('music',24)}<span>Music</span></div><div class="short-tool">${ic('book',24)}<span>Text</span></div><div class="short-tool">${ic('star',24)}<span>Stickers</span></div></div>
       <label class="short-gallery" for="vfile" aria-label="Choose video from gallery">${ic('image',24)}</label>
       <input id="vfile" type="file" accept="video/mp4,video/webm">
-      <div class="short-camera-bottom"><span class="short-duration" id="short-duration">00:00 / 10:00</span><span class="short-record-button" aria-hidden="true"></span><span class="short-flip">${ic('back',23)}</span></div>
+      <div class="short-camera-bottom"><span class="short-duration" id="short-duration">00:00</span><span class="short-record-button" aria-hidden="true"></span><span class="short-flip">${ic('back',23)}</span></div>
       <div class="short-speed"><span>0.5×</span><b>1×</b><span>2×</span></div>
     </div>
     <div class="short-caption-field"><label for="v-cap">Caption</label><textarea id="v-cap" maxlength="200" placeholder="Say something about your Short…"></textarea></div>
@@ -3893,8 +3893,8 @@ document.addEventListener('change',e=>{
     if(f.size>80*1024*1024){if(er)er.textContent='That video is too large. Please choose a smaller one.';e.target.value='';return}
     const url=URL.createObjectURL(f),vv=document.createElement('video');vv.preload='metadata';
     vv.onloadedmetadata=()=>{
-      if(vv.duration>600){if(er)er.textContent='That video is too long. Shorts can be up to 10 minutes.';URL.revokeObjectURL(url);e.target.value='';return}
-      S.vUrl=url;S.vDur=vv.duration||1;S.vType=f.type;fileToData(f).then(u=>{if(u)S.vUrl=u});if(er)er.textContent='';
+      if(vv.duration>1200){if(er)er.textContent='Video too long.';URL.revokeObjectURL(url);e.target.value='';return}
+      S.vUrl=url;S.vDur=vv.duration||1;S.vType=f.type;const durationLabel=$('#short-duration');if(durationLabel){const mins=Math.floor(vv.duration/60),secs=Math.floor(vv.duration%60);durationLabel.textContent=String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0')}fileToData(f).then(u=>{if(u)S.vUrl=u});if(er)er.textContent='';
       $('#vprev').innerHTML=`<video class="vprev" src="${url}" muted playsinline controls></video><span class="sub">${esc(f.name)}</span>`;
     };
     vv.onerror=()=>{if(er)er.textContent='That video can’t be played here. Please choose another.';URL.revokeObjectURL(url);e.target.value=''};
