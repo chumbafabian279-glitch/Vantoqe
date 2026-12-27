@@ -2666,10 +2666,11 @@ async function loadCloudFollows(){
  const q=await sb.from('follows').select('following_id').eq('follower_id',cloudUser.id);
  if(q.error){console.warn('Could not load followed creators',q.error.message);return}
  const ids=[...new Set((q.data||[]).map(x=>x.following_id).filter(Boolean))];
- if(!ids.length){S.following=new Set();return}
- const p=await sb.from('profiles').select('username').in('id',ids);
- if(p.error){console.warn('Could not load followed creator names',p.error.message);return}
- S.following=new Set((p.data||[]).map(x=>x.username).filter(Boolean));
+ if(!ids.length){S.following=new Set()}else{
+  const p=await sb.from('profiles').select('username').in('id',ids);
+  if(p.error){console.warn('Could not load followed creator names',p.error.message);return}
+  S.following=new Set((p.data||[]).map(x=>x.username).filter(Boolean));
+ }
  const pending=await sb.from('follow_requests').select('target_id').eq('requester_id',cloudUser.id).eq('status','pending');
  if(!pending.error){const targets=(pending.data||[]).map(x=>x.target_id);const names=targets.length?await sb.from('profiles').select('username').in('id',targets):{data:[]};S.followRequestsOut=new Set((names.data||[]).map(x=>x.username).filter(Boolean));}
 }
@@ -2822,11 +2823,12 @@ const ACT={
  vantoqeReportStatus(d){vantoqeReportStatus(d)},
  creator(d){if(!person(d.id)){toast('This account is no longer available.');return}go(d.id===ME.h?{name:'profile'}:{name:'creator',id:d.id},true)},
  async follow(d){
-  const on=!S.following.has(d.id);
+  const on=!S.following.has(d.id),requested=!!S.followRequestsOut?.has(d.id);
   if(cloudUser&&sb){
    try{
     const target=await relayUserId(d.id);
     if(!target){toast('Creator not found.');return}
+    if(on&&requested){const cancel=await sb.from('follow_requests').delete().eq('requester_id',cloudUser.id).eq('target_id',target);if(cancel.error){toast('Could not cancel follow request.');return}S.followRequestsOut.delete(d.id);toast('Follow request cancelled');render();return}
     let q;if(on){const r=await sb.rpc('vantoqe_follow_request',{p_target_id:target});if(r.error){toast('Could not follow this account: '+r.error.message);return}if(r.data==='requested'){S.followRequestsOut.add(d.id);toast('Follow request sent');render();return}}else{q=await sb.from('follows').delete().eq('follower_id',cloudUser.id).eq('following_id',target);if(q.error){toast('Could not update follow: '+q.error.message);return}S.followRequestsOut.delete(d.id)}
    }catch(err){toast('Could not update follow: '+(err.message||'Please try again.'));return}
   }
