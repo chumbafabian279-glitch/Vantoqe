@@ -1097,7 +1097,7 @@ const ICON=document.querySelector('link[rel="icon"]').href;
 function chrome(){
   const r=S.route.name,u=unread();
   const callsBtn=`<button class="ibtn" data-act="tab" data-id="calls" aria-label="Calls" ${['calls','challenge','relay','project','shared','studio'].includes(r)?'aria-current="true"':''}>${ic('briefcase',24)}</button>`;
-  const navItem=(t,cur,u)=>t[0]==='fab'?`<button class="fab" data-act="addMenu" aria-label="Create">${ic('plus',28)}</button>`:t[0]==='shorts'?`<button class="tab" data-act="openShorts">${ic('play',22)}<span>Shorts</span></button>`:`<button class="tab" data-act="tab" data-id="${t[0]}" ${cur===t[0]?'aria-current="page"':''}>${ic(t[2],22)}<span>${t[1]}</span>${t[0]==='activity'&&u?'<span class="activity-count">'+(u>99?'99+':u)+'</span>':''}</button>`;
+  const navItem=(t,cur,u)=>t[0]==='fab'?`<button class="fab" data-act="addMenu" aria-label="Create">${ic('plus',28)}</button>`:t[0]==='shorts'?`<button class="tab" data-act="openShorts">${ic('play',22)}<span>Shorts</span></button>`:`<button class="tab" data-act="tab" data-id="${t[0]}" ${cur===t[0]?'aria-current="page"':''}>${ic(t[2],22)}<span>${t[1]}</span>${t[0]==='activity'&&u?'<span class="activity-count" aria-label="'+u+' unread notifications">'+(u>99?'99+':u)+'</span>':''}</button>`;
   if(!S.activeId){
     $('#top').innerHTML=`<button class="brand" data-act="tab" data-id="home" aria-label="Vantoqe home"><img class="logo-img" src="${ICON}" alt="" width="40" height="40"><span class="wm1">vantoqe</span></button>${callsBtn}<button class="btn ghost sm" data-act="goAuth" data-id="in">Sign in</button><button class="btn sm" data-act="goAuth" data-id="up">Join</button>`;
     const gc=({creator:'explore',challenge:'calls',relay:'calls',project:'calls',shared:'calls'})[r]||r;
@@ -4894,7 +4894,7 @@ html.capacitor .top{margin-left:0;margin-right:0}
 .activity-route .top,.activity-route .nav{background:#09090b;border-color:#242229;color:#f5f3fa}
 .activity-route .tab{color:#a5a1ad}
 .activity-route .tab[aria-current=page]{background:#21172f;color:#c9a7ff}
-.activity-route .activity-count{position:absolute;top:1px;right:50%;transform:translateX(25px);min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:#8b5cf6;color:#fff;border:2px solid #09090b;font:700 9px/13px var(--sans);text-align:center}
+.activity-route .activity-count{position:absolute;top:-7px;left:calc(50% + 5px);right:auto;transform:none;min-width:19px;height:19px;padding:0 4px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#8b5cf6;color:#fff;border:2px solid #09090b;font:700 9px/1 var(--sans);text-align:center;white-space:nowrap;box-shadow:0 2px 8px #0008}
 .activity-screen{margin:0 -20px;padding:26px 20px 38px;min-height:calc(100dvh - 126px);background:#050505;color:#f5f3fa}
 .activity-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 20px}
 .activity-head h1{font-size:32px;line-height:1.08;letter-spacing:-.035em;font-weight:800;color:#fff}
