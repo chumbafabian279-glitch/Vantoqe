@@ -989,7 +989,7 @@ const CATART={'Photography':'sun','Digital art':'waves','Painting & drawing':'ar
 
 const S={
   route:{name:'home'},stack:[],privacy:{account:'Public',messages:'Everyone',profile:'Everyone',activity:true},followRequestsOut:new Set(),
-  filter:'All work',filterOpen:false,liked:new Set(),saved:new Set(),openC:new Set(),
+  filter:'All work',filterOpen:false,liked:new Set(),saved:new Set(),openC:new Set(),mutedUsers:new Set(),notInterestedPosts:new Set(),
   following:new Set(),q:'',cat:'All',callsTab:'open',pay:'All',chTab:'entries',
   admin:false,myVotes:new Set(),badges:[],collabs:[],responded:new Set(),deletedCalls:new Set(),file:null,fileUrl:null,pfCat:'All',
   posts:[],
@@ -1021,9 +1021,9 @@ function deviceAccountRows(){
  if(cloudUser&&!rows.some(a=>a.id===cloudUser.id))rows.unshift({id:cloudUser.id,h:ME.h,n:ME.n,img:ME.img});
  return rows;
 }
-const SESSION_KEYS=['following','myVotes','badges','collabs','liked','saved','openC','responded','threads','notes','admin','invites'];
+const SESSION_KEYS=['following','myVotes','badges','collabs','liked','saved','openC','responded','threads','notes','admin','invites','mutedUsers','notInterestedPosts'];
 const snapshot=()=>{const d={};SESSION_KEYS.forEach(k=>d[k]=S[k]);return d};
-const freshData=()=>({following:new Set(),myVotes:new Set(),badges:[],collabs:[],liked:new Set(),saved:new Set(),openC:new Set(),responded:new Set(),threads:[],notes:[{id:'n'+Date.now(),t:'info',text:'Welcome to Vantoqe. Post your first piece to start your portfolio.',unread:1,ago:'now'}],admin:false,invites:[]});
+const freshData=()=>({following:new Set(),myVotes:new Set(),badges:[],collabs:[],liked:new Set(),saved:new Set(),openC:new Set(),responded:new Set(),threads:[],notes:[{id:'n'+Date.now(),t:'info',text:'Welcome to Vantoqe. Post your first piece to start your portfolio.',unread:1,ago:'now'}],admin:false,invites:[],mutedUsers:new Set(),notInterestedPosts:new Set()});
 S.invites=[];
 S.accounts=[];S.activeId=null;S.auth=null;
 S.posts.forEach(p=>p.cm.forEach((m,i)=>{if(!m.id)m.id=p.id+'c'+i}));S.threads.forEach(t=>t.msgs.forEach((m,i)=>{if(!m.id)m.id='m'+i}));
@@ -1031,7 +1031,7 @@ const acctOf=h=>S.accounts.find(a=>a.h===h&&a.id!==S.activeId);
 const computeF=h=>S.accounts.filter(a=>a.id!==S.activeId&&a.h!==h&&a.data.following.has(h)).length;
 function saveSession(){const a=S.accounts.find(x=>x.id===S.activeId);if(!a)return;a.data=snapshot();a.profile={n:ME.n,bio:ME.bio,sp:ME.sp,link:ME.link,img:ME.img||null,avatarPath:ME.avatarPath||null}}
 function loadSession(a){
-  SESSION_KEYS.forEach(k=>S[k]=a.data[k]);S.activeId=a.id;
+  const defaults=freshData();SESSION_KEYS.forEach(k=>S[k]=a.data[k]??defaults[k]);S.activeId=a.id;
   Object.assign(ME,{h:a.h,n:a.profile.n,bio:a.profile.bio,sp:a.profile.sp,link:a.profile.link,img:a.profile.img,avatarPath:a.profile.avatarPath||null,f:computeF(a.h)});
   Object.assign(S,{route:{name:'home'},stack:[],q:'',cat:'All',filter:'All work',filterOpen:false,pay:'All',callsTab:'open',chTab:'entries',pfCat:'All'});
 }
@@ -1262,7 +1262,7 @@ function postCard(p){
   const c=person(p.by),liked=S.liked.has(p.id),saved=S.saved.has(p.id),open=S.openC.has(p.id);
   const tag='';
   return `<article class="card post" data-lp="post" data-id="${p.id}" data-copy="${esc((p.title?p.title+'. ':'')+(p.text||p.cap||''))}"${c.me?' data-lp-own="1"':''}>
-  <div class="ph"><button class="who" data-act="creator" data-id="${c.h}">${avatar(c,46)}<span class="wt"><b>${nm(c)}</b><span class="hd"><span class="hl">@${c.h}</span> · ${esc(p.date)}</span></span></button><span class="ph-right">${tag}${S.activeId&&!c.me?'<button class="btn sm ph-follow '+(S.following.has(c.h)?'following':'')+'" data-act="follow" data-id="'+c.h+'">'+(S.following.has(c.h)?'Following':'Follow')+'</button>':''}</span></div>
+  <div class="ph"><button class="who" data-act="creator" data-id="${c.h}">${avatar(c,46)}<span class="wt"><b>${nm(c)}</b><span class="hd"><span class="hl">@${c.h}</span> · ${esc(p.date)}</span></span></button><span class="ph-right">${tag}${S.activeId&&!c.me?'<button class="btn sm ph-follow '+(S.following.has(c.h)?'following':'')+'" data-act="follow" data-id="'+c.h+'">'+(S.following.has(c.h)?'Following':'Follow')+'</button>':''}<button class="post-more" data-act="postMenu" data-id="${esc(p.id)}" aria-label="Post options" aria-haspopup="dialog">${ic('more-vertical',22)}</button></span></div>
   <div class="media">${media(p)}</div>
   <div class="acts">
    <button class="act" data-act="like" data-id="${p.id}" aria-pressed="${liked}" aria-label="Like">${ic('heart')}${p.likes}</button>
@@ -1306,7 +1306,7 @@ function diversifyShorts(items){
  return out;
 }
 function vHome(){
-  const list=shuffleCopy(S.posts.filter(p=>S.filter==='All work'||p.cat===S.filter),'home:'+S.filter);
+  const list=shuffleCopy(S.posts.filter(p=>(S.filter==='All work'||p.cat===S.filter)&&!S.mutedUsers.has(p.by)&&!S.notInterestedPosts.has(p.id)),'home:'+S.filter);
   const mixed=list.map(postCard);
   const feedSections=[];
   mixed.forEach((post,i)=>{
@@ -2872,6 +2872,15 @@ async function openLiveRoom(payload,isHost){
  liveChannel=sb.channel('live-reactions-'+liveStreamId).on('postgres_changes',{event:'INSERT',schema:'public',table:'live_reactions',filter:'stream_id=eq.'+liveStreamId},payload=>appendReaction(payload.new)).subscribe((status,error)=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Live reaction updates unavailable:',error?.message||status)});
 }
 const ACT={
+ postMenu(d){
+  const p=S.posts.find(x=>String(x.id)===String(d.id));if(!p)return;
+  if(!S.activeId)return promptJoin('manage post options');
+  if(p.by===ME.h){openModal('<h2>Your post</h2><div class="post-menu-list"><button class="post-menu-item" data-act="editPost" data-id="'+esc(p.id)+'">'+ic('pencil',21)+'<span>Edit post</span></button><button class="post-menu-item danger" data-act="askDel" data-kind="post" data-id="'+esc(p.id)+'">'+ic('trash',21)+'<span>Delete post</span></button></div>');return}
+  const muted=S.mutedUsers.has(p.by);
+  openModal('<h2>Post options</h2><div class="post-menu-list"><button class="post-menu-item" data-act="notInterested" data-id="'+esc(p.id)+'">'+ic('eye-off',21)+'<span>Not interested</span></button><button class="post-menu-item" data-act="toggleMute" data-id="'+esc(p.by)+'">'+ic(muted?'volume-2':'volume-x',21)+'<span>'+(muted?'Unmute account':'Mute account')+'</span></button><button class="post-menu-item danger" data-act="vantoqeBlockPrompt" data-id="'+esc(p.by)+'">'+ic('ban',21)+'<span>Block account</span></button><button class="post-menu-item danger" data-act="vantoqeReportContent" data-type="post" data-id="'+esc(p.id)+'" data-owner="'+esc(p.authorId||'')+'">'+ic('flag',21)+'<span>Report post</span></button></div>');
+ },
+ notInterested(d){if(!S.notInterestedPosts.has(d.id))S.notInterestedPosts.add(d.id);closeModal();scheduleSave();scheduleCloudSave();toast('You’ll see less like this');render()},
+ toggleMute(d){const on=!S.mutedUsers.has(d.id);on?S.mutedUsers.add(d.id):S.mutedUsers.delete(d.id);closeModal();scheduleSave();scheduleCloudSave();toast(on?'Account muted':'Account unmuted');render()},
  togglePassword(){
   const input=$('#a-pass'),button=$('.password-toggle');if(!input||!button)return;
   const show=input.type==='password';input.type=show?'text':'password';
