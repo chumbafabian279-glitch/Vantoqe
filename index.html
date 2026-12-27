@@ -142,6 +142,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .antx{display:grid;gap:4px;min-width:0;line-height:1.35;font-size:16px}
 .ant{font:600 11.5px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
 .anch{color:var(--mut);display:grid;place-items:center;width:28px}
+.an-actions{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;padding-left:68px;flex-wrap:wrap}
 .anact{grid-column:1/-1;display:flex;gap:8px;padding-left:68px;margin-top:2px}
 .achips{display:flex;gap:8px;overflow-x:auto;margin:14px -20px 4px;padding:2px 20px 6px;scrollbar-width:none}
 .achips::-webkit-scrollbar{display:none}
@@ -881,6 +882,17 @@ async function vantoqeBlockAccount(handle){if(!cloudUser||!sb)return toast('Sign
 function vantoqeBlockPrompt(handle){if(!cloudUser||!sb)return toast('Sign in to block an account.');vantoqeSafetyModal('Block @'+handle+'?','They will no longer be able to message, follow, or interact with you. You will not see each other’s posts, Shorts, or stories. Existing follow connections will be removed.','<button class="btn block" data-act="vantoqeConfirmBlock" data-id="'+handle+'">Block account</button><button class="btn ghost block" data-act="closeModal">Cancel</button>');}
 async function vantoqeBlockedList(){if(!cloudUser||!sb)return;const q=await sb.from('user_blocks').select('blocked_id').eq('blocker_id',cloudUser.id);if(q.error)return toast('Could not load blocked accounts.');const ids=(q.data||[]).map(x=>x.blocked_id),p=ids.length?await sb.from('profiles').select('id,username,display_name').in('id',ids):{data:[]};openModal('<h2>Blocked accounts</h2><p class="sub">Only you can see this list.</p><div class="gap mt">'+((p.data||[]).map(x=>'<div class="row between"><span><b>@'+x.username+'</b><small class="sub">'+(x.display_name||'')+'</small></span><button class="btn sm ghost" data-act="vantoqeUnblock" data-id="'+x.id+'">Unblock</button></div>').join('')||'<p class="sub">You have not blocked anyone.</p>')+'</div>');}
 async function vantoqeFollowRequests(){if(!cloudUser||!sb)return toast('Sign in to view follow requests.');const q=await sb.from('follow_requests').select('requester_id,created_at').eq('target_id',cloudUser.id).eq('status','pending').order('created_at',{ascending:false});if(q.error)return toast('Could not load follow requests.');const ids=(q.data||[]).map(x=>x.requester_id);const p=ids.length?await sb.from('profiles').select('id,username,display_name,avatar_path').in('id',ids):{data:[]};const names=new Map((p.data||[]).map(x=>[x.id,x]));const rows=(q.data||[]).map(x=>{const u=names.get(x.requester_id);return '<div class="row between"><span><b>@'+esc(u?.username||'creator')+'</b><small class="sub">'+esc(u?.display_name||'')+'</small></span><span class="row"><button class="btn sm" data-act="vantoqeDecideFollowRequest" data-id="'+x.requester_id+'" data-accept="true">Accept</button><button class="btn sm ghost" data-act="vantoqeDecideFollowRequest" data-id="'+x.requester_id+'" data-accept="false">Decline</button></span></div>'}).join('');openModal('<h2>Follow requests</h2><p class="sub">Approve people before they can follow your private account.</p><div class="gap mt">'+(rows||'<p class="sub">No pending requests.</p>')+'</div>');}
+async function vantoqeDecideActivityFollowRequest(d){
+ if(!cloudUser||!sb)return toast('Sign in to manage follow requests.');
+ const accept=d.accept==='true',q=await sb.rpc('vantoqe_decide_follow_request',{p_requester_id:d.id,p_accept:accept});
+ if(q.error)return toast('Could not update request: '+q.error.message);
+ if(!q.data)return toast('This request is no longer pending.');
+ if(d.note)await sb.from('notifications').update({is_read:true}).eq('id',d.note).eq('recipient_id',cloudUser.id);
+ const note=S.notes.find(x=>String(x.id)===String(d.note));
+ if(note){note.pending=false;note.unread=0;note.status=accept?'Accepted':'Declined';}
+ toast(accept?'Follow request accepted':'Follow request declined');
+ render();
+}
 async function vantoqeDecideFollowRequest(d){const accept=d.accept==='true';const q=await sb.rpc('vantoqe_decide_follow_request',{p_requester_id:d.id,p_accept:accept});if(q.error)return toast('Could not update request: '+q.error.message);if(!q.data)return toast('This request is no longer pending.');toast(accept?'Follow request accepted':'Follow request declined');await vantoqeFollowRequests();}
 async function vantoqeUnblock(d){const q=await sb.from('user_blocks').delete().eq('blocker_id',cloudUser.id).eq('blocked_id',d.id);if(q.error)return toast('Could not unblock this account.');vantoqeBlockedIds.delete(d.id);closeModal();toast('Account unblocked');await loadCloudPosts();await loadCloudShorts();await loadCloudStories();await loadCloudMessaging();render();}
 async function vantoqeModerationQueue(){if(!cloudUser||!vantoqeIsAdmin)return toast('Owner access only.');const q=await sb.from('content_reports').select('*').order('created_at',{ascending:false}).limit(200);if(q.error)return toast('Could not load reports.');const ids=[...new Set((q.data||[]).map(x=>x.reporter_id).filter(Boolean))],p=ids.length?await sb.from('profiles').select('id,username').in('id',ids):{data:[]},names=new Map((p.data||[]).map(x=>[x.id,x.username]));openModal('<h2>Moderation reports</h2><p class="sub">Private owner-only queue · '+q.data.length+' reports</p><div class="gap mt">'+(q.data.map(x=>'<article class="card pcard" style="margin:0"><div class="row between"><b>'+x.content_type+' report</b><span class="pill">'+x.status+'</span></div><p class="sub">From @'+(names.get(x.reporter_id)||'unknown')+' · '+new Date(x.created_at).toLocaleString()+'</p><p><b>'+x.reason+'</b></p><p class="sub">'+(x.details||'No extra details')+'</p><p class="hd">Target ID: '+x.content_id+'</p><div class="row wrap mt"><button class="btn sm" data-act="vantoqeReportStatus" data-id="'+x.id+'" data-status="resolved">Resolve</button><button class="btn sm ghost" data-act="vantoqeReportStatus" data-id="'+x.id+'" data-status="dismissed">Dismiss</button></div></article>').join('')||'<p class="sub">No reports yet.</p>')+'</div>');}
@@ -1927,7 +1939,7 @@ function vChallenge(id){
 /* activity + messages */
 function noteKind(n){
   const t=(n.text||'').toLowerCase(),type=n.notificationType||'';
-  if(type==='collaboration_request'||type==='collaboration_response'||n.pending||/invited you to collaborate|collaboration request|photo and poem/.test(t))return {i:'users',k:'mint',g:'req'};
+  if(type==='follow_request'||type==='collaboration_request'||type==='collaboration_response'||n.pending||/invited you to collaborate|collaboration request|photo and poem/.test(t))return {i:'users',k:'mint',g:'req'};
   if(type==='message'||/message/.test(t))return {i:'mail',k:'mint',g:'msg'};
   if(type==='follow'||/following you/.test(t))return {i:'users',k:'coral',g:'ppl'};
   if(type==='like'||/liked/.test(t))return {i:'heart',k:'coral',g:'ppl'};
@@ -1947,7 +1959,8 @@ function noteCard(n){
   const k=noteKind(n),q=n.from&&person(n.from),ago=n.ago==='now'?'Just now':n.ago+' ago';
   const lead=q?`<span class="anav">${avatar(q,54)}<span class="anb k-${k.k}">${ic(k.i,13)}</span></span>`:`<span class="anav"><span class="anico k-${k.k}">${ic(k.i,24)}</span></span>`;
   const main=`${lead}<span class="antx"><span>${noteText(n)}</span><span class="ant">${ago}${n.status?' · '+esc(n.status):''}</span></span>`;
-  return `<article class="an${n.unread?' new':''}" data-lp="note" data-id="${esc(n.id)}" data-copy="${esc(n.text)}" data-lp-del="1"><button class="anmain" data-act="goNote" data-id="${esc(n.id)}">${main}</button><span class="anch">${ic('chev',20)}</span></article>`;
+  const followActions=n.notificationType==='follow_request'&&n.pending?'<div class="an-actions"><button class="btn sm" data-act="vantoqeDecideActivityFollowRequest" data-id="'+esc(n.targetId||'')+'" data-note="'+esc(n.id)+'" data-accept="true">Accept</button><button class="btn sm ghost" data-act="vantoqeDecideActivityFollowRequest" data-id="'+esc(n.targetId||'')+'" data-note="'+esc(n.id)+'" data-accept="false">Decline</button></div>':'';
+  return `<article class="an${n.unread?' new':''}" data-lp="note" data-id="${esc(n.id)}" data-copy="${esc(n.text)}" data-lp-del="1"><button class="anmain" data-act="goNote" data-id="${esc(n.id)}">${main}</button><span class="anch">${ic('chev',20)}</span>${followActions}</article>`;
 }
 /* the Edit hub: everything you've posted, with edit, delete and add */
 function studioItems(){
@@ -2594,7 +2607,7 @@ async function createRelayNotification(recipientId,message,targetId,type='relay_
  const q=await sb.from('notifications').insert({recipient_id:recipientId,actor_id:cloudUser.id,notification_type:type,message,target_type:'relay',target_id:targetId});
  if(q.error)console.warn('Relay notification could not be saved',q.error.message);
 }
-async function loadCloudRelayNotifications(){
+async async function loadCloudRelayNotifications(){
  if(!sb||!cloudUser)return;
  const q=await sb.from('notifications').select('id,actor_id,message,target_id,target_type,notification_type,is_read,created_at').eq('recipient_id',cloudUser.id).order('created_at',{ascending:false}).limit(100);
  if(q.error){console.warn('Could not load activity notifications',q.error.message);return}
@@ -2603,7 +2616,10 @@ async function loadCloudRelayNotifications(){
  (p.data||[]).forEach(profile=>{const img=profile.avatar_path?sb.storage.from('vantoqe-avatars').getPublicUrl(profile.avatar_path).data.publicUrl:null;cloudActivityPeople.set(profile.username,{h:profile.username,n:profile.display_name||profile.username,sp:profile.creative_categories||['Creator'],bio:profile.bio||'',link:profile.website||'',img,f:0})});
  S.notes=S.notes.filter(n=>!cloudRelayNotificationIds.has(n.id));
  const ago=x=>{const m=Math.max(0,Math.floor((Date.now()-new Date(x).getTime())/60000));return m<1?'now':m<60?m+'m':m<1440?Math.floor(m/60)+'h':Math.floor(m/1440)+'d'};
- const mapped=(q.data||[]).map(x=>({id:x.id,t:'info',notificationType:x.notification_type,targetType:x.target_type,targetId:x.target_id,text:x.message,from:handles.get(x.actor_id)||null,go:{name:x.notification_type==='message'?'thread':'notification',id:x.target_id||x.id},unread:x.is_read?0:1,ago:ago(x.created_at)}));
+ const followIds=(q.data||[]).filter(x=>x.notification_type==='follow_request').map(x=>x.actor_id).filter(Boolean);
+ const followRows=followIds.length?await sb.from('follow_requests').select('requester_id,status').eq('target_id',cloudUser.id).in('requester_id',followIds):{data:[]};
+ const followStatus=new Map((followRows.data||[]).map(x=>[x.requester_id,x.status]));
+ const mapped=(q.data||[]).map(x=>({id:x.id,t:'info',notificationType:x.notification_type,targetType:x.target_type,targetId:x.target_id,text:x.message,from:handles.get(x.actor_id)||null,go:{name:x.notification_type==='message'?'thread':'notification',id:x.target_id||x.id},pending:x.notification_type==='follow_request'&&followStatus.get(x.actor_id)==='pending',unread:x.is_read?0:1,ago:ago(x.created_at)}));
  cloudRelayNotificationIds=new Set(mapped.map(x=>x.id));S.notes=[...mapped,...S.notes];
 }
 let cloudRelayIds=new Set();
@@ -2821,6 +2837,7 @@ const ACT={
  vantoqeBlockedList(){vantoqeBlockedList()},
  vantoqeFollowRequests(){vantoqeFollowRequests()},
  vantoqeDecideFollowRequest(d){vantoqeDecideFollowRequest(d)},
+ vantoqeDecideActivityFollowRequest(d){vantoqeDecideActivityFollowRequest(d)},
  vantoqeModerationQueue(){vantoqeModerationQueue()},
  vantoqeReportStatus(d){vantoqeReportStatus(d)},
  creator(d){if(!person(d.id)){toast('This account is no longer available.');return}go(d.id===ME.h?{name:'profile'}:{name:'creator',id:d.id},true)},
