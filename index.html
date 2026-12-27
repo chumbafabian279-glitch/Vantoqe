@@ -2607,7 +2607,7 @@ async function createRelayNotification(recipientId,message,targetId,type='relay_
  const q=await sb.from('notifications').insert({recipient_id:recipientId,actor_id:cloudUser.id,notification_type:type,message,target_type:'relay',target_id:targetId});
  if(q.error)console.warn('Relay notification could not be saved',q.error.message);
 }
-async async function loadCloudRelayNotifications(){
+async function loadCloudRelayNotifications(){
  if(!sb||!cloudUser)return;
  const q=await sb.from('notifications').select('id,actor_id,message,target_id,target_type,notification_type,is_read,created_at').eq('recipient_id',cloudUser.id).order('created_at',{ascending:false}).limit(100);
  if(q.error){console.warn('Could not load activity notifications',q.error.message);return}
