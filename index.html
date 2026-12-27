@@ -2670,7 +2670,8 @@ async function loadCloudFollows(){
 }
 async function finishCloudSignIn(user,meta={}){
  if(!user)return;
- cloudUser=user;\n await vantoqeLoadSafety();
+ cloudUser=user;
+ await vantoqeLoadSafety();
  const md={...(user.user_metadata||{}),...meta};
  let username=String(md.username||md.user_name||md.preferred_username||'').toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,30);
  if(username.length<3)username='creator_'+user.id.replace(/-/g,'').slice(0,8);
@@ -2804,7 +2805,16 @@ const ACT={
  privacyPage(){go({name:'privacy'},true)},
  privacySet(d){const key=d.key;if(!['account','messages','profile','activity'].includes(key))return;S.privacy=S.privacy||{account:'Public',messages:'Everyone',profile:'Everyone',activity:true};S.privacy[key]=key==='activity'?d.id==='On':d.id;render();if(cloudUser&&sb){scheduleCloudSave();toast('Saved')}else{scheduleSave();toast('Saved')}},
  back(){returnHomeAndShuffle()},
- vantoqeReportAccount(d){const id=vantoqeProfileId(d.id).then(id=>{if(!id)return toast('Could not find that account.');vantoqeReportModal('account',id,id)})},\n vantoqeReportContent(d){vantoqeReportModal(d.type,d.id,d.owner)},\n vantoqeSubmitReport(d){vantoqeSubmitReport(d)},\n vantoqeBlockPrompt(d){vantoqeBlockPrompt(d.id)},\n vantoqeConfirmBlock(d){vantoqeBlockAccount(d.id)},\n vantoqeUnblock(d){vantoqeUnblock(d)},\n vantoqeBlockedList(){vantoqeBlockedList()},\n vantoqeModerationQueue(){vantoqeModerationQueue()},\n vantoqeReportStatus(d){vantoqeReportStatus(d)},\n creator(d){if(!person(d.id)){toast('This account is no longer available.');return}go(d.id===ME.h?{name:'profile'}:{name:'creator',id:d.id},true)},
+ vantoqeReportAccount(d){const id=vantoqeProfileId(d.id).then(id=>{if(!id)return toast('Could not find that account.');vantoqeReportModal('account',id,id)})},
+ vantoqeReportContent(d){vantoqeReportModal(d.type,d.id,d.owner)},
+ vantoqeSubmitReport(d){vantoqeSubmitReport(d)},
+ vantoqeBlockPrompt(d){vantoqeBlockPrompt(d.id)},
+ vantoqeConfirmBlock(d){vantoqeBlockAccount(d.id)},
+ vantoqeUnblock(d){vantoqeUnblock(d)},
+ vantoqeBlockedList(){vantoqeBlockedList()},
+ vantoqeModerationQueue(){vantoqeModerationQueue()},
+ vantoqeReportStatus(d){vantoqeReportStatus(d)},
+ creator(d){if(!person(d.id)){toast('This account is no longer available.');return}go(d.id===ME.h?{name:'profile'}:{name:'creator',id:d.id},true)},
  async follow(d){
   const on=!S.following.has(d.id);
   if(cloudUser&&sb){
