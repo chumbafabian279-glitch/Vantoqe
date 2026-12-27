@@ -104,6 +104,9 @@ function art(a,alt){
 const ME={h:'chumbafabian',n:'chumbafabian',sp:['Creator'],bio:'Making room for good work.',f:0,link:'',me:true};
 const PPL=[];
 const person=h=>(S.activeId&&h===ME.h)?ME:PPL.find(p=>p.h===h);
+const accountByHandle=h=>S.accounts.find(x=>x.h===h&&x.id!==S.activeId);
+const creatorHasBlockedViewer=h=>{const owner=accountByHandle(h);return !!(owner&&owner.data?.blockedUsers?.has(ME.h))};
+const postHiddenByBlock=p=>!!(S.activeId&&p&&p.by!==ME.h&&creatorHasBlockedViewer(p.by));
 const CATS=['Photography','Digital art','Painting & drawing','Creative writing','Graphic design','Objects & craft'];
 const PAL=[['#F6E4B6','#E1503A','#3F2B63'],['#D9D0EA','#2336B8','#2A2142'],['#CFE6D8','#F5CB5C','#3F2B63'],['#F4C9BA','#7A4B8C','#2A2142']];
 const CATART={'Photography':'sun','Digital art':'waves','Painting & drawing':'arch','Creative writing':'type','Graphic design':'grid','Other':'portrait'};
@@ -128,8 +131,9 @@ const followingOf=h=>{if(h===ME.h)return PPL.filter(x=>S.following.has(x.h));con
 
 /* accounts: several people can use the app on one device */
 const SESSION_KEYS=['following','myVotes','badges','collabs','liked','saved','openC','responded','threads','notes','admin','invites'];
-const snapshot=()=>{const d={};SESSION_KEYS.forEach(k=>d[k]=S[k]);return d};
-const freshData=()=>({following:new Set(),myVotes:new Set(),badges:[],collabs:[],liked:new Set(),saved:new Set(),openC:new Set(),responded:new Set(),threads:[],notes:[{id:'n'+Date.now(),t:'info',text:'Welcome to Vantoqe. Post your first piece to start your portfolio.',unread:1,ago:'now'}],admin:false,invites:[]});
+const MENU_SESSION_KEYS=['blockedUsers','mutedUsers','notInterestedPosts','menuReports'];
+const snapshot=()=>{const d={};SESSION_KEYS.forEach(k=>d[k]=S[k]);MENU_SESSION_KEYS.forEach(k=>d[k]=S[k]);return d};
+const freshData=()=>({following:new Set(),myVotes:new Set(),badges:[],collabs:[],liked:new Set(),saved:new Set(),openC:new Set(),responded:new Set(),threads:[],notes:[{id:'n'+Date.now(),t:'info',text:'Welcome to Vantoqe. Post your first piece to start your portfolio.',unread:1,ago:'now'}],admin:false,invites:[],blockedUsers:new Set(),mutedUsers:new Set(),notInterestedPosts:new Set(),menuReports:[]});
 S.invites=[];
 S.accounts=[];S.activeId=null;S.auth=null;
 S.posts.forEach(p=>p.cm.forEach((m,i)=>{if(!m.id)m.id=p.id+'c'+i}));S.threads.forEach(t=>t.msgs.forEach((m,i)=>{if(!m.id)m.id='m'+i}));
@@ -137,7 +141,7 @@ const acctOf=h=>S.accounts.find(a=>a.h===h&&a.id!==S.activeId);
 const computeF=h=>S.accounts.filter(a=>a.id!==S.activeId&&a.h!==h&&a.data.following.has(h)).length;
 function saveSession(){const a=S.accounts.find(x=>x.id===S.activeId);if(!a)return;a.data=snapshot();a.profile={n:ME.n,bio:ME.bio,sp:ME.sp,link:ME.link,img:ME.img||null}}
 function loadSession(a){
-  SESSION_KEYS.forEach(k=>S[k]=a.data[k]);S.activeId=a.id;
+  SESSION_KEYS.forEach(k=>S[k]=a.data[k]);MENU_SESSION_KEYS.forEach(k=>S[k]=a.data[k]??(k==='menuReports'?[]:new Set()));S.activeId=a.id;
   Object.assign(ME,{h:a.h,n:a.profile.n,bio:a.profile.bio,sp:a.profile.sp,link:a.profile.link,img:a.profile.img,f:computeF(a.h)});
   Object.assign(S,{route:{name:'home'},stack:[],q:'',cat:'All',filter:'All work',filterOpen:false,pay:'All',callsTab:'open',chTab:'entries',pfCat:'All'});
 }
@@ -151,7 +155,7 @@ function deliver(h,t,id){const a=acctOf(h);if(!a)return;let th=a.data.threads.fi
 const GATE={newShot:'create a Shot',startShared:'start a shared post',shMode:'edit this post',suggestEdit:'suggest an edit',startProject:'start a collab project',takeRole:'join a collab project',svLike:'like shorts',svSave:'save shorts',svFollow:'follow creators',addShortComment:'comment on shorts',svShare:'share shorts',like:'like posts',save:'save posts',saveW:'save posts',addComment:'comment on posts',follow:'follow creators',pfollow:'follow creators',startThread:'send messages',invite:'collaborate with creators',compose:'post your work',respond:'respond to calls',newCall:'publish a call',join:'join challenges',vote:'vote in challenges',sharePost:'share posts',share:'share portfolios',editProfile:'edit your profile',findMsg:'send messages',sendMsg:'send messages',toggleAdmin:'use admin tools',startRelay:'start a piece',addTurn:'add to a piece',shareRelay:'share pieces'};
 function enterGuest(){
   Object.assign(ME,{h:'',n:'',bio:'',sp:['Creator'],link:'',img:null,f:0});
-  const g=freshData();SESSION_KEYS.forEach(k=>S[k]=g[k]);S.notes=[];
+  const g=freshData();SESSION_KEYS.forEach(k=>S[k]=g[k]);MENU_SESSION_KEYS.forEach(k=>S[k]=g[k]);S.notes=[];
   Object.assign(S,{route:{name:'home'},stack:[],q:'',cat:'All',filter:'All work',filterOpen:false,pay:'All',callsTab:'open',chTab:'entries',pfCat:'All'});
 }
 function promptJoin(what){
@@ -339,7 +343,7 @@ function postCard(p){
   const c=person(p.by),liked=S.liked.has(p.id),saved=S.saved.has(p.id);
   const tag=S.activeId&&!c.me&&!S.following.has(c.h)?`<span class="pill">${c.isNew?'New here':'Worth meeting'}</span>`:'';
   return `<article class="card post" data-lp="post" data-id="${p.id}" data-copy="${esc((p.title?p.title+'. ':'')+(p.text||p.cap||''))}"${c.me?' data-lp-own="1"':''}>
-  <div class="ph"><button class="who" data-act="creator" data-id="${c.h}">${avatar(c,46)}<span class="wt"><b>${nm(c)}</b><span class="hd"><span class="hl">@${c.h}</span> · ${esc(p.date)}</span></span></button>${tag}</div>
+  <div class="ph"><button class="who" data-act="creator" data-id="${c.h}">${avatar(c,46)}<span class="wt"><b>${nm(c)}</b><span class="hd"><span class="hl">@${c.h}</span> · ${esc(p.date)}</span></span></button><div class="ph-right">${tag}<button class="post-more" data-act="postMenu" data-id="${esc(p.id)}" aria-label="Post options" aria-haspopup="dialog">${ic('more-vertical',22)}</button></div></div>
   <div class="media">${media(p)}</div>
   <div class="acts">
    <button class="act" data-act="like" data-id="${p.id}" aria-pressed="${liked}" aria-label="Like">${ic('heart')}${p.likes+(liked?1:0)}</button>
@@ -365,7 +369,7 @@ function liveHomeSection(){
   </section>`;
 }
 function vHome(){
-  const list=S.posts.filter(p=>S.filter==='All work'||p.cat===S.filter).sort((a,b)=>{const k=p=>p.by===ME.h?0:S.following.has(p.by)?1:2;return k(a)-k(b)});
+  const list=S.posts.filter(p=>(S.filter==='All work'||p.cat===S.filter)&&!postHiddenByBlock(p)&&!(S.activeId&&p.by!==ME.h&&S.mutedUsers.has(p.by))&&!(S.activeId&&S.notInterestedPosts.has(p.id))).sort((a,b)=>{const k=p=>p.by===ME.h?0:S.following.has(p.by)?1:2;return k(a)-k(b)});
   return `<h1 class="hero">A little more <em>signal.</em><br>A lot less scroll.</h1>
   ${liveHomeSection()}
   
@@ -840,7 +844,8 @@ function vThread(h){
 /* profile / portfolio */
 function savedGrid(){const l=S.posts.filter(x=>S.saved.has(x.id));return l.length?`<div class="grid2">${l.map(w=>`<button class="work" data-act="viewWork" data-id="${w.id}" data-lp="work" data-copy="${esc((w.title||'')+(w.cap?'. '+w.cap:''))}"${S.activeId&&w.by===ME.h?' data-lp-own="1"':''}><span class="wmd">${media(w)}</span><span>${esc(w.title||'Untitled')}</span></button>`).join('')}</div>`:'<p class="sub">Tap the bookmark on any post to keep it here.</p>'}
 function vProfile(p){
-  const works=S.posts.filter(x=>x.by===p.h),cats=[...new Set(works.map(w=>w.cat))];
+  if(p&&!p.me&&creatorHasBlockedViewer(p.h))return `<button class="back" data-act="back">${ic('back',20)}Back</button><div class="empty mt"><div class="ico">${ic('lock',28)}</div><h3>This profile isn’t available.</h3><p>You can’t view this creator’s profile or posts.</p></div>`;
+  const works=S.posts.filter(x=>x.by===p.h&&!postHiddenByBlock(x)),cats=[...new Set(works.map(w=>w.cat))];
   const shown=works.filter(w=>S.pfCat==='All'||w.cat===S.pfCat).sort((a,b)=>(b.feat?1:0)-(a.feat?1:0));
   const f=S.following.has(p.h);
   return `${p.me?`<div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="ibtn" data-act="settings" aria-label="Settings" style="width:46px;height:46px;background:var(--card);border:1px solid var(--line);color:var(--ink)">${ic('settings',24)}</button></div>`:`<button class="back" data-act="back">${ic('back',20)}Explore</button>`}
@@ -1717,6 +1722,23 @@ const ACT={
   render();
  },
  withdrawInvite(d){const i=S.invites.find(x=>x.id===d.id);if(!i)return;S.invites=S.invites.filter(x=>x.id!==d.id);const a=acctOf(i.to);if(a)a.data.notes=a.data.notes.filter(n=>n.invId!==i.id);toast('Request withdrawn');render()},
+ postMenu(d){
+  const q=S.posts.find(x=>x.id===d.id);if(!q)return;
+  if(!S.activeId)return promptJoin('manage post options');
+  const own=q.by===ME.h,blocked=S.blockedUsers.has(q.by),muted=S.mutedUsers.has(q.by);
+  const items=own?[
+    ['Edit post','pencil','editPost'],['Delete post','trash','askDel','post']
+  ]:[
+    ['Not interested','eye-off','notInterested'],[muted?'Unmute account':'Mute account',muted?'volume-2':'volume-x','toggleMute'],[blocked?'Unblock account':'Block account',blocked?'user-check':'ban','toggleBlock'],['Report post','flag','reportPost']
+  ];
+  openModal(`<h2>Post options</h2><div class="post-menu-list">${items.map(([label,icon,act,kind])=>`<button class="post-menu-item ${act==='reportPost'||act==='toggleBlock'&&!blocked||act==='askDel'?'danger':''}" data-act="${act}" data-id="${esc(q.id)}" data-kind="${kind||''}">${ic(icon,21)}<span>${label}</span></button>`).join('')}</div>`);
+ },
+ notInterested(d){const q=S.posts.find(x=>x.id===d.id);if(!q||q.by===ME.h)return;S.notInterestedPosts.add(q.id);closeModal();scheduleSave();toast('You’ll see less like this');render()},
+ toggleMute(d){const q=S.posts.find(x=>x.id===d.id);if(!q||q.by===ME.h)return;const on=!S.mutedUsers.has(q.by);on?S.mutedUsers.add(q.by):S.mutedUsers.delete(q.by);closeModal();scheduleSave();toast(on?'Account muted':'Account unmuted');render()},
+ toggleBlock(d){const q=S.posts.find(x=>x.id===d.id);if(!q||q.by===ME.h)return;const on=!S.blockedUsers.has(q.by);if(on){openModal(`<h2>Block @${esc(q.by)}?</h2><p class="sub">They won’t be able to see your profile or posts. You can still see their public content unless they block you too.</p><div class="gap mt"><button class="btn block lift" data-act="confirmBlock" data-id="${esc(q.by)}">Block account</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`);return}S.blockedUsers.delete(q.by);closeModal();scheduleSave();toast('Account unblocked');render()},
+ confirmBlock(d){if(!d.id||d.id===ME.h)return;S.blockedUsers.add(d.id);closeModal();scheduleSave();toast('Account blocked');render()},
+ reportPost(d){const q=S.posts.find(x=>x.id===d.id);if(!q||q.by===ME.h)return;openModal(`<h2>Report post</h2><p class="sub">Tell us why this post should be reviewed.</p><div class="gap mt"><div class="field"><label for="post-report-reason">Reason</label><select id="post-report-reason"><option value="">Choose a reason</option><option>Spam</option><option>Harassment or bullying</option><option>Hate or abusive content</option><option>False or misleading content</option><option>Inappropriate content</option><option>Other</option></select></div><div class="field"><label for="post-report-details">Additional details (optional)</label><textarea id="post-report-details" maxlength="600" placeholder="Add context to help the review"></textarea></div><p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="submitPostReport" data-id="${esc(q.id)}">Submit report</button></div>`);},
+ submitPostReport(d){const q=S.posts.find(x=>x.id===d.id),reason=$('#post-report-reason')?.value,details=$('#post-report-details')?.value.trim()||'';if(!q||q.by===ME.h)return;if(!reason){$('#err').textContent='Choose a reason before submitting.';return}S.menuReports.unshift({id:'r'+Date.now(),postId:q.id,postOwner:q.by,reason,details,createdAt:new Date().toISOString(),status:'pending'});closeModal();scheduleSave();toast('Report submitted for review');},
  sharePost(d){
   const q=S.posts.find(x=>x.id===d.id);if(!q)return;
   const url='https://vantoqe.app/p/'+q.id,text=`${q.title||'A post'} by ${person(q.by).n} on Vantoqe`;
@@ -1970,7 +1992,7 @@ async function restore(){
   let o;try{o=JSON.parse(raw,jsonRev)}catch(e){return false}
   if(!o||o.sig!==SEED_SIG||!Array.isArray(o.accounts)||!o.accounts.length)return false;
   const f=freshData();
-  o.accounts.forEach(a=>{a.data=a.data||{};SESSION_KEYS.forEach(k=>{if(a.data[k]===undefined)a.data[k]=f[k]})});
+  o.accounts.forEach(a=>{a.data=a.data||{};SESSION_KEYS.forEach(k=>{if(a.data[k]===undefined)a.data[k]=f[k]});MENU_SESSION_KEYS.forEach(k=>{if(a.data[k]===undefined)a.data[k]=f[k]})});
   S.accounts=o.accounts;S.posts=o.posts||S.posts;S.shorts=o.shorts||S.shorts;S.relays=o.relays||S.relays;S.projects=o.projects||S.projects;S.ents=o.ents||S.ents;S.chs=o.chs||S.chs;S.opps=o.opps||S.opps;S.shared=o.shared||S.shared;
   const a=S.accounts.find(x=>x.id===o.activeId);
   if(a)loadSession(a);else{S.activeId=null;enterGuest()}
