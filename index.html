@@ -4216,7 +4216,7 @@ function paintNote(){}
 async function restore(){
   if(sb){try{const {data:{session}}=await sb.auth.getSession();if(session?.user){cloudUser=session.user;await finishCloudSignIn(session.user);return true;}}catch(e){console.warn('Cloud restore failed',e)}}
   try{await DB.del()}catch(e){}
-  enterGuest();rebuildShadows();await loadPublicCloudContent();return false;
+  enterGuest();rebuildShadows();await loadPublicCloudContent();if(BOOTED)render();return false;
 }
 
 function imgToDataUrl(f,max=1280,q=.82){
