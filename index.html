@@ -2440,12 +2440,13 @@ async function stopCloudMessaging(){
 function savedGrid(){const l=S.posts.filter(x=>S.saved.has(x.id));return l.length?`<div class="grid2">${l.map(w=>`<button class="work" data-act="viewWork" data-id="${w.id}" data-lp="work" data-copy="${esc((w.title||'')+(w.cap?'. '+w.cap:''))}"${S.activeId&&w.by===ME.h?' data-lp-own="1"':''}><span class="wmd">${media(w)}</span><span>${esc(w.title||'Untitled')}</span></button>`).join('')}</div>`:'<p class="sub">Tap the bookmark on any post to keep it here.</p>'}
 function vProfile(p){
   const works=S.posts.filter(x=>x.by===p.h),cats=[...new Set(works.map(w=>w.cat))];
+  const specialtyLabel=(p.sp||[]).filter(Boolean).join(', ');
   const shown=works.filter(w=>S.pfCat==='All'||w.cat===S.pfCat).sort((a,b)=>(b.feat?1:0)-(a.feat?1:0));
   const f=S.following.has(p.h);
   const wins=p.me?S.badges:[];
   return `${p.me?`<div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="ibtn" data-act="settings" aria-label="Settings" style="width:46px;height:46px;background:var(--card);border:1px solid var(--line);color:var(--ink)">${ic('settings',24)}</button></div>`:`<button class="back" data-act="back">${ic('back',20)}Explore</button>`}
   <div class="card pf mt">${p.me?`<button class="avbtn" data-act="editProfile" aria-label="Change profile photo">${avatar(p,96)}<span class="pen">${ic('pencil',14)}</span></button>`:avatar(p,96)}
-   <h2>${nm(p)}</h2><p class="hd mono" style="margin-top:6px;white-space:normal">@${p.h} · ${p.me?'Creator':esc(p.sp.join(', '))}${p.loc?' · '+esc(p.loc):''}</p>
+   <h2>${nm(p)}</h2><p class="hd mono" style="margin-top:6px;white-space:normal">@${p.h}${specialtyLabel?' · '+esc(specialtyLabel):''}${p.loc?' · '+esc(p.loc):''}</p>
    <p class="mt" style="color:var(--mut);font-size:18px">${esc(p.bio)}</p>
    ${p.link?`<p class="mt"><b>${esc(p.link)}</b></p>`:''}
    <div class="stats"><button data-act="people" data-id="${p.h}" data-kind="followers" aria-label="See followers"><b>${fol(p.f+(f?1:0))}</b> followers</button><button data-act="people" data-id="${p.h}" data-kind="following" aria-label="See who they follow"><b>${followingOf(p.h).length}</b> following</button></div>
@@ -3808,7 +3809,7 @@ editTurn(d){
    let nextPath=oldPath,nextUrl=ME.img||null;
    if(S.fileUrl){const saved=await uploadDataUrlToBucket('vantoqe-avatars',S.fileUrl,'jpg','image/jpeg');nextPath=saved.path;nextUrl=saved.url}
    if(S.rmPhoto){nextPath=null;nextUrl=null}
-   const bio=$('#e-bio').value.trim(),sp=$('#e-sp').value.split(',').map(x=>x.trim()).filter(Boolean);if(!sp.length)sp.push('Creator');
+   const bio=$('#e-bio').value.trim(),sp=$('#e-sp').value.split(',').map(x=>x.trim()).filter(Boolean);
    const link=$('#e-link').value.trim();
    const {error}=await sb.from('profiles').update({display_name:n,bio,creative_categories:sp,website:link,avatar_path:nextPath,updated_at:new Date().toISOString()}).eq('id',cloudUser.id);
    if(error)throw error;
