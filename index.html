@@ -637,7 +637,9 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .msg-line.incoming .msg-bubble{border-bottom-left-radius:6px}
 .msg-line.outgoing .msg-bubble{background:linear-gradient(145deg,#7040c8,#5632a6);border-bottom-right-radius:6px}
 .msg-text{font-size:15px;line-height:1.45;white-space:pre-wrap}
-.msg-stamp{display:flex;justify-content:flex-end;gap:7px;margin-top:5px;font-size:10px;color:rgba(255,255,255,.62)}
+.msg-stamp{display:flex;justify-content:flex-end;gap:7px;margin-top:5px;font-size:10px;color:rgba(255,255,255,.62);align-items:center}
+.msg-delivery{font-size:13px;font-weight:750;line-height:1;color:#e9e5f2}
+.msg-sending{font-size:10px;color:rgba(255,255,255,.68);font-weight:500}
 .msg-seen{color:#e3d3ff;font-weight:650}
 .msg-reactions{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
 .msg-reactions span{border-radius:20px;background:rgba(255,255,255,.13);padding:3px 7px;font-size:12px}
@@ -2333,11 +2335,20 @@ async function sendCloudMessage(conversationId,body,type='text',extra={}){
  if(!cloudUser||!conversationId)return;
  const textBody=String(body||'').trim();
  if(!textBody&&type==='text')return;
- const nonce=extra.client_nonce||messageUUID();
- const payload={conversation_id:conversationId,sender_id:cloudUser.id,body:textBody||({image:'Photo',video:'Video',audio:'Voice message',collaboration:'Collaboration invitation'}[type]||'Attachment'),message_type:type,client_nonce:nonce,delivered_at:new Date().toISOString(),...extra};
+ const {skipOptimistic,...messageExtra}=extra;
+ const nonce=messageExtra.client_nonce||messageUUID();
+ const thread=cloudThreads.find(t=>t.id===conversationId);
+ const optimisticId='pending-'+nonce;
+ if(!skipOptimistic&&thread){
+  const optimistic={id:optimisticId,conversation_id:conversationId,sender_id:cloudUser.id,body:textBody,message_type:type,created_at:new Date().toISOString(),pendingSend:true,attachment_url:messageExtra.preview_url||null};
+  thread.messages=thread.messages||[];thread.messages.push(optimistic);
+  if(S.route.name==='thread'&&S.route.id===conversationId){const chat=$('.chat');if(chat){chat.insertAdjacentHTML('beforeend',messageBubble(optimistic,thread.peer_id));chat.scrollTop=chat.scrollHeight}}
+ }
+ delete messageExtra.preview_url;
+ const payload={conversation_id:conversationId,sender_id:cloudUser.id,body:textBody||({image:'Photo',video:'Video',audio:'Voice message',collaboration:'Collaboration invitation'}[type]||'Attachment'),message_type:type,client_nonce:nonce,delivered_at:new Date().toISOString(),...messageExtra};
  let result=await sb.from('messages').insert(payload).select('*').single();
  if(result.error&&result.error.code==='23505')result=await sb.from('messages').select('*').eq('sender_id',cloudUser.id).eq('client_nonce',nonce).single();
- if(result.error){toast('Message could not be sent. Your text is still here—please retry.');return false}
+ if(result.error){if(thread)thread.messages=(thread.messages||[]).filter(m=>m.id!==optimisticId);if(S.route.name==='thread'&&S.route.id===conversationId){render()}toast('Message could not be sent. Please retry.');return false}
  // The database message trigger creates the recipient notification exactly once.
  await loadCloudMessaging();
  await loadCloudConversation(conversationId);
@@ -2351,23 +2362,26 @@ async function sendCloudAttachment(conversationId,file,type){
  const allowed=type==='image'?file.type.startsWith('image/'):type==='video'?['video/mp4','video/webm','video/quicktime'].includes(file.type):file.type.startsWith('audio/');
  if(!allowed){toast('This file type is not supported.');return false}
  const ext=(file.name||'').split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8)||(type==='audio'?'webm':type==='video'?'mp4':'jpg');
- const path=conversationId+'/'+cloudUser.id+'/'+messageUUID()+'.'+ext;
+ const nonce=messageUUID(),path=conversationId+'/'+cloudUser.id+'/'+nonce+'.'+ext;
+ const thread=cloudThreads.find(t=>t.id===conversationId),previewUrl=URL.createObjectURL(file),pendingId='pending-'+nonce;
  let uploadedPath=false;
+ if(thread){const pending={id:pendingId,conversation_id:conversationId,sender_id:cloudUser.id,body:type==='image'?'Photo':type==='video'?'Video':'Voice message',message_type:type,attachment_url:previewUrl,created_at:new Date().toISOString(),pendingSend:true};thread.messages=thread.messages||[];thread.messages.push(pending);if(S.route.name==='thread'&&S.route.id===conversationId){const chat=$('.chat');if(chat){chat.insertAdjacentHTML('beforeend',messageBubble(pending,thread.peer_id));chat.scrollTop=chat.scrollHeight}}}
  try{
-  toast('Uploading…');
   const uploaded=await sb.storage.from('vantoqe-messages').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false,cacheControl:'3600'});
   if(uploaded.error)throw uploaded.error;
   uploadedPath=true;
   const duration=type==='audio'?Math.max(1,Math.round(Number(file.duration)||0)):null;
-  const ok=await sendCloudMessage(conversationId,type==='image'?'Photo':type==='video'?'Video':'Voice message',type,{attachment_path:path,attachment_mime:file.type||null,duration_seconds:duration});
-  if(!ok){await sb.storage.from('vantoqe-messages').remove([path]);return false}
-  toast('Sent');return true;
+  const ok=await sendCloudMessage(conversationId,type==='image'?'Photo':type==='video'?'Video':'Voice message',type,{attachment_path:path,attachment_mime:file.type||null,duration_seconds:duration,client_nonce:nonce,skipOptimistic:true});
+  if(!ok){await sb.storage.from('vantoqe-messages').remove([path]);if(thread)thread.messages=(thread.messages||[]).filter(m=>m.id!==pendingId);return false}
+  return true;
  }catch(err){
   if(uploadedPath)await sb.storage.from('vantoqe-messages').remove([path]).catch(()=>{});
+  if(thread)thread.messages=(thread.messages||[]).filter(m=>m.id!==pendingId);
+  if(S.route.name==='thread'&&S.route.id===conversationId)render();
   console.error('Message attachment delivery failed',err);
   toast('Upload failed. Check your connection and try again.');
   return false;
- }
+ }finally{URL.revokeObjectURL(previewUrl)}
 }
 function vMessages(){
  const q=(S.msgSearch||'').toLowerCase().trim();
@@ -2396,7 +2410,7 @@ function messageBubble(m,peerId){
  else if(m.message_type==='audio'&&m.attachment_url)media='<audio class="message-audio" controls preload="metadata" src="'+esc(m.attachment_url)+'"></audio>';
  const collab=m.collaboration_request_id&&m.collaboration?'<div class="msg-collab"><b>'+esc(m.collaboration.title||'Collaboration invitation')+'</b><p>'+esc(m.collaboration.message||m.body)+'</p>'+(m.collaboration.status==='pending'&&m.collaboration.recipient_id===cloudUser.id?'<div class="msg-collab-actions"><button data-act="respondCollab" data-status="accepted" data-id="'+m.collaboration.id+'">Accept</button><button data-act="respondCollab" data-status="declined" data-id="'+m.collaboration.id+'">Decline</button></div>':'<small>'+esc(m.collaboration.status||'Pending')+'</small>')+'</div>':'';
  const reactions=(m.reactions||[]).length?'<div class="msg-reactions">'+m.reactions.map(r=>'<span>'+esc(r.emoji)+' <small>'+r.count+'</small></span>').join('')+'</div>':'';
- return '<div class="msg-line '+cls+'"><div class="msg-bubble" data-lp="msg" data-id="'+esc(m.id)+'" data-conversation-id="'+esc(m.conversation_id)+'" data-sender-id="'+esc(m.sender_id)+'" data-message-type="'+esc(m.message_type||'text')+'" data-copy="'+esc(m.body||'')+'" data-pinned="'+(m.pinnedByMe?'1':'0')+'"'+(own?' data-lp-own="1"':'')+'>'+(m.message_type==='text'?'<div class="msg-text">'+esc(m.body)+'</div>':'')+media+collab+(m.pinnedByMe?'<div class="msg-pinned">Pinned</div>':'')+'<div class="msg-stamp">'+formatMessageTime(m.created_at)+(own&&m.readByOther?'<span class="msg-seen">Seen</span>':'')+'</div>'+reactions+'</div></div>';
+ return '<div class="msg-line '+cls+'"><div class="msg-bubble" data-lp="msg" data-id="'+esc(m.id)+'" data-conversation-id="'+esc(m.conversation_id)+'" data-sender-id="'+esc(m.sender_id)+'" data-message-type="'+esc(m.message_type||'text')+'" data-copy="'+esc(m.body||'')+'" data-pinned="'+(m.pinnedByMe?'1':'0')+'"'+(own?' data-lp-own="1"':'')+'>'+(m.message_type==='text'?'<div class="msg-text">'+esc(m.body)+'</div>':'')+media+collab+(m.pinnedByMe?'<div class="msg-pinned">Pinned</div>':'')+'<div class="msg-stamp">'+formatMessageTime(m.created_at)+(own?'<span class="'+(m.pendingSend?'msg-sending':'msg-delivery')+'">'+(m.pendingSend?'Sending…':m.readByOther?'<span class="msg-seen">Seen</span>':'✓')+'</span>':'')+'</div>'+reactions+'</div></div>';
 }
 function openCloudMessageMenu(d){
  const msg=cloudThreads.flatMap(t=>t.messages||[]).find(m=>String(m.id)===String(d.id));if(!msg)return;
