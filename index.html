@@ -1021,6 +1021,46 @@ function deviceAccountRows(){
  if(cloudUser&&!rows.some(a=>a.id===cloudUser.id))rows.unshift({id:cloudUser.id,h:ME.h,n:ME.n,img:ME.img});
  return rows;
 }
+const DEVICE_SESSIONS_KEY='vantoqe-device-sessions-v1';
+const DEVICE_ID_KEY='vantoqe-device-id-v1';
+function readDeviceSessions(){
+ try{const value=JSON.parse(localStorage.getItem(DEVICE_SESSIONS_KEY)||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}catch(e){return{}}
+}
+function rememberDeviceSession(userId,refreshToken){
+ if(!userId||!refreshToken)return;
+ const sessions=readDeviceSessions();sessions[userId]=refreshToken;
+ const keep=Object.entries(sessions).slice(-12);
+ try{localStorage.setItem(DEVICE_SESSIONS_KEY,JSON.stringify(Object.fromEntries(keep)))}catch(e){console.warn('Could not save this device session',e)}
+}
+function forgetDeviceSession(userId){
+ if(!userId)return;
+ const sessions=readDeviceSessions();delete sessions[userId];
+ try{localStorage.setItem(DEVICE_SESSIONS_KEY,JSON.stringify(sessions))}catch(e){}
+}
+function forgetDeviceAccount(userId){
+ if(!userId)return;
+ const rows=readDeviceAccounts().filter(a=>a.id!==userId);
+ try{localStorage.setItem(DEVICE_ACCOUNTS_KEY,JSON.stringify(rows))}catch(e){}
+}
+function vantoqeDeviceId(){
+ try{
+  let id=localStorage.getItem(DEVICE_ID_KEY);
+  if(!id||!/^[a-zA-Z0-9_-]{8,128}$/.test(id)){
+   id=window.crypto?.randomUUID?.()||('vq-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,14));
+   localStorage.setItem(DEVICE_ID_KEY,id);
+  }
+  return id;
+ }catch(e){return 'vq-'+Math.random().toString(36).slice(2,18)}
+}
+function vantoqeDeviceLabel(){
+ const ua=navigator.userAgent||'';
+ if(window.Capacitor?.isNativePlatform?.()&&/android/i.test(ua))return 'Android app';
+ if(/android/i.test(ua))return 'Android device';
+ if(/iphone|ipad|ipod/i.test(ua))return 'Apple mobile device';
+ if(/windows/i.test(ua))return 'Windows device';
+ if(/macintosh|mac os/i.test(ua))return 'Mac device';
+ return 'Web browser';
+}
 const SESSION_KEYS=['following','myVotes','badges','collabs','liked','saved','openC','responded','threads','notes','admin','invites','mutedUsers','notInterestedPosts'];
 const snapshot=()=>{const d={};SESSION_KEYS.forEach(k=>d[k]=S[k]);return d};
 const freshData=()=>({following:new Set(),myVotes:new Set(),badges:[],collabs:[],liked:new Set(),saved:new Set(),openC:new Set(),responded:new Set(),threads:[],notes:[{id:'n'+Date.now(),t:'info',text:'Welcome to Vantoqe. Post your first piece to start your portfolio.',unread:1,ago:'now'}],admin:false,invites:[],mutedUsers:new Set(),notInterestedPosts:new Set()});
@@ -2234,23 +2274,45 @@ async function ensureCloudConversation(handle){
   const newId=messageUUID();
   const created=await sb.from('conversations').insert({id:newId,created_by:cloudUser.id,direct_key:key});
   if(created.error){
-   if(created.error.code==='23505'){const retry=await sb.from('conversations').select('id,updated_at,direct_key').eq('direct_key',key).maybeSingle();conversation=retry.data}
-   else{toast('Could not start conversation: '+created.error.message);return null}
+   if(created.error.code==='23505'){
+    // Another device may have created this direct conversation a moment earlier.
+    // RLS hides it until its creator has added both participants, so retry briefly.
+    for(let attempt=0;attempt<8&&!conversation;attempt++){
+     await new Promise(resolve=>setTimeout(resolve,150*(attempt+1)));
+     const retry=await sb.from('conversations').select('id,updated_at,direct_key').eq('direct_key',key).maybeSingle();
+     if(retry.error){console.warn('Conversation retry lookup failed',retry.error.message);break}
+     conversation=retry.data;
+    }
+    if(!conversation){toast('This conversation is still being created. Please open Messages and try again.');return null}
+   }else{toast('Could not start conversation: '+created.error.message);return null}
   }else conversation={id:newId,direct_key:key,updated_at:new Date().toISOString()};
  }
- if(conversation){
-  const existingMembers=await sb.from('conversation_members').select('user_id').eq('conversation_id',conversation.id);
-  const existingIds=new Set((existingMembers.data||[]).map(x=>x.user_id));
-  const missingIds=ids.filter(id=>!existingIds.has(id));
-  if(missingIds.length){
-   const add=await sb.from('conversation_members').insert(missingIds.map(user_id=>({conversation_id:conversation.id,user_id})));
-   if(add.error){console.warn('Conversation participants failed',add.error.message);toast('Could not add the conversation participant.');return null}
-  }
+ if(!conversation){toast('Could not open this conversation. Please try again.');return null}
+ const existingMembers=await sb.from('conversation_members').select('user_id').eq('conversation_id',conversation.id);
+ if(existingMembers.error){toast('Could not load conversation members. Please try again.');return null}
+ const existingIds=new Set((existingMembers.data||[]).map(x=>x.user_id));
+ const missingIds=ids.filter(id=>!existingIds.has(id));
+ if(missingIds.length){
+  const add=await sb.from('conversation_members').insert(missingIds.map(user_id=>({conversation_id:conversation.id,user_id})));
+  if(add.error){console.warn('Conversation participants failed',add.error.message);toast('Could not add the conversation participant.');return null}
  }
  await loadCloudMessaging();
  const thread=cloudThreads.find(x=>x.id===conversation.id);
  if(thread)thread.peer=messageProfileForId(profile.data.id);
  return conversation.id;
+}
+async function openCloudConversationPage(conversationId){
+ if(!cloudUser||!sb){promptJoin('send messages');return}
+ if(!cloudThreads.some(t=>t.id===conversationId))await loadCloudMessaging();
+ if(!cloudThreads.some(t=>t.id===conversationId)){
+  toast('This conversation is no longer available. Refresh Messages and try again.');
+  if(S.route.name!=='messages')go({name:'messages'},false);
+  return;
+ }
+ go({name:'thread',id:conversationId},true);
+ await loadCloudConversation(conversationId);
+ render();
+ setTimeout(()=>{const c=$('.chat');if(c)c.scrollTop=c.scrollHeight},30);
 }
 async function sendCloudMessage(conversationId,body,type='text',extra={}){
  if(!cloudUser||!conversationId)return;
@@ -2764,6 +2826,7 @@ async function loadCloudFollows(){
 async function finishCloudSignIn(user,meta={}){
  if(!user)return;
  cloudUser=user;
+ try{const {data}=await sb.auth.getSession();if(data?.session?.user?.id===user.id)rememberDeviceSession(user.id,data.session.refresh_token)}catch(e){console.warn('Could not save device session',e)}
  await vantoqeLoadSafety();
  const md={...(user.user_metadata||{}),...meta};
  let username=String(md.username||md.user_name||md.preferred_username||'').toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,30);
@@ -2855,7 +2918,11 @@ async function saveCloudNow(){
 }
 let cloudTimer=null;
 function scheduleCloudSave(){if(!cloudUser)return;clearTimeout(cloudTimer);cloudTimer=setTimeout(saveCloudNow,900)}
-sb?.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_IN'&&session?.user&&!cloudUser){setTimeout(()=>finishCloudSignIn(session.user),0)}if(event==='SIGNED_OUT'){stopCloudMessaging();cloudUser=null;cloudThreads=[];cloudPeople=[];setTimeout(async()=>{enterGuest();await loadPublicCloudContent();render()},0)}});
+sb?.auth.onAuthStateChange((event,session)=>{
+ if(session?.user?.id&&session.refresh_token)rememberDeviceSession(session.user.id,session.refresh_token);
+ if(event==='SIGNED_IN'&&session?.user&&!cloudUser){setTimeout(()=>finishCloudSignIn(session.user),0)}
+ if(event==='SIGNED_OUT'){stopCloudMessaging();cloudUser=null;cloudThreads=[];cloudPeople=[];setTimeout(async()=>{enterGuest();await loadPublicCloudContent();render()},0)}
+});
 async function openLiveRoom(payload,isHost){
  liveHostUserId=isHost?cloudUser?.id:(liveHostUserId||payload.stream.host_id||null);liveHostFollowed=false;
  if(!isHost&&cloudUser&&liveHostUserId){const {data:followRow}=await sb.from('follows').select('following_id').eq('follower_id',cloudUser.id).eq('following_id',liveHostUserId).maybeSingle();liveHostFollowed=!!followRow;}
@@ -3752,11 +3819,11 @@ editTurn(d){
  toggleVoice(d){toggleMessageVoice(d.id)},
  cancelVoice(){stopMessageVoice(true)},
  sendVoice(){stopMessageVoice(false)},
- async thread(d){go({name:'thread',id:d.id},true);await loadCloudConversation(d.id);render();setTimeout(()=>{const c=$('.chat');if(c)c.scrollTop=c.scrollHeight},30)},
+ async thread(d){await openCloudConversationPage(d.id)},
  async startThread(d){const id=await ensureCloudConversation(d.id);if(!id)return;go({name:'thread',id},true);await loadCloudConversation(id);render();setTimeout(()=>{const c=$('.chat');if(c)c.scrollTop=c.scrollHeight},30)},
  newMessage(){S.newMsgSearch='';cloudMsgSearchResults=[];go({name:'newMessage'},true)},
  backMessages(){S.msgSearch='';go({name:'messages'},true)},
- async openMessage(d){if(d.kind==='conversation'){go({name:'thread',id:d.id},true);await loadCloudConversation(d.id);render();setTimeout(()=>{const c=$('.chat');if(c)c.scrollTop=c.scrollHeight},30)}else await ACT.startThread({id:d.id})},
+ async openMessage(d){if(d.kind==='conversation')await openCloudConversationPage(d.id);else await ACT.startThread({id:d.id})},
  findMsg(){ACT.newMessage()},
  pickPerson(d){closeModal();ACT.startThread(d)},
  async sendMsg(d){const i=$('#msg'),t=i?.value||'';if(!t.trim()||messageTextSending)return;messageTextSending=true;const b=$('.chat-send');if(b)b.disabled=true;if(!pendingTextSend||pendingTextSend.conversationId!==d.id||pendingTextSend.body!==t)pendingTextSend={conversationId:d.id,body:t,nonce:messageUUID()};try{const ok=await sendCloudMessage(d.id,t,'text',{client_nonce:pendingTextSend.nonce});if(ok){pendingTextSend=null;render();const n=$('#msg');if(n)n.focus();const c=$('.chat');if(c)c.scrollTop=c.scrollHeight}}finally{messageTextSending=false;const next=$('.chat-send');if(next)next.disabled=false}},
@@ -3867,9 +3934,30 @@ editTurn(d){
  authCancel(){if(S.auth){S.auth=null;render();window.scrollTo(0,0)}},
  goAuth(d){closeModal();S.auth={mode:d.id};render();window.scrollTo(0,0)},
  addAccount(){closeModal();S.auth={mode:'in',adding:true};render();window.scrollTo(0,0)},
- pickAcct(d){
+ async pickAcct(d){
   const a=deviceAccountRows().find(x=>x.id===d.id);if(!a)return;
   if(a.id===cloudUser?.id){closeModal();toast('You are already using @'+a.h);return}
+  const savedRefreshToken=readDeviceSessions()[a.id];
+  if(savedRefreshToken&&sb){
+   closeModal();
+   try{
+    const {data,error}=await sb.auth.refreshSession({refresh_token:savedRefreshToken});
+    if(!error&&data?.session?.user?.id===a.id){
+     await finishCloudSignIn(data.user||data.session.user);
+     toast('Switched to @'+a.h);
+     return;
+    }
+    const message=String(error?.message||'');
+    if(error&&!/invalid|expired|revoked|not found|already used/i.test(message)){
+     toast('Could not switch accounts right now. Check your connection and try again.');
+     return;
+    }
+    forgetDeviceSession(a.id);
+   }catch(e){
+    toast('Could not switch accounts right now. Check your connection and try again.');
+    return;
+   }
+  }
   closeModal();
   S.auth={mode:'in',prefill:a.h,adding:true};
   render();window.scrollTo(0,0);
@@ -3952,6 +4040,8 @@ editTurn(d){
    if(button){button.disabled=false;button.textContent='Permanently delete account'}
    return;
   }
+  forgetDeviceAccount(deletedId);
+  forgetDeviceSession(deletedId);
   try{await sb.auth.signOut()}catch(e){}
   cloudUser=null;
   S.accounts=(S.accounts||[]).filter(a=>a.id!==deletedId);
@@ -3972,7 +4062,7 @@ editTurn(d){
   const button=$('#modal [data-act="signIn"], [data-act="signIn"]');
   if(button){button.disabled=true;button.textContent='Signing in…'}
   try{
-   const {data,error:invokeError}=await sb.functions.invoke('vantoqe-auth',{body:{action:'login',username:u,password:pw}});
+   const {data,error:invokeError}=await sb.functions.invoke('vantoqe-auth',{body:{action:'login',username:u,password:pw,device_id:vantoqeDeviceId(),device_name:vantoqeDeviceLabel()}});
    if(invokeError||!data?.session?.access_token||!data?.session?.refresh_token){
     let message=data?.error||data?.message||'';
     let status=invokeError?.context?.status||invokeError?.status||0;
@@ -4017,7 +4107,7 @@ editTurn(d){
   await finishCloudSignIn(sessionData.user||data.user,{username:u,display_name:n});
  },
  async logout(){
-  saveSession();if(sb){await sb.auth.signOut();cloudUser=null;}const a=S.accounts.find(x=>x.id===S.activeId);if(a)a.loggedIn=false;
+  saveSession();const logoutId=cloudUser?.id;if(logoutId)forgetDeviceSession(logoutId);if(sb){await sb.auth.signOut();cloudUser=null;}const a=S.accounts.find(x=>x.id===S.activeId);if(a)a.loggedIn=false;
   S.activeId=null;enterGuest();rebuildShadows();closeModal();S.auth=null;render();window.scrollTo(0,0);toast('Logged out');
  },
  toggleAdmin(){S.admin=!S.admin;toast(S.admin?'Admin view on':'Admin view off');render()},
@@ -4918,6 +5008,8 @@ html.capacitor .top{margin-left:0;margin-right:0}
 .activity-route .top,.activity-route .nav{background:#09090b;border-color:#242229;color:#f5f3fa}
 .activity-route .tab{color:#a5a1ad}
 .activity-route .tab[aria-current=page]{background:#21172f;color:#c9a7ff}
+.tab{position:relative}
+.activity-count{position:absolute;top:-7px;left:calc(50% + 5px);right:auto;transform:none;min-width:19px;height:19px;padding:0 4px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#8b5cf6;color:#fff;border:2px solid #09090b;font:700 9px/1 var(--sans);text-align:center;white-space:nowrap;box-shadow:0 2px 8px #0008;z-index:3}
 .activity-route .activity-count{position:absolute;top:-7px;left:calc(50% + 5px);right:auto;transform:none;min-width:19px;height:19px;padding:0 4px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#8b5cf6;color:#fff;border:2px solid #09090b;font:700 9px/1 var(--sans);text-align:center;white-space:nowrap;box-shadow:0 2px 8px #0008}
 .activity-screen{margin:0 -20px;padding:26px 20px 38px;min-height:calc(100dvh - 126px);background:#050505;color:#f5f3fa}
 .activity-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 20px}
