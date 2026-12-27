@@ -1962,11 +1962,16 @@ function noteText(n){
 }
 function noteCard(n){
  const k=noteKind(n),q=n.from&&person(n.from),ago=n.ago==='now'?'Just now':n.ago+' ago';
- const lead=q?`<span class="anav">${avatar(q,54)}<span class="anb k-${k.k}">${ic(k.i,13)}</span></span>`:`<span class="anav"><span class="anico k-${k.k}">${ic(k.i,24)}</span></span>`;
- const main=`${lead}<span class="antx"><span>${noteText(n)}</span><span class="ant">${ago}${n.status?' · '+esc(n.status):''}</span></span>`;
- const followActions=n.notificationType==='follow_request'&&n.pending?`<div class="an-actions"><button class="btn sm" data-act="vantoqeDecideActivityFollowRequest" data-id="${esc(n.targetId||'')}" data-note="${esc(n.id)}" data-accept="true">Accept</button><button class="btn sm ghost" data-act="vantoqeDecideActivityFollowRequest" data-id="${esc(n.targetId||'')}" data-note="${esc(n.id)}" data-accept="false">Decline</button></div>`:'';
- return `<article class="an${n.unread?' new':''}" data-lp="note" data-id="${esc(n.id)}" data-copy="${esc(n.text)}">
-   <button class="anmain" data-act="goNote" data-id="${esc(n.id)}" aria-label="Open notification">${main}</button>
+ const isFollow=n.notificationType==='follow_request';
+ const actor=q?`<button class="an-profile" data-act="creator" data-id="${esc(q.h)}" aria-label="Open @${esc(q.h)} profile">${avatar(q,54)}<span class="an-profile-name"><b>${esc(q.n||q.h)}</b><span>@${esc(q.h)}</span></span></button>`:`<span class="anav"><span class="anico k-${k.k}">${ic(k.i,24)}</span></span>`;
+ const title=isFollow?'New follow request':(n.notificationType==='like'?'Post liked':(n.notificationType==='collaboration_request'?'Collaboration invitation':noteText(n)));
+ const description=isFollow?`@<b>${esc(q?.h||n.from||'creator')}</b> requested to follow you.`:noteText(n);
+ const thumb=n.thumbnail? `<span class="an-thumb"><img src="${esc(n.thumbnail)}" alt=""></span>`:'';
+ const content=`<button class="an-content" data-act="goNote" data-id="${esc(n.id)}" aria-label="Open notification"><span class="an-title">${title}</span><span class="an-description">${description}</span><span class="ant">${ago}${n.status?' · '+esc(n.status):''}</span></button>`;
+ const lead=!q?`<span class="anav"><span class="anico k-${k.k}">${ic(k.i,24)}</span></span>`:'';
+ const followActions=isFollow&&n.pending?`<div class="an-actions"><button class="btn sm" data-act="vantoqeDecideActivityFollowRequest" data-id="${esc(n.targetId||'')}" data-note="${esc(n.id)}" data-accept="true">Accept</button><button class="btn sm ghost" data-act="vantoqeDecideActivityFollowRequest" data-id="${esc(n.targetId||'')}" data-note="${esc(n.id)}" data-accept="false">Decline</button></div>`:'';
+ return `<article class="an${n.unread?' new':''}${isFollow?' follow-request':''}" data-lp="note" data-id="${esc(n.id)}" data-copy="${esc(n.text)}">
+   <div class="anmain">${actor||lead}${content}${thumb}</div>
    <button class="activity-delete" data-act="deleteActivityNotification" data-id="${esc(n.id)}" aria-label="Delete notification">${ic('x',17)}</button>
    ${followActions}
  </article>`;
@@ -4816,6 +4821,25 @@ html.capacitor .top{margin-left:0;margin-right:0}
 .short-screen .short-camera-bottom [hidden]{display:none!important}
 \n/* Full-screen Shorts camera: controls float above the live preview. */\n#modal:has(.short-creator-recorder){position:fixed!important;inset:0!important}\n#modal:has(.short-creator-recorder) .scrim{background:#000!important;backdrop-filter:none!important}\n#modal .sheet:has(.short-creator-recorder){position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;transform:none!important;overflow:hidden!important;background:#000!important;color:#fff!important}\n#modal .sheet:has(.short-creator-recorder)>.x{display:none!important}\n.short-creator-recorder{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;min-height:100dvh!important;padding:0!important;margin:0!important;overflow:hidden!important;background:#000!important;color:#fff!important}\n.short-creator-recorder #short-creator-camera-preview{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;object-fit:cover!important;border-radius:0!important;background:#000!important}\n.short-recorder-top{position:absolute!important;top:calc(14px + env(safe-area-inset-top))!important;left:16px!important;right:16px!important;z-index:5!important;display:flex!important;align-items:center!important;gap:12px!important;pointer-events:none!important}\n.short-recorder-top .short-creator-record-time{color:#fff!important;font-size:14px!important;text-shadow:0 1px 5px #000!important}\n.short-recorder-top .short-creator-rec-indicator{color:#ff5148!important;font-size:12px!important;text-shadow:0 1px 5px #000!important}\n.short-recorder-flip{margin-left:auto!important;width:46px!important;height:46px!important;border:0!important;border-radius:50%!important;background:#17101dcc!important;color:#fff!important;display:grid!important;place-items:center!important;pointer-events:auto!important;box-shadow:0 2px 12px #0005!important}\n.short-recorder-flip svg{width:24px!important;height:24px!important}\n.short-creator-record-actions{position:absolute!important;z-index:5!important;left:16px!important;right:16px!important;bottom:calc(24px + env(safe-area-inset-bottom))!important;display:flex!important;justify-content:center!important;align-items:center!important;gap:12px!important;margin:0!important}\n.short-creator-record-actions button{min-height:48px!important;border-radius:999px!important;box-shadow:0 2px 12px #0005!important}\n.short-recorder-hint{position:absolute!important;z-index:5!important;left:12px!important;right:12px!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;margin:0!important;text-align:center!important;color:#fff!important;font-size:12px!important;text-shadow:0 1px 5px #000!important;pointer-events:none!important}\n.short-creator-recorder #err{position:absolute!important;z-index:6!important;left:12px!important;right:12px!important;bottom:calc(138px + env(safe-area-inset-bottom))!important;color:#fff!important;text-align:center!important;text-shadow:0 1px 5px #000!important}\n@media(min-width:600px){#modal .sheet:has(.short-creator-recorder){width:100vw!important;max-width:none!important}}\n
 /* Activity: Vantoqe's dark notification centre */
+
+/* Follow request actor identity and clickable profile handle */
+.activity-screen .anmain{display:flex;align-items:center;gap:12px;min-width:0;width:100%}
+.activity-screen .an-profile{display:flex;align-items:center;gap:12px;flex:none;max-width:48%;min-width:0;text-align:left;color:#f5f3fa}
+.activity-screen .an-profile .av{flex:none}
+.activity-screen .an-profile-name{display:grid;gap:4px;min-width:0}
+.activity-screen .an-profile-name b{font-size:13px;line-height:1.2;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.activity-screen .an-profile-name span{font-size:11px;color:#a6a1af;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.activity-screen .an-profile:active .an-profile-name b{color:#c9a7ff}
+.activity-screen .an-content{display:grid;gap:5px;flex:1;min-width:0;text-align:left;color:#f5f3fa}
+.activity-screen .an-title{font-size:15px;font-weight:750;line-height:1.25;color:#fff}
+.activity-screen .an-description{font-size:12px;line-height:1.4;color:#aaa5b1}
+.activity-screen .an-content .ant{font-size:11px;color:#9993a2}
+.activity-screen .an.follow-request .anmain{align-items:flex-start}
+.activity-screen .an.follow-request .an-profile{flex-direction:column;align-items:flex-start;max-width:92px}
+.activity-screen .an.follow-request .an-profile-name{width:100%}
+.activity-screen .an.follow-request .an-actions{padding-left:66px}
+@media(max-width:380px){.activity-screen .an.follow-request .anmain{gap:9px}.activity-screen .an.follow-request .an-profile{max-width:78px}.activity-screen .an.follow-request .an-actions{padding-left:0}}
+
 .activity-route{background:#050505!important;color:#f5f3fa!important}
 .activity-route #app{background:#050505;color:#f5f3fa}
 .activity-route .top,.activity-route .nav{background:#09090b;border-color:#242229;color:#f5f3fa}
