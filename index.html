@@ -1694,7 +1694,7 @@ async function communityToggle(type,id,action){
  render();
 }
 async function loadCloudStories(){
- if(!sb||!cloudUser){cloudStories=[];return}
+ if(!sb){cloudStories=[];return}
  const q=await sb.from('stories').select('*').is('deleted_at',null).gt('expires_at',new Date().toISOString()).order('created_at',{ascending:true});
  if(q.error){console.warn('Stories load failed',q.error.message);cloudStories=[];return}
  const rows=q.data||[];
@@ -2746,7 +2746,7 @@ async function loadCloudOpenCalls(){
 }
 async function loadPublicCloudContent(){
  if(!sb)return;
- await Promise.all([loadCloudPosts(),loadCloudShorts(),loadCloudProjects(),loadCloudOpenCalls(),loadCloudRelays(),loadCommunityInteractions()]);
+ await Promise.all([loadCloudPosts(),loadCloudShorts(),loadCloudProjects(),loadCloudOpenCalls(),loadCloudRelays(),loadCloudStories(),loadCommunityInteractions()]);
 }
 async function loadCloudFollows(){
  if(!sb||!cloudUser)return;
