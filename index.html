@@ -1097,7 +1097,7 @@ const ICON=document.querySelector('link[rel="icon"]').href;
 function chrome(){
   const r=S.route.name,u=unread();
   const callsBtn=`<button class="ibtn" data-act="tab" data-id="calls" aria-label="Calls" ${['calls','challenge','relay','project','shared','studio'].includes(r)?'aria-current="true"':''}>${ic('briefcase',24)}</button>`;
-  const navItem=(t,cur,u)=>t[0]==='fab'?`<button class="fab" data-act="addMenu" aria-label="Create">${ic('plus',28)}</button>`:t[0]==='shorts'?`<button class="tab" data-act="openShorts">${ic('play',22)}<span>Shorts</span></button>`:`<button class="tab" data-act="tab" data-id="${t[0]}" ${cur===t[0]?'aria-current="page"':''}>${ic(t[2],22)}<span>${t[1]}</span>${t[0]==='activity'&&u?'<span class="activity-count">${u>99?'99+':u}</span>':''}</button>`;
+  const navItem=(t,cur,u)=>t[0]==='fab'?`<button class="fab" data-act="addMenu" aria-label="Create">${ic('plus',28)}</button>`:t[0]==='shorts'?`<button class="tab" data-act="openShorts">${ic('play',22)}<span>Shorts</span></button>`:`<button class="tab" data-act="tab" data-id="${t[0]}" ${cur===t[0]?'aria-current="page"':''}>${ic(t[2],22)}<span>${t[1]}</span>${t[0]==='activity'&&u?'<span class="activity-count">'+(u>99?'99+':u)+'</span>':''}</button>`;
   if(!S.activeId){
     $('#top').innerHTML=`<button class="brand" data-act="tab" data-id="home" aria-label="Vantoqe home"><img class="logo-img" src="${ICON}" alt="" width="40" height="40"><span class="wm1">vantoqe</span></button>${callsBtn}<button class="btn ghost sm" data-act="goAuth" data-id="in">Sign in</button><button class="btn sm" data-act="goAuth" data-id="up">Join</button>`;
     const gc=({creator:'explore',challenge:'calls',relay:'calls',project:'calls',shared:'calls'})[r]||r;
