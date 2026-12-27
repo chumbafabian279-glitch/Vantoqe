@@ -3632,13 +3632,16 @@ editTurn(d){
   <div class="field"><label for="o-theme">Card appearance</label><select id="o-theme"><option value="plum">Deep plum</option><option value="coral">Soft coral</option><option value="mint">Fresh mint</option><option value="gold">Warm gold</option><option value="blue">Calm blue</option></select><span class="hint">Choose a colour style for your Open Call card.</span></div>
   <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="createCall">Publish call</button></div>`);
  },
- createCall(){
+ async createCall(){
   const e=$('#err'),title=$('#o-title').value.trim(),desc=$('#o-desc').value.trim(),where=$('#o-where').value.trim();
+  if(!cloudUser||!sb){promptJoin('publish an open call');return}
   if(title.length<4){e.textContent='Add a clear title.';return}
   if(!where){e.textContent='Say where this happens, or write Remote.';return}
   if(desc.length<20){e.textContent='Add a few details, at least 20 characters.';return}
-  S.opps.unshift({id:'o'+Date.now(),title,by:ME.h,kind:$('#o-kind').value,pay:$('#o-pay').value,where,desc,deadline:$('#o-deadline').value||'',theme:$('#o-theme').value});
-  S.pay='All';S.callsTab='open';closeModal();toast('Published');render();
+  const b=$('#modal [data-act="createCall"]');if(b){b.disabled=true;b.textContent='Publishing…'}
+  const q=await sb.from('open_calls').insert({creator_id:cloudUser.id,title,kind:$('#o-kind').value,compensation:$('#o-pay').value,location:where,description:desc,status:'open',deadline:$('#o-deadline').value||null}).select('id').single();
+  if(q.error){if(e)e.textContent='Could not publish the call: '+q.error.message;if(b){b.disabled=false;b.textContent='Publish call'}return}
+  await loadCloudOpenCalls();S.pay='All';S.callsTab='open';closeModal();toast('Published');render();
  },
  respond(d){
   if(!cloudUser){promptJoin('respond to open calls');return}
