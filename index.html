@@ -1279,8 +1279,23 @@ function vPrivacy(){
  <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('activity',22)}</span><span class="wt"><b>Activity status</b><span class="sub">Let others know when you're active.</span></span></div>${choice('activity',['On','Off'])}</div><button class="card th mt" data-act="vantoqeFollowRequests"><span class="wt"><b>Follow requests</b><span class="hd">Review people asking to follow your private account.</span></span>${ic('chevron-right',18)}</button>`;
 }
 
-function accountsModal(){
- const rows=deviceAccountRows();
+async function accountsModal(){
+ let rows=deviceAccountRows();
+ // Reconcile the saved-device list with live profiles before showing it.
+ // Deleted Auth users cascade-delete their profile, so stale local entries are removed here.
+ if(sb&&rows.length){
+  const ids=rows.map(a=>a.id);
+  try{
+   const check=await sb.from('profiles').select('id').in('id',ids);
+   if(!check.error&&Array.isArray(check.data)){
+    const existing=new Set(check.data.map(p=>p.id));
+    const removed=rows.filter(a=>!existing.has(a.id)).map(a=>a.id);
+    rows=rows.filter(a=>existing.has(a.id));
+    try{localStorage.setItem(DEVICE_ACCOUNTS_KEY,JSON.stringify(rows.filter(a=>a.id!==cloudUser?.id)))}catch(e){}
+    removed.forEach(id=>forgetDeviceSession(id));
+   }else if(check.error)console.warn('Could not verify saved accounts; keeping the current list',check.error.message);
+  }catch(e){console.warn('Saved account verification failed',e)}
+ }
  openModal(`<h2>Switch accounts</h2><p class="sub" style="margin-bottom:14px">Choose an account saved on this device.</p>
  <div class="gap" style="gap:8px">${rows.length?rows.map(a=>{const active=a.id===cloudUser?.id;const p={h:a.h,n:a.n||a.h,img:a.img||null};return `<div class="row" style="gap:10px"><span class="who" style="flex:1">${avatar(p,46)}<span class="wt"><b>${esc(p.n)}</b><span class="hd"><span class="hl">@${esc(a.h)}</span></span></span></span>${active?'<span class="pill mint">Active</span>':`<button class="btn sm" data-act="pickAcct" data-id="${esc(a.id)}">Switch</button>`}</div>`}).join(''):'<div class="empty"><p>No other accounts saved on this device yet.</p></div>'}</div>
  <div class="gap mt2" style="gap:10px"><button class="btn ghost block" data-act="addAccount">${ic('plus',18)}Add another account</button>${cloudUser?'<button class="btn ghost block" data-act="logout">Log out of @'+esc(ME.h)+'</button>':''}</div>`);
