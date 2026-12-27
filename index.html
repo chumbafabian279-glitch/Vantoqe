@@ -1329,6 +1329,7 @@ function pCard(p){
 }
 let cloudSearchResults=[],cloudSearchTimer=0,cloudSearchSeq=0;
 function mapSearchProfile(profile){
+ if(vantoqeBlockedIds.has(profile.id))return {h:''};
  const h=String(profile.username||'').toLowerCase();
  const img=profile.avatar_path?sb.storage.from('vantoqe-avatars').getPublicUrl(profile.avatar_path).data.publicUrl:null;
  const p={h,n:profile.display_name||h,img,sp:profile.creative_categories||['Creator'],cat:(profile.creative_categories||[])[0]||'Other',bio:profile.bio||'',link:profile.website||'',f:0,loc:profile.location||'',me:profile.id===cloudUser?.id};
@@ -2060,8 +2061,8 @@ async function searchCloudMessagePeople(query){
  if(!q){cloudMsgSearchResults=[];updateMessageSearchResults();return}
  const r=await sb.from('profiles').select('id,username,display_name,avatar_path').or('username.ilike.%'+q+'%,display_name.ilike.%'+q+'%').neq('id',cloudUser.id).order('username').limit(24);
  if(r.error){console.warn('Message people search failed',r.error.message);cloudMsgSearchResults=[];updateMessageSearchResults();return}
- r.data.forEach(p=>cloudMessageProfiles.set(p.id,messageProfile(p)));
- cloudMsgSearchResults=(r.data||[]).map(p=>messageProfile(p));
+ (r.data||[]).filter(p=>!vantoqeBlockedIds.has(p.id)).forEach(p=>cloudMessageProfiles.set(p.id,messageProfile(p)));
+ cloudMsgSearchResults=(r.data||[]).filter(p=>!vantoqeBlockedIds.has(p.id)).map(p=>messageProfile(p));
  updateMessageSearchResults();
 }
 async function loadCloudMessaging(){
