@@ -872,6 +872,9 @@ const SUPABASE_URL='https://irbtmqolheahmonekddy.supabase.co';
 const SUPABASE_KEY='sb_publishable_iQ_Ttxae5i2QTRj0jUZSfw_9DG131Du';
 const sb=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let cloudUser=null, cloudSaveBusy=false;
+const DEFAULT_CLOUD_NOTIFICATION_PREFERENCES={follow_requests:true,follows:true,likes:true,comments:true,collaborations:true,messages:true,live:true};
+let cloudNotificationPreferences={...DEFAULT_CLOUD_NOTIFICATION_PREFERENCES};
+
 let vantoqeBlockedIds=new Set(),vantoqeIsAdmin=false;
 async function vantoqeLoadSafety(){if(!cloudUser||!sb)return;const [blocks,role]=await Promise.all([sb.from('user_blocks').select('blocker_id,blocked_id').or('blocker_id.eq.'+cloudUser.id+',blocked_id.eq.'+cloudUser.id),sb.from('admin_roles').select('role').eq('user_id',cloudUser.id).maybeSingle()]);if(!blocks.error){vantoqeBlockedIds=new Set((blocks.data||[]).map(x=>x.blocker_id===cloudUser.id?x.blocked_id:x.blocker_id));const bp=vantoqeBlockedIds.size?await sb.from('profiles').select('id,username').in('id',[...vantoqeBlockedIds]):{data:[]};const handles=new Set((bp.data||[]).map(x=>x.username));S.posts=(S.posts||[]).filter(x=>!handles.has(x.by));S.shorts=(S.shorts||[]).filter(x=>!handles.has(x.by));}vantoqeIsAdmin=!role.error&&role.data?.role==='admin';}
 async function vantoqeProfileId(handle){if(!sb||!handle)return null;if(handle===ME.h&&cloudUser)return cloudUser.id;const q=await sb.from('profiles').select('id').eq('username',String(handle).replace(/^@/,'')).maybeSingle();return q.data?.id||null;}
@@ -1094,7 +1097,7 @@ const ICON=document.querySelector('link[rel="icon"]').href;
 function chrome(){
   const r=S.route.name,u=unread();
   const callsBtn=`<button class="ibtn" data-act="tab" data-id="calls" aria-label="Calls" ${['calls','challenge','relay','project','shared','studio'].includes(r)?'aria-current="true"':''}>${ic('briefcase',24)}</button>`;
-  const navItem=(t,cur,u)=>t[0]==='fab'?`<button class="fab" data-act="addMenu" aria-label="Create">${ic('plus',28)}</button>`:t[0]==='shorts'?`<button class="tab" data-act="openShorts">${ic('play',22)}<span>Shorts</span></button>`:`<button class="tab" data-act="tab" data-id="${t[0]}" ${cur===t[0]?'aria-current="page"':''}>${ic(t[2],22)}<span>${t[1]}</span>${t[0]==='activity'&&u?'<span class="dot"></span>':''}</button>`;
+  const navItem=(t,cur,u)=>t[0]==='fab'?`<button class="fab" data-act="addMenu" aria-label="Create">${ic('plus',28)}</button>`:t[0]==='shorts'?`<button class="tab" data-act="openShorts">${ic('play',22)}<span>Shorts</span></button>`:`<button class="tab" data-act="tab" data-id="${t[0]}" ${cur===t[0]?'aria-current="page"':''}>${ic(t[2],22)}<span>${t[1]}</span>${t[0]==='activity'&&u?'<span class="activity-count">${u>99?'99+':u}</span>':''}</button>`;
   if(!S.activeId){
     $('#top').innerHTML=`<button class="brand" data-act="tab" data-id="home" aria-label="Vantoqe home"><img class="logo-img" src="${ICON}" alt="" width="40" height="40"><span class="wm1">vantoqe</span></button>${callsBtn}<button class="btn ghost sm" data-act="goAuth" data-id="in">Sign in</button><button class="btn sm" data-act="goAuth" data-id="up">Join</button>`;
     const gc=({creator:'explore',challenge:'calls',relay:'calls',project:'calls',shared:'calls'})[r]||r;
@@ -1111,9 +1114,9 @@ function chrome(){
 }
 function render(){renderInner();scheduleSave()}
 function renderInner(){
-  if(S.auth){$('#top').style.display='none';$('#nav').style.display='none';$('#view').innerHTML=vAuth();return}
+  if(S.auth){document.body.classList.remove('activity-route');$('#top').style.display='none';$('#nav').style.display='none';$('#view').innerHTML=vAuth();return}
   $('#top').style.display='';$('#nav').style.display='';
-  const r=S.route;let h='';
+  const r=S.route;document.body.classList.toggle('activity-route',r.name==='activity');let h='';
   if(r.name==='home')h=vHome();
   else if(r.name==='explore')h=vExplore();
   else if(r.name==='calls')h=vCalls();
@@ -1121,6 +1124,7 @@ function renderInner(){
   else if(r.name==='challenge'){go({name:'calls'},false);h=vCalls();}
   else if(r.name==='activity')h=vActivity();
   else if(r.name==='notification')h=vNotification(r.id);
+  else if(r.name==='notificationSettings')h=vNotificationSettings();
   else if(r.name==='messages')h=vMessages();
   else if(r.name==='newMessage')h=vNewMessage();
   else if(r.name==='thread')h=vThread(r.id);
@@ -1147,7 +1151,7 @@ function returnHomeAndShuffle(){
   window.scrollTo(0,0);
 }
 function go(route,push){
-  if(!S.activeId&&['activity','messages','newMessage','thread','profile','settings','saved','studio'].includes(route.name)){promptJoin('see your activity, messages and profile');return}
+  if(!S.activeId&&['activity','messages','newMessage','thread','profile','settings','saved','studio','notificationSettings'].includes(route.name)){promptJoin('see your activity, messages and profile');return}
     if(push)S.stack.push(S.route);else S.stack=[];
   S.route=route;S.pfCat='All';S.chTab='entries';
   render();if(route.name==='explore')loadAllCloudCreators();window.scrollTo(0,0);
@@ -1185,6 +1189,8 @@ function vSettings(){
   <button class="card th mt" data-act="vantoqeBlockedList">${ic('ban',22)}<span class="wt"><b>Blocked accounts</b><span class="hd">Manage people you have blocked</span></span>${ic('chevron-right',18)}</button>\n  <button class="card th mt" data-act="savedPage">${ic('bookmark',22)}<span class="wt"><b>Saved posts</b><span class="hd">${[...S.posts,...S.relays,...S.shared,...S.projects].filter(x=>S.saved.has(x.id)).length} saved</span></span></button>
   ${vantoqeIsAdmin?'<h2 class="sec mt2" style="font-size:22px">Owner tools</h2><button class="card th mt" data-act="vantoqeModerationQueue">'+ic('shield-check',22)+'<span class="wt"><b>Moderation reports</b><span class="hd">Review and resolve user reports</span></span>'+ic('chevron-right',18)+'</button>':''}\n  <h2 class="sec mt2" style="font-size:22px">Privacy</h2>
   <button class="card th mt" data-act="privacyPage">${ic('shield',22)}<span class="wt"><b>Privacy</b><span class="hd">Account visibility, messages and activity</span></span>${ic('chevron-right',18)}</button>
+  <h2 class="sec mt2" style="font-size:22px">Notifications</h2>
+  <button class="card th mt" data-act="notificationSettings">${ic('bell',22)}<span class="wt"><b>Notification preferences</b><span class="hd">Choose which updates appear in Activity</span></span>${ic('chevron-right',18)}</button>
   <h2 class="sec mt2" style="font-size:22px">Accounts</h2>
   <button class="btn ghost block mt" data-act="accounts">${ic('users',18)}Switch accounts</button>
   <div class="gap mt" style="gap:10px">${S.accounts.map(a=>{const act=a.id===S.activeId;return `<div class="card pcard row" style="gap:12px;margin:0;padding:14px 16px"><span class="who" style="flex:1">${avatar(act?ME:person(a.h),44)}<span class="wt"><b>${esc(act?ME.n:a.profile.n)}</b><span class="hd"><span class="hl">@${a.h}</span></span></span></span>${act?'<span class="pill mint">Active</span>':`<button class="btn sm ${a.loggedIn?'':'ghost'}" data-act="pickAcct" data-id="${a.id}">Switch</button>`}</div>`}).join('')}</div>
@@ -1938,17 +1944,16 @@ function vChallenge(id){
 
 /* activity + messages */
 function noteKind(n){
-  const t=(n.text||'').toLowerCase(),type=n.notificationType||'';
-  if(type==='follow_request'||type==='collaboration_request'||type==='collaboration_response'||n.pending||/invited you to collaborate|collaboration request|photo and poem/.test(t))return {i:'users',k:'mint',g:'req'};
-  if(type==='message'||/message/.test(t))return {i:'mail',k:'mint',g:'msg'};
-  if(type==='follow'||/following you/.test(t))return {i:'users',k:'coral',g:'ppl'};
-  if(type==='like'||/liked/.test(t))return {i:'heart',k:'coral',g:'ppl'};
-  if(type==='comment'||/commented/.test(t))return {i:'comment',k:'lav',g:'ppl'};
-  if(/suggest/.test(t))return {i:'pencil',k:'gold',g:'mk'};
-  if(/passed you|piece|relay/.test(t))return {i:'play',k:'lav',g:'mk'};
-  if(n.t==='challenge'||/challenge|voting|placed|results/.test(t))return {i:'trophy',k:'gold',g:'mk'};
-  if(/role|finished|credits|added to|project/.test(t))return {i:'star',k:'gold',g:'mk'};
-  return {i:'bell',k:'lav',g:'mk'};
+ const t=(n.text||'').toLowerCase(),type=n.notificationType||'';
+ if(type==='follow_request'||type==='follow'||n.pending||/started following you|requested to follow you|following you/.test(t))return {i:'users',k:'lav',g:'follows'};
+ if(type==='like'||/liked/.test(t))return {i:'heart',k:'lav',g:'likes'};
+ if(type==='comment'||/commented/.test(t))return {i:'message-circle',k:'lav',g:'comments'};
+ if(type==='collaboration_request'||type==='collaboration_response'||/collaboration|invited you to collaborate/.test(t))return {i:'users',k:'lav',g:'all'};
+ if(type==='message'||/message/.test(t))return {i:'mail',k:'lav',g:'all'};
+ if(type==='live'||/is live now|live session/.test(t))return {i:'radio',k:'lav',g:'all'};
+ if(/suggest/.test(t))return {i:'pencil',k:'lav',g:'all'};
+ if(/passed you|piece|relay|project/.test(t))return {i:'layers',k:'lav',g:'all'};
+ return {i:'bell',k:'lav',g:'all'};
 }
 function noteText(n){
   let t=esc(n.text);const q=n.from&&person(n.from);
@@ -1956,11 +1961,15 @@ function noteText(n){
   return t.replace(/“([^”]+)”/g,'<b>“$1”</b>');
 }
 function noteCard(n){
-  const k=noteKind(n),q=n.from&&person(n.from),ago=n.ago==='now'?'Just now':n.ago+' ago';
-  const lead=q?`<span class="anav">${avatar(q,54)}<span class="anb k-${k.k}">${ic(k.i,13)}</span></span>`:`<span class="anav"><span class="anico k-${k.k}">${ic(k.i,24)}</span></span>`;
-  const main=`${lead}<span class="antx"><span>${noteText(n)}</span><span class="ant">${ago}${n.status?' · '+esc(n.status):''}</span></span>`;
-  const followActions=n.notificationType==='follow_request'&&n.pending?'<div class="an-actions"><button class="btn sm" data-act="vantoqeDecideActivityFollowRequest" data-id="'+esc(n.targetId||'')+'" data-note="'+esc(n.id)+'" data-accept="true">Accept</button><button class="btn sm ghost" data-act="vantoqeDecideActivityFollowRequest" data-id="'+esc(n.targetId||'')+'" data-note="'+esc(n.id)+'" data-accept="false">Decline</button></div>':'';
-  return `<article class="an${n.unread?' new':''}" data-lp="note" data-id="${esc(n.id)}" data-copy="${esc(n.text)}" data-lp-del="1"><button class="anmain" data-act="goNote" data-id="${esc(n.id)}">${main}</button><span class="anch">${ic('chev',20)}</span>${followActions}</article>`;
+ const k=noteKind(n),q=n.from&&person(n.from),ago=n.ago==='now'?'Just now':n.ago+' ago';
+ const lead=q?`<span class="anav">${avatar(q,54)}<span class="anb k-${k.k}">${ic(k.i,13)}</span></span>`:`<span class="anav"><span class="anico k-${k.k}">${ic(k.i,24)}</span></span>`;
+ const main=`${lead}<span class="antx"><span>${noteText(n)}</span><span class="ant">${ago}${n.status?' · '+esc(n.status):''}</span></span>`;
+ const followActions=n.notificationType==='follow_request'&&n.pending?`<div class="an-actions"><button class="btn sm" data-act="vantoqeDecideActivityFollowRequest" data-id="${esc(n.targetId||'')}" data-note="${esc(n.id)}" data-accept="true">Accept</button><button class="btn sm ghost" data-act="vantoqeDecideActivityFollowRequest" data-id="${esc(n.targetId||'')}" data-note="${esc(n.id)}" data-accept="false">Decline</button></div>`:'';
+ return `<article class="an${n.unread?' new':''}" data-lp="note" data-id="${esc(n.id)}" data-copy="${esc(n.text)}">
+   <button class="anmain" data-act="goNote" data-id="${esc(n.id)}" aria-label="Open notification">${main}</button>
+   <button class="activity-delete" data-act="deleteActivityNotification" data-id="${esc(n.id)}" aria-label="Delete notification">${ic('x',17)}</button>
+   ${followActions}
+ </article>`;
 }
 /* the Edit hub: everything you've posted, with edit, delete and add */
 function studioItems(){
@@ -2000,15 +2009,38 @@ function vStudio(){
   ${list.length?list.map(studioCard).join(''):`<div class="empty mt"><div class="ico">${ic('pencil',30)}</div><h3>Nothing here yet.</h3><p>Everything you post will show up here, ready to edit.</p><button class="btn" data-act="addMenu">Add something</button></div>`}`;
 }
 function vActivity(){
-  const u=unread(),f=S.actF||'all';
-  const match=n=>f==='all'||(f==='req'&&(n.pending||noteKind(n).g==='req'))||(f!=='req'&&noteKind(n).g===f);
-  const list=S.notes.filter(match),fresh=list.filter(n=>n.unread),old=list.filter(n=>!n.unread);
-  const chips=[['all','All'],['req','Requests'],['ppl','People'],['msg','Messages'],['mk','Creations']].map(c=>`<button class="chip" data-act="actFilter" data-id="${c[0]}" aria-pressed="${f===c[0]}">${c[1]}</button>`).join('');
-  const sec=(t,l,badge)=>l.length?`<div class="ash"><h2 class="sec" style="font-size:22px">${t}</h2>${badge?`<span class="pill coral">${l.length}</span>`:`<span class="mono sub">${l.length}</span>`}</div>${l.map(noteCard).join('')}`:'';
-  const body=!S.notes.length?`<div class="empty mt"><div class="ico">${ic('bell',30)}</div><h3>A little quiet, for now.</h3><p>When someone follows, likes, comments, messages, or answers a collaboration call, you will find it here.</p></div>`:!list.length?`<div class="empty mt"><h3 style="font-size:24px">Nothing here.</h3><p>Try another filter.</p></div>`:sec('New',fresh,1)+sec(fresh.length?'Earlier':'All activity',old,0);
-  const sent=S.invites.length?`<div class="ash"><h2 class="sec" style="font-size:22px">Requests you sent</h2><span class="mono sub">${S.invites.length}</span></div>${S.invites.map(i=>{const o=person(i.to);return o?`<article class="an" data-lp="invite" data-id="${i.id}"><button class="anmain" data-act="creator" data-id="${o.h}"><span class="anav">${avatar(o,54)}<span class="anb k-gold">${ic('users',13)}</span></span><span class="antx"><span><b>${esc(o.n)}</b></span><span class="ant">Waiting for a reply</span></span></button><span class="pill gold">Pending</span></article>`:''}).join('')}`:'';
-  return `<div class="row between" style="align-items:flex-end;margin-top:30px"><h1 class="h1" style="margin:0">Activity</h1>${u?`<span class="pill coral" style="margin-bottom:8px">${u} new</span>`:''}</div>
-  ${S.notes.length?`<div class="achips" role="group" aria-label="Filter activity">${chips}</div>`:''}${body}${sent}`;
+ const u=unread(),f=S.actF||'all';
+ const filters=[['all','All'],['follows','Follows'],['likes','Likes'],['comments','Comments']];
+ const list=S.notes.filter(n=>f==='all'||noteKind(n).g===f);
+ const fresh=list.filter(n=>n.unread),old=list.filter(n=>!n.unread);
+ const chips=filters.map(c=>`<button class="activity-filter" data-act="actFilter" data-id="${c[0]}" aria-pressed="${f===c[0]}">${c[1]}</button>`).join('');
+ const sec=(label,items)=>items.length?`<section class="activity-section"><div class="ash"><h2>${label}</h2><span>${items.length}</span></div>${items.map(noteCard).join('')}</section>`:'';
+ const body=!S.notes.length?`<div class="activity-empty"><span class="activity-empty-icon">${ic('bell',28)}</span><h3>Your activity will appear here</h3><p>Follow requests, likes, comments, collaborations, messages and live sessions will show up here in real time.</p></div>`
+  :!list.length?`<div class="activity-empty"><h3>Nothing in this filter</h3><p>Try another activity category.</p></div>`
+  :sec('New',fresh)+sec(fresh.length?'Earlier':'All activity',old);
+ return `<div class="activity-screen">
+  <div class="activity-head"><div><h1>Activity</h1>${u?`<p>${u} unread notification${u===1?'':'s'}</p>`:''}</div>
+   <div class="activity-head-actions">${u?`<button data-act="markAllActivityRead">Mark all as read</button>`:''}${S.notes.length?`<button class="activity-clear" data-act="clearActivityNotifications">Clear all</button>`:''}</div>
+  </div>
+  <div class="activity-filters" role="group" aria-label="Filter activity">${chips}</div>
+  ${body}
+ </div>`;
+}
+function vNotificationSettings(){
+ const rows=[
+  ['follow_requests','Follow requests','When someone requests to follow your private account.'],
+  ['follows','New followers','When someone follows your account.'],
+  ['likes','Likes','When someone likes your posts or Shorts.'],
+  ['comments','Comments','When someone comments on your posts.'],
+  ['collaborations','Collaborations','Invitations and collaboration updates.'],
+  ['messages','Messages','New direct messages.'],
+  ['live','Live sessions','When someone you follow starts a live session.']
+ ];
+ return `<button class="back" data-act="back">${ic('back',20)}Settings</button>
+  <h1 class="h1 mt">Notification preferences</h1>
+  <p class="sub mt">Choose which activity updates Vantoqe saves and sends to your Activity tab.</p>
+  <div class="gap mt2">${rows.map(([key,label,desc])=>`<button class="card switch notification-pref" data-act="toggleNotificationPreference" data-id="${key}" data-value="${cloudNotificationPreferences[key]?'false':'true'}" aria-pressed="${!!cloudNotificationPreferences[key]}"><span><b>${label}</b><br><span class="sub">${desc}</span></span><span class="tg"></span></button>`).join('')}</div>
+  <p class="sub mt">These settings control in-app notifications. Your Activity tab still keeps notifications you have already received.</p>`;
 }
 function vNotification(id){
  const n=S.notes.find(x=>String(x.id)===String(id));if(!n)return '<button class="back" data-act="back">Back</button><p class="sub mt">This activity is no longer available.</p>';
@@ -2378,7 +2410,7 @@ async function startCloudMessagingRealtime(){
   .on('postgres_changes',{event:'*',schema:'public',table:'shorts'},async()=>{await loadCloudShorts();await refreshCloudReactions();if(S.route.name==='home')render()})
   .on('postgres_changes',{event:'*',schema:'public',table:'collab_projects'},async()=>{await loadCloudProjects();if(['calls','project','profile','creator'].includes(S.route.name))render()})
   .on('postgres_changes',{event:'*',schema:'public',table:'project_roles'},async()=>{await loadCloudProjects();if(S.route.name==='project')render()})
-  .on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications',filter:'recipient_id=eq.'+cloudUser.id},async()=>{await loadCloudRelayNotifications();await loadCloudMessaging();if(['messages','activity'].includes(S.route.name))render()})
+  .on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:'recipient_id=eq.'+cloudUser.id},async()=>{await loadCloudRelayNotifications();await loadCloudMessaging();render()})
   .subscribe();
 }
 async function startCloudPresence(){
@@ -2622,6 +2654,25 @@ async function loadCloudRelayNotifications(){
  const mapped=(q.data||[]).map(x=>({id:x.id,t:'info',notificationType:x.notification_type,targetType:x.target_type,targetId:x.target_id,text:x.message,from:handles.get(x.actor_id)||null,go:{name:x.notification_type==='message'?'thread':'notification',id:x.target_id||x.id},pending:x.notification_type==='follow_request'&&followStatus.get(x.actor_id)==='pending',unread:x.is_read?0:1,ago:ago(x.created_at)}));
  cloudRelayNotificationIds=new Set(mapped.map(x=>x.id));S.notes=[...mapped,...S.notes];
 }
+async function loadCloudNotificationPreferences(){
+ if(!sb||!cloudUser)return;
+ const q=await sb.from('notification_preferences').select('follow_requests,follows,likes,comments,collaborations,messages,live').eq('user_id',cloudUser.id).maybeSingle();
+ if(q.error){console.warn('Could not load notification preferences',q.error.message);cloudNotificationPreferences={...DEFAULT_CLOUD_NOTIFICATION_PREFERENCES};return}
+ cloudNotificationPreferences={...DEFAULT_CLOUD_NOTIFICATION_PREFERENCES,...(q.data||{})};
+ if(!q.data){
+  const created=await sb.from('notification_preferences').upsert({user_id:cloudUser.id,...DEFAULT_CLOUD_NOTIFICATION_PREFERENCES},{onConflict:'user_id'});
+  if(created.error)console.warn('Could not create notification preferences',created.error.message);
+ }
+}
+async function saveCloudNotificationPreference(key,value){
+ if(!sb||!cloudUser||!Object.prototype.hasOwnProperty.call(DEFAULT_CLOUD_NOTIFICATION_PREFERENCES,key))return toast('Sign in to manage notification preferences.');
+ const previous=cloudNotificationPreferences[key];
+ cloudNotificationPreferences={...cloudNotificationPreferences,[key]:!!value};
+ render();
+ const q=await sb.from('notification_preferences').upsert({user_id:cloudUser.id,...cloudNotificationPreferences,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+ if(q.error){cloudNotificationPreferences={...cloudNotificationPreferences,[key]:previous};render();toast('Could not save this notification preference.');return}
+ toast('Saved');
+}
 let cloudRelayIds=new Set();
 async function loadCloudRelays(){
  if(!sb||!cloudUser)return;
@@ -2719,7 +2770,7 @@ async function finishCloudSignIn(user,meta={}){
  await loadCloudFollows();
  await loadCloudPosts();await loadCloudShorts();await loadCloudProjects();
  await loadCloudMessaging();await startCloudMessagingRealtime();await startCloudPresence();
- await refreshCloudReactions();await loadCloudStories();await loadCommunityInteractions();activate(a);await loadCloudRelays();await loadCloudRelayNotifications();scheduleCloudSave();toast('Welcome to Vantoqe, '+a.profile.n.split(' ')[0]);
+ await refreshCloudReactions();await loadCloudStories();await loadCommunityInteractions();activate(a);await loadCloudRelays();await loadCloudNotificationPreferences();await loadCloudRelayNotifications();scheduleCloudSave();toast('Welcome to Vantoqe, '+a.profile.n.split(' ')[0]);
 }
 async function refreshCloudReactions(){
  if(!sb)return;
@@ -2825,6 +2876,22 @@ const ACT={
  },
  recoveryPage(){S.stack.push(S.route);S.route={name:'recovery'};render();window.scrollTo(0,0)},
  async tab(d){if(d.sub)S.callsTab=d.sub;if(d.id==='activity'&&cloudUser)await loadCloudRelayNotifications();go({name:d.id})},
+ notificationSettings(){go({name:'notificationSettings'},true)},
+ async markAllActivityRead(){
+  if(cloudUser&&sb){const q=await sb.from('notifications').update({is_read:true}).eq('recipient_id',cloudUser.id).eq('is_read',false);if(q.error)return toast('Could not mark notifications as read.')}
+  S.notes.forEach(n=>n.unread=0);render();toast('All caught up');
+ },
+ async clearActivityNotifications(){
+  if(!S.notes.length)return;
+  if(!confirm('Clear all Activity notifications?'))return;
+  if(cloudUser&&sb){const q=await sb.from('notifications').delete().eq('recipient_id',cloudUser.id);if(q.error)return toast('Could not clear notifications.')}
+  S.notes=[];cloudRelayNotificationIds=new Set();render();toast('Activity cleared');
+ },
+ async deleteActivityNotification(d){
+  if(cloudUser&&sb){const q=await sb.from('notifications').delete().eq('id',d.id).eq('recipient_id',cloudUser.id);if(q.error)return toast('Could not delete this notification.')}
+  S.notes=S.notes.filter(n=>String(n.id)!==String(d.id));cloudRelayNotificationIds.delete(d.id);render();
+ },
+ async toggleNotificationPreference(d){await saveCloudNotificationPreference(d.id,d.value==='true')},
  privacyPage(){go({name:'privacy'},true)},
  async privacySet(d){const key=d.key;if(!['account','messages','profile','activity'].includes(key))return;S.privacy=S.privacy||{account:'Public',messages:'Everyone',profile:'Everyone',activity:true};S.privacy[key]=key==='activity'?d.id==='On':d.id;render();if(cloudUser&&sb){const cols={account:'account_visibility',messages:'message_visibility',profile:'profile_visibility',activity:'show_activity'};const patch={[cols[key]]:S.privacy[key]};const saved=await sb.from('profiles').update(patch).eq('id',cloudUser.id);if(saved.error){toast('Privacy setting could not be saved. Please retry.');return}if(key==='activity'&&cloudPresenceChannel){if(S.privacy.activity)await cloudPresenceChannel.track({username:ME.h,online_at:new Date().toISOString()});else await cloudPresenceChannel.untrack()}scheduleCloudSave();toast('Saved')}else{scheduleSave();toast('Saved')}},
  back(){returnHomeAndShuffle()},
@@ -3331,7 +3398,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   Object.assign(o,{title:t,kind:$('#ec-k').value,pay:$('#ec-p').value,where:w,desc:ds,theme:$('#ec-theme').value});closeModal();toast('Saved');render();
  },
  goRelays(){S.callsTab='relays';go({name:'calls'})},
- openActivityTarget(d){const n=S.notes.find(x=>String(x.id)===String(d.id));if(!n)return;const t=n.targetType,id=n.targetId;if(t==='relay')go({name:'relay',id},true);else if(t==='project')go({name:'project',id},true);else if(t==='shared')go({name:'shared',id},true);else if(t==='profile'&&n.from)ACT.creator({id:n.from});else if(t==='thread'&&n.from)ACT.startThread({id:n.from});else if(t==='post'){const p=S.posts.find(x=>String(x.id)===String(id));if(p)ACT.viewWork({id:p.id});else toast('That post is not available in this feed yet.');}else if(t==='short')ACT.openShorts({id});else if(n.go)go(Object.assign({},n.go),true);else toast('The related item is not available yet.')},
+ async openActivityTarget(d){const n=S.notes.find(x=>String(x.id)===String(d.id));if(!n)return;const t=n.targetType,id=n.targetId;if(t==='relay')go({name:'relay',id},true);else if(t==='project')go({name:'project',id},true);else if(t==='shared')go({name:'shared',id},true);else if(t==='profile'&&n.from)ACT.creator({id:n.from});else if(t==='thread'&&id){go({name:'thread',id},true);await loadCloudConversation(id);render()}else if(t==='post'){let p=S.posts.find(x=>String(x.id)===String(id));if(!p&&cloudUser){await loadCloudPosts();p=S.posts.find(x=>String(x.id)===String(id))}if(p)ACT.viewWork({id:p.id});else toast('That post is no longer available.')}else if(t==='short')ACT.openShorts({id});else if(t==='live'){const q=await sb.from('live_streams').select('id,status').eq('id',id).maybeSingle();if(q.error||!q.data||q.data.status!=='live')return toast('This live session has ended.');ACT.joinLive({id})}else if(n.go)go(Object.assign({},n.go),true);else toast('The related item is not available yet.')},
  openRelay(d){go({name:'relay',id:d.id},true)},
  relayKind(d){
   $('#r-kind').value=d.id;$('#blk-words').style.display=d.id==='words'?'':'none';$('#blk-image').style.display=d.id==='image'?'':'none';
@@ -3628,7 +3695,7 @@ editTurn(d){
   if(cloudUser){clearTimeout(cloudTimer);await saveCloudNow()}else await saveNow();
   toast(k==='request'?'Request withdrawn':k==='note'?'Removed':'Deleted');render();
  },
- async goNote(d){const n=S.notes.find(x=>String(x.id)===String(d.id));if(!n)return;if(cloudUser&&sb&&n.targetType){await sb.from('notifications').update({is_read:true}).eq('id',d.id).eq('recipient_id',cloudUser.id);n.unread=0;}n.unread=0;S.activityDetail=null;if(n.notificationType==='message'&&n.targetId){go({name:'thread',id:n.targetId},true);await loadCloudConversation(n.targetId);render();return;}if(n.targetType==='collaboration_request'&&n.targetId&&sb){const q=await sb.from('collaboration_requests').select('*').eq('id',n.targetId).maybeSingle();if(q.data)S.activityDetail=q.data;}go({name:'notification',id:d.id},true)},
+ async goNote(d){const n=S.notes.find(x=>String(x.id)===String(d.id));if(!n)return;if(cloudUser&&sb&&n.targetType){const q=await sb.from('notifications').update({is_read:true}).eq('id',d.id).eq('recipient_id',cloudUser.id);if(q.error)console.warn('Could not mark notification read',q.error.message);n.unread=0;}n.unread=0;S.activityDetail=null;if(n.notificationType==='message'&&n.targetId){go({name:'thread',id:n.targetId},true);await loadCloudConversation(n.targetId);render();return;}if(n.targetType==='collaboration_request'&&n.targetId&&sb){const q=await sb.from('collaboration_requests').select('*').eq('id',n.targetId).maybeSingle();if(q.data)S.activityDetail=q.data;}go({name:'notification',id:d.id},true)},
  async respondCollabRequest(d){if(!cloudUser||!sb)return;const status=d.v==='accept'?'accepted':'declined';const q=await sb.from('collaboration_requests').update({status,updated_at:new Date().toISOString()}).eq('id',d.id).eq('recipient_id',cloudUser.id).eq('status','pending').select('id,sender_id,title').maybeSingle();if(q.error)return toast('Could not update request: '+q.error.message);if(!q.data)return toast('This request is no longer pending.');const msg=ME.n+' '+(status==='accepted'?'accepted':'declined')+' your collaboration request.';await sb.from('notifications').insert({recipient_id:q.data.sender_id,actor_id:cloudUser.id,notification_type:'collaboration_response',message:msg,target_type:'profile',target_id:cloudUser.id});if(S.activityDetail)S.activityDetail.status=status;const n=S.notes.find(x=>String(x.id)===String(S.route.id));if(n){n.pending=false;n.status=status==='accepted'?'Accepted':'Declined';}toast(status==='accepted'?'Collaboration accepted':'Request declined');render()},
  msgPeopleTab(d){S.msgPeopleTab=d.id;render()},
  toggleVoice(d){toggleMessageVoice(d.id)},
@@ -4747,7 +4814,51 @@ html.capacitor .top{margin-left:0;margin-right:0}
 .short-camera-stage #vprev video#short-camera-live{object-fit:cover;transform:none}
 .short-camera-stage #vprev video.short-recorded-preview{object-fit:contain;background:#100b18}
 .short-screen .short-camera-bottom [hidden]{display:none!important}
-\n/* Full-screen Shorts camera: controls float above the live preview. */\n#modal:has(.short-creator-recorder){position:fixed!important;inset:0!important}\n#modal:has(.short-creator-recorder) .scrim{background:#000!important;backdrop-filter:none!important}\n#modal .sheet:has(.short-creator-recorder){position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;transform:none!important;overflow:hidden!important;background:#000!important;color:#fff!important}\n#modal .sheet:has(.short-creator-recorder)>.x{display:none!important}\n.short-creator-recorder{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;min-height:100dvh!important;padding:0!important;margin:0!important;overflow:hidden!important;background:#000!important;color:#fff!important}\n.short-creator-recorder #short-creator-camera-preview{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;object-fit:cover!important;border-radius:0!important;background:#000!important}\n.short-recorder-top{position:absolute!important;top:calc(14px + env(safe-area-inset-top))!important;left:16px!important;right:16px!important;z-index:5!important;display:flex!important;align-items:center!important;gap:12px!important;pointer-events:none!important}\n.short-recorder-top .short-creator-record-time{color:#fff!important;font-size:14px!important;text-shadow:0 1px 5px #000!important}\n.short-recorder-top .short-creator-rec-indicator{color:#ff5148!important;font-size:12px!important;text-shadow:0 1px 5px #000!important}\n.short-recorder-flip{margin-left:auto!important;width:46px!important;height:46px!important;border:0!important;border-radius:50%!important;background:#17101dcc!important;color:#fff!important;display:grid!important;place-items:center!important;pointer-events:auto!important;box-shadow:0 2px 12px #0005!important}\n.short-recorder-flip svg{width:24px!important;height:24px!important}\n.short-creator-record-actions{position:absolute!important;z-index:5!important;left:16px!important;right:16px!important;bottom:calc(24px + env(safe-area-inset-bottom))!important;display:flex!important;justify-content:center!important;align-items:center!important;gap:12px!important;margin:0!important}\n.short-creator-record-actions button{min-height:48px!important;border-radius:999px!important;box-shadow:0 2px 12px #0005!important}\n.short-recorder-hint{position:absolute!important;z-index:5!important;left:12px!important;right:12px!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;margin:0!important;text-align:center!important;color:#fff!important;font-size:12px!important;text-shadow:0 1px 5px #000!important;pointer-events:none!important}\n.short-creator-recorder #err{position:absolute!important;z-index:6!important;left:12px!important;right:12px!important;bottom:calc(138px + env(safe-area-inset-bottom))!important;color:#fff!important;text-align:center!important;text-shadow:0 1px 5px #000!important}\n@media(min-width:600px){#modal .sheet:has(.short-creator-recorder){width:100vw!important;max-width:none!important}}\n</style>
+\n/* Full-screen Shorts camera: controls float above the live preview. */\n#modal:has(.short-creator-recorder){position:fixed!important;inset:0!important}\n#modal:has(.short-creator-recorder) .scrim{background:#000!important;backdrop-filter:none!important}\n#modal .sheet:has(.short-creator-recorder){position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;transform:none!important;overflow:hidden!important;background:#000!important;color:#fff!important}\n#modal .sheet:has(.short-creator-recorder)>.x{display:none!important}\n.short-creator-recorder{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;min-height:100dvh!important;padding:0!important;margin:0!important;overflow:hidden!important;background:#000!important;color:#fff!important}\n.short-creator-recorder #short-creator-camera-preview{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;object-fit:cover!important;border-radius:0!important;background:#000!important}\n.short-recorder-top{position:absolute!important;top:calc(14px + env(safe-area-inset-top))!important;left:16px!important;right:16px!important;z-index:5!important;display:flex!important;align-items:center!important;gap:12px!important;pointer-events:none!important}\n.short-recorder-top .short-creator-record-time{color:#fff!important;font-size:14px!important;text-shadow:0 1px 5px #000!important}\n.short-recorder-top .short-creator-rec-indicator{color:#ff5148!important;font-size:12px!important;text-shadow:0 1px 5px #000!important}\n.short-recorder-flip{margin-left:auto!important;width:46px!important;height:46px!important;border:0!important;border-radius:50%!important;background:#17101dcc!important;color:#fff!important;display:grid!important;place-items:center!important;pointer-events:auto!important;box-shadow:0 2px 12px #0005!important}\n.short-recorder-flip svg{width:24px!important;height:24px!important}\n.short-creator-record-actions{position:absolute!important;z-index:5!important;left:16px!important;right:16px!important;bottom:calc(24px + env(safe-area-inset-bottom))!important;display:flex!important;justify-content:center!important;align-items:center!important;gap:12px!important;margin:0!important}\n.short-creator-record-actions button{min-height:48px!important;border-radius:999px!important;box-shadow:0 2px 12px #0005!important}\n.short-recorder-hint{position:absolute!important;z-index:5!important;left:12px!important;right:12px!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;margin:0!important;text-align:center!important;color:#fff!important;font-size:12px!important;text-shadow:0 1px 5px #000!important;pointer-events:none!important}\n.short-creator-recorder #err{position:absolute!important;z-index:6!important;left:12px!important;right:12px!important;bottom:calc(138px + env(safe-area-inset-bottom))!important;color:#fff!important;text-align:center!important;text-shadow:0 1px 5px #000!important}\n@media(min-width:600px){#modal .sheet:has(.short-creator-recorder){width:100vw!important;max-width:none!important}}\n
+/* Activity: Vantoqe's dark notification centre */
+.activity-route{background:#050505!important;color:#f5f3fa!important}
+.activity-route #app{background:#050505;color:#f5f3fa}
+.activity-route .top,.activity-route .nav{background:#09090b;border-color:#242229;color:#f5f3fa}
+.activity-route .tab{color:#a5a1ad}
+.activity-route .tab[aria-current=page]{background:#21172f;color:#c9a7ff}
+.activity-route .activity-count{position:absolute;top:1px;right:50%;transform:translateX(25px);min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:#8b5cf6;color:#fff;border:2px solid #09090b;font:700 9px/13px var(--sans);text-align:center}
+.activity-screen{margin:0 -20px;padding:26px 20px 38px;min-height:calc(100dvh - 126px);background:#050505;color:#f5f3fa}
+.activity-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 20px}
+.activity-head h1{font-size:32px;line-height:1.08;letter-spacing:-.035em;font-weight:800;color:#fff}
+.activity-head p{margin-top:7px;color:#a6a1af;font-size:12px}
+.activity-head-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+.activity-head-actions button{min-height:38px;color:#c5a6ff;font-size:12px;font-weight:700}
+.activity-head-actions .activity-clear{color:#aaa5b1}
+.activity-filters{display:flex;gap:8px;overflow-x:auto;padding:0 0 8px;margin:0 0 18px;scrollbar-width:none}
+.activity-filters::-webkit-scrollbar{display:none}
+.activity-filter{flex:none;min-height:40px;padding:0 17px;border:1px solid #302b38;border-radius:999px;background:#111014;color:#aaa5b1;font-size:13px;font-weight:700}
+.activity-filter[aria-pressed=true]{background:#8b5cf6;border-color:#8b5cf6;color:#fff}
+.activity-section{margin-top:22px}
+.activity-section .ash{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px}
+.activity-section .ash h2{font-size:15px;font-weight:750;color:#fff}
+.activity-section .ash>span{color:#9993a2;font-size:12px;font-variant-numeric:tabular-nums}
+.activity-screen .an{grid-template-columns:minmax(0,1fr) 38px;gap:8px;margin:9px 0;padding:12px 10px 12px 14px;border:1px solid #24212a;border-radius:18px;background:#111014;color:#f5f3fa;overflow:visible}
+.activity-screen .an.new{background:#171220;border-color:#49366a;box-shadow:none}
+.activity-screen .an.new:before{left:0;top:14px;bottom:14px;width:3px;background:#9b6cf4}
+.activity-screen .anmain{display:flex;align-items:center;gap:12px;min-width:0;width:100%;color:#f5f3fa}
+.activity-screen .anav{flex:none}
+.activity-screen .antx{display:grid;gap:5px;min-width:0;font-size:13px;line-height:1.4;color:#f5f3fa}
+.activity-screen .antx b{color:#fff}
+.activity-screen .ant{color:#9993a2;font-size:11px}
+.activity-screen .anb{border-color:#111014}
+.activity-screen .anico{background:#21172f;color:#c9a7ff;border-color:#38294d}
+.activity-screen .activity-delete{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#898390;background:#1b1920;align-self:center}
+.activity-screen .activity-delete:active{background:#352342;color:#fff}
+.activity-screen .an-actions{grid-column:1/-1;display:flex;gap:8px;padding:4px 0 0 66px}
+.activity-screen .an-actions .btn{min-width:82px;min-height:38px;border-radius:999px;background:#8b5cf6;color:#fff;border:1px solid #8b5cf6}
+.activity-screen .an-actions .btn.ghost{background:transparent;color:#c8c2d0;border-color:#393441}
+.activity-empty{margin-top:34px;padding:32px 20px;text-align:center;border:1px dashed #302b38;border-radius:20px;background:#0d0c10}
+.activity-empty-icon{width:54px;height:54px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:#21172f;color:#c9a7ff}
+.activity-empty h3{font-size:17px;color:#fff;margin-bottom:7px}
+.activity-empty p{font-size:13px;line-height:1.55;color:#a6a1af;max-width:300px;margin:0 auto}
+@media(max-width:380px){.activity-head{align-items:flex-start;flex-direction:column}.activity-head-actions{justify-content:flex-start}.activity-screen .an-actions{padding-left:0}}
+
+</style>
 <script>
 (()=> {
   let offlineTimer=null, probeTimer=null, offlineNotice=null, probing=false;
