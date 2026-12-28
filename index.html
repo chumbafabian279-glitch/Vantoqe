@@ -2541,22 +2541,48 @@ async function startCloudMessagingRealtime(){
   .on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:'recipient_id=eq.'+cloudUser.id},async()=>{await loadCloudRelayNotifications();await loadCloudMessaging();render()})
   .subscribe();
 }
+let cloudPresenceHeartbeat=null;
+async function refreshCloudPresence(){
+ if(!cloudUser||!sb)return;
+ const q=await sb.from('user_presence').select('user_id,updated_at');
+ if(q.error){console.warn('Active status refresh failed',q.error.message);return}
+ const cutoff=Date.now()-90000;
+ cloudOnline=new Set((q.data||[]).filter(x=>Date.parse(x.updated_at)>cutoff).map(x=>x.user_id));
+ cloudMessageProfiles.forEach((p,id)=>p.online=canShowActiveStatus(id)&&cloudOnline.has(id));
+ cloudThreads.forEach(t=>{if(t.peer)t.peer.online=canShowActiveStatus(t.peer_id)&&cloudOnline.has(t.peer_id)});
+ if(['messages','thread'].includes(S.route.name))render();
+}
+async function writeCloudPresence(){
+ if(!cloudUser||!sb)return;
+ if(document.visibilityState==='hidden'||S.privacy?.activity===false||(S.privacy?.activityVisibility||'Everyone')==='No one'){
+  const gone=await sb.from('user_presence').delete().eq('user_id',cloudUser.id);
+  if(gone.error)console.warn('Could not clear active status',gone.error.message);
+  return;
+ }
+ const q=await sb.from('user_presence').upsert({user_id:cloudUser.id,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+ if(q.error)console.warn('Active status update failed',q.error.message);
+}
 async function startCloudPresence(){
  if(!cloudUser||!sb)return;
  if(cloudPresenceChannel)await sb.removeChannel(cloudPresenceChannel);
- cloudPresenceChannel=sb.channel('vantoqe-online',{config:{presence:{key:cloudUser.id}}});
- cloudPresenceChannel.on('presence',{event:'sync'},()=>{
-  const state=cloudPresenceChannel.presenceState(),ids=new Set(Object.keys(state));
-  cloudOnline=ids;
-  cloudMessageProfiles.forEach((p,id)=>p.online=canShowActiveStatus(id)&&ids.has(id));
-  cloudThreads.forEach(t=>{if(t.peer)t.peer.online=canShowActiveStatus(t.peer_id)&&ids.has(t.peer_id)});
-  if(S.route.name==='messages')render();
+ if(cloudPresenceHeartbeat)clearInterval(cloudPresenceHeartbeat);
+ await refreshCloudPresence();
+ cloudPresenceChannel=sb.channel('vantoqe-presence-db').on('postgres_changes',{event:'*',schema:'public',table:'user_presence'},()=>refreshCloudPresence());
+ cloudPresenceChannel.subscribe(async status=>{
+  if(status==='SUBSCRIBED'){
+   await writeCloudPresence();
+   await refreshCloudPresence();
+   cloudPresenceHeartbeat=setInterval(async()=>{await writeCloudPresence();await refreshCloudPresence()},30000);
+  }
  });
- cloudPresenceChannel.subscribe(async status=>{if(status==='SUBSCRIBED'&&S.privacy?.activity!==false&&(S.privacy?.activityVisibility||'Everyone')!=='No one')await cloudPresenceChannel.track({username:ME.h,online_at:new Date().toISOString()})});
 }
+document.addEventListener('visibilitychange',()=>{if(cloudUser)writeCloudPresence()});
 async function stopCloudMessaging(){
+ const presenceUserId=cloudUser?.id;
  if(cloudMessagingChannel){await sb.removeChannel(cloudMessagingChannel);cloudMessagingChannel=null}
  if(cloudPresenceChannel){await sb.removeChannel(cloudPresenceChannel);cloudPresenceChannel=null}
+ if(cloudPresenceHeartbeat){clearInterval(cloudPresenceHeartbeat);cloudPresenceHeartbeat=null}
+ if(presenceUserId&&sb){const q=await sb.from('user_presence').delete().eq('user_id',presenceUserId);if(q.error)console.warn('Could not clear presence on sign out',q.error.message)}
 }
 
 /* profile / portfolio */
@@ -3054,7 +3080,7 @@ const ACT={
  privacyPage(){go({name:'privacy'},true)},
  privacyPreview(){S.privacyPreviewAudience='nonFollower';go({name:'privacyPreview'},true)},
  privacyPreviewSet(d){if(!['nonFollower','follower','blocked'].includes(d.id))return;S.privacyPreviewAudience=d.id;render()},
- async privacySet(d){const key=d.key;if(!['account','messages','profile','activity','activityVisibility'].includes(key))return;S.privacy=S.privacy||{account:'Public',messages:'Everyone',profile:'Everyone',activity:true,activityVisibility:'Everyone'};const previous=S.privacy[key];S.privacy[key]=key==='activity'?d.id==='On':d.id;render();if(cloudUser&&sb){const cols={account:'account_visibility',messages:'message_visibility',profile:'profile_visibility',activity:'show_activity',activityVisibility:'activity_visibility'};const patch={[cols[key]]:S.privacy[key]};const saved=await sb.from('profiles').update(patch).eq('id',cloudUser.id);if(saved.error){S.privacy[key]=previous;render();toast('Privacy setting could not be saved. Please retry.');return}if((key==='activity'||key==='activityVisibility')&&cloudPresenceChannel){if(S.privacy.activity&&(S.privacy.activityVisibility||'Everyone')!=='No one')await cloudPresenceChannel.track({username:ME.h,online_at:new Date().toISOString()});else await cloudPresenceChannel.untrack();cloudMessageProfiles.forEach((p,id)=>p.online=canShowActiveStatus(id)&&cloudOnline.has(id))}scheduleCloudSave();toast('Saved')}else{scheduleSave();toast('Saved')}},
+ async privacySet(d){const key=d.key;if(!['account','messages','profile','activity','activityVisibility'].includes(key))return;S.privacy=S.privacy||{account:'Public',messages:'Everyone',profile:'Everyone',activity:true,activityVisibility:'Everyone'};const previous=S.privacy[key];S.privacy[key]=key==='activity'?d.id==='On':d.id;render();if(cloudUser&&sb){const cols={account:'account_visibility',messages:'message_visibility',profile:'profile_visibility',activity:'show_activity',activityVisibility:'activity_visibility'};const patch={[cols[key]]:S.privacy[key]};const saved=await sb.from('profiles').update(patch).eq('id',cloudUser.id);if(saved.error){S.privacy[key]=previous;render();toast('Privacy setting could not be saved. Please retry.');return}if(key==='activity'||key==='activityVisibility'){await writeCloudPresence();await refreshCloudPresence();cloudMessageProfiles.forEach((p,id)=>p.online=canShowActiveStatus(id)&&cloudOnline.has(id))}scheduleCloudSave();toast('Saved')}else{scheduleSave();toast('Saved')}},
  back(){returnHomeAndShuffle()},
  vantoqeReportAccount(d){const id=vantoqeProfileId(d.id).then(id=>{if(!id)return toast('Could not find that account.');vantoqeReportModal('account',id,id)})},
  vantoqeReportContent(d){vantoqeReportModal(d.type,d.id,d.owner)},
