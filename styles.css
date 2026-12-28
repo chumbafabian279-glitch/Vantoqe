@@ -552,3 +552,47 @@ body.messaging-active{overflow:hidden!important;background:#090811}
 .msg-send-button{width:42px;height:42px;flex:none;border-radius:50%;display:grid;place-items:center;background:#8758bd;color:#fff}
 @media(min-width:760px){.msg-inbox{padding:30px max(32px,calc((100vw - 880px)/2))}.msg-thread-head{padding-left:max(24px,calc((100vw - 900px)/2));padding-right:max(24px,calc((100vw - 900px)/2))}.msg-composer{padding-left:max(24px,calc((100vw - 900px)/2));padding-right:max(24px,calc((100vw - 900px)/2))}}
 @media(max-width:420px){.msg-inbox{padding:19px 16px}.msg-page-head p{max-width:220px}.msg-new-button{padding:10px 12px}.msg-new-button span{display:none}.msg-composer{gap:6px}.msg-composer-tool{width:34px;height:34px}}
+
+
+/* Light appearance for Messages. Activity already uses the shared theme tokens
+   (--bg, --card, --ink, --mut and --line), so it follows the same system theme. */
+@media (prefers-color-scheme:light){
+  body.messaging-active{background:var(--bg)}
+  #app.messaging-fullscreen{background:var(--bg);color:var(--ink)}
+  .msg-screen{
+    background:radial-gradient(ellipse at 88% 0%,rgba(137,89,196,.08),transparent 42%),var(--bg);
+    color:var(--ink)
+  }
+  .msg-eyebrow{color:#76519d}
+  .msg-page-head p{color:var(--mut)}
+  .msg-new-button{border-color:var(--line);background:var(--card);color:var(--ink)}
+  .msg-search{border-color:var(--line);background:var(--card);color:var(--mut)}
+  .msg-search input{color:var(--ink)}
+  .msg-search input::placeholder{color:var(--mut)}
+  .msg-active-block{border-color:var(--line)}
+  .msg-section-title>span,.msg-active-empty{color:var(--mut)}
+  .msg-active-person{color:var(--ink)}
+  .msg-active-avatar i{border-color:var(--bg)}
+  .msg-conversation-row{border-color:var(--line)}
+  .msg-conversation-copy b{color:var(--ink)}
+  .msg-conversation-copy small,.msg-conversation-meta{color:var(--mut)}
+  .msg-conversation-copy>span{color:var(--mut)}
+  .msg-unread-dot{background:#8959c4}
+  .msg-empty-state{color:var(--mut)}
+  .msg-empty-state>b{color:var(--ink)}
+  .msg-empty-state p{color:var(--mut)}
+  .msg-empty-icon{background:#eee7f6;color:#76519d}
+  .msg-thread-head{border-color:var(--line);background:var(--card)}
+  .msg-icon-button{background:var(--bg);color:var(--ink)}
+  .msg-thread-person small{color:#76519d}
+  .msg-bubble{border-color:var(--line);background:var(--card);color:var(--ink)}
+  .msg-bubble.is-mine{border-color:#76519d;background:linear-gradient(135deg,#76519d,#56377e);color:#fff}
+  .msg-time,.msg-edited{color:var(--mut)}
+  .msg-chat-welcome{color:var(--mut)}
+  .msg-chat-welcome span{color:#76519d}
+  .msg-chat-welcome b{color:var(--ink)}
+  .msg-composer{border-color:var(--line);background:var(--card)}
+  .msg-composer-tool{background:var(--bg);color:#76519d}
+  .msg-composer input{border-color:var(--line);background:var(--bg);color:var(--ink)}
+  .msg-composer input::placeholder{color:var(--mut)}
+}
