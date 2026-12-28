@@ -230,6 +230,7 @@ function render(){renderInner();scheduleSave();hideVantoqeLoader();if(S.activeId
 function renderInner(){
   if(S.auth){$('#top').style.display='none';$('#nav').style.display='none';$('#app').classList.remove('messaging-fullscreen');document.body.classList.remove('messaging-fullscreen');$('#view').innerHTML=vAuth();return}
   const isMessaging=['messages','thread'].includes(S.route.name);
+  if(S.activeId&&VANTOQE_SESSION?.user?.id)startMessagePresence();
   $('#top').style.display=isMessaging?'none':'';
   $('#nav').style.display=isMessaging?'none':'';
   $('#app').classList.toggle('messaging-fullscreen',isMessaging);
@@ -973,7 +974,7 @@ function storeVantoqeSession(r){VANTOQE_SESSION={access_token:r.session.access_t
 function clearVantoqeSession(){VANTOQE_SESSION=null;try{localStorage.removeItem(VANTOQE_SESSION_KEY)}catch(_){}}
 async function vantoqeAuth(body){const r=await fetch(VANTOQE_AUTH_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Authentication failed.');return d}
 async function ensureVantoqeSession(){if(!VANTOQE_SESSION?.access_token||!VANTOQE_SESSION?.refresh_token)throw new Error('Sign in with your Vantoqe username and password before using Go Live.');if(Number(VANTOQE_SESSION.expires_at||0)>Date.now()/1000+90)return VANTOQE_SESSION.access_token;const r=await vantoqeAuth({action:'refresh',refresh_token:VANTOQE_SESSION.refresh_token});storeVantoqeSession(r);return VANTOQE_SESSION.access_token}
-let vantoqeMessageClientPromise=null,messageThreadChannel=null,messageInboxChannel=null,messageRecorder=null,messageRecorderStream=null,messageInboxLoadedFor=null,messageActiveConversationId=null,messageInboxLoading=false,messageThreadLoadingFor=null;
+let vantoqeMessageClientPromise=null,messageThreadChannel=null,messageInboxChannel=null,messageRecorder=null,messageRecorderStream=null,messageInboxLoadedFor=null,messageActiveConversationId=null,messageInboxLoading=false,messageThreadLoadingFor=null,messagePresenceTimer=null;
 async function vantoqeMessageClient(){
  const token=await ensureVantoqeSession();
  if(!vantoqeMessageClientPromise){vantoqeMessageClientPromise=import('https://esm.sh/@supabase/supabase-js@2.49.8').then(({createClient})=>createClient(VANTOQE_SUPABASE_URL,VANTOQE_STORAGE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})).catch(err=>{vantoqeMessageClientPromise=null;throw err})}
@@ -1036,7 +1037,7 @@ async function createOrFindMessageThread(handle){
 async function sendPersistentMessage(handle,body,type='text',attachmentPath=null,mime=null,duration=null){
  const th=S.threads.find(x=>x.h===handle);if(!th)throw new Error('Open a conversation before sending a message.');const client=await vantoqeMessageClient(),uid=VANTOQE_SESSION.user.id;
  const {data,error}=await client.from('messages').insert({conversation_id:th.conversationId,sender_id:uid,body:body||type, message_type:type,attachment_path:attachmentPath,attachment_mime:mime,duration_seconds:duration,client_nonce:crypto.randomUUID()}).select('id,created_at').single();if(error)throw error;
- const now=new Date(data.created_at).getTime();th.msgs.push({id:data.id,me:true,t:body||'',type,url:null,attachmentPath,attachmentMime:mime,ts:now,timeLabel:new Date(now).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),read:false});render();
+ const now=new Date(data.created_at).getTime(),url=attachmentPath?await signedMessageUrl(attachmentPath):null;if(!th.msgs.some(m=>m.id===data.id))th.msgs.push({id:data.id,me:true,t:body||'',type,url,attachmentPath,attachmentMime:mime,ts:now,timeLabel:new Date(now).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),read:false,seen:false,reactions:[]});render();
 }
 async function uploadMessageFile(handle,file,type){
  if(!file)return;if(file.size>15*1024*1024){toast('Choose a file smaller than 15 MB.');return}
@@ -1045,6 +1046,9 @@ async function uploadMessageFile(handle,file,type){
  await sendPersistentMessage(handle,type==='audio'?'Voice message':type==='image'?'Photo':'Attachment',type,path,file.type||null,type==='audio'?null:null);
 }
 async function signedMessageUrl(path){if(!path)return null;const client=await vantoqeMessageClient();const {data,error}=await client.storage.from('vantoqe-messages').createSignedUrl(path,3600);if(error)throw error;return data.signedUrl}
+async function touchMessagePresence(){try{const client=await vantoqeMessageClient(),uid=VANTOQE_SESSION.user.id;const {data:profile,error}=await client.from('profiles').select('show_activity').eq('id',uid).maybeSingle();if(error)throw error;if(profile?.show_activity===false){await client.from('user_presence').delete().eq('user_id',uid);return}const {error:upsertError}=await client.from('user_presence').upsert({user_id:uid,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(upsertError)throw upsertError}catch(err){console.warn('Vantoqe messaging presence could not be updated',err)}}
+function startMessagePresence(){if(!VANTOQE_SESSION?.user?.id)return;touchMessagePresence();if(!messagePresenceTimer)messagePresenceTimer=setInterval(touchMessagePresence,25000)}
+function stopMessagePresence(){if(messagePresenceTimer){clearInterval(messagePresenceTimer);messagePresenceTimer=null}if(VANTOQE_SESSION?.user?.id){vantoqeMessageClient().then(client=>client.from('user_presence').delete().eq('user_id',VANTOQE_SESSION.user.id)).catch(()=>{})}}
 
 async function vantoqeLiveApi(action,extra={}){const token=await ensureVantoqeSession();const r=await fetch(VANTOQE_LIVE_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({action,...extra})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'The live service could not complete that request.');return d}
 async function vantoqeLiveGuestApi(action,extra={}){const r=await fetch(VANTOQE_LIVE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extra})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Public live viewing is unavailable right now.');return d}
