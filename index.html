@@ -1174,6 +1174,7 @@ function renderInner(){
   else if(r.name==='profile')h=vProfile(ME);
   else if(r.name==='settings')h=vSettings();
   else if(r.name==='privacy')h=vPrivacy();
+  else if(r.name==='privacyPreview')h=vPrivacyPreview();
   else if(r.name==='recovery')h=vRecovery();
   else if(r.name==='saved')h=vSaved();
   else if(r.name==='relay')h=vRelay(r.id);
@@ -1270,15 +1271,35 @@ function vRecovery(){
 }
 
 function vPrivacy(){
- const p=S.privacy||(S.privacy={account:'Public',messages:'Everyone',profile:'Everyone',activity:true});
- const choice=(key,vals)=>`<div class="seg mt" style="display:grid;grid-template-columns:repeat(${vals.length},1fr);gap:6px">${vals.map(v=>`<button class="chip" data-act="privacySet" data-key="${key}" data-id="${v}" aria-pressed="${(key==='activity'?(p[key]?'On':'Off'):p[key])===v}">${v}</button>`).join('')}</div>`;
+ const p=S.privacy||(S.privacy={account:'Public',messages:'Everyone',profile:'Everyone',activity:true,activityVisibility:'Everyone'});
+ const choice=(key,vals)=>`<div class="seg mt" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px">${vals.map(v=>`<button class="chip" data-act="privacySet" data-key="${key}" data-id="${v}" aria-pressed="${(key==='activity'?(p[key]?'On':'Off'):p[key])===v}">${v}</button>`).join('')}</div>`;
  return `<button class="back" data-act="back">${ic('back',20)}Settings</button>
  <h1 class="h1" style="margin-top:12px">Privacy.</h1>
  <p class="sub">Choose who can see and contact you on Vantoqe.</p>
  <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('lock',22)}</span><span class="wt"><b>Account privacy</b><span class="sub">A private account lets you approve who follows you.</span></span></div>${choice('account',['Public','Private'])}</div>
  <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('message-circle',22)}</span><span class="wt"><b>Who can message you?</b><span class="sub">Choose who can start a conversation with you.</span></span></div>${choice('messages',['Everyone','Followers only'])}</div>
  <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('user-round',22)}</span><span class="wt"><b>Who can see your profile?</b><span class="sub">Control who can view your profile and portfolio.</span></span></div>${choice('profile',['Everyone','Followers only'])}</div>
- <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('activity',22)}</span><span class="wt"><b>Activity status</b><span class="sub">Let others know when you're active.</span></span></div>${choice('activity',['On','Off'])}</div><button class="card th mt" data-act="vantoqeFollowRequests"><span class="wt"><b>Follow requests</b><span class="hd">Review people asking to follow your private account.</span></span>${ic('chevron-right',18)}</button>`;
+ <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('activity',22)}</span><span class="wt"><b>Active Status</b><span class="sub">Let others know when you're active. Turn this off to hide your status and stop seeing other people's status.</span></span></div>${choice('activity',['On','Off'])}
+ <div class="sub mt">Who can see when you're active?</div>${choice('activityVisibility',['Everyone','People I follow','Mutual followers','No one'])}</div>
+ <button class="card th mt" data-act="privacyPreview"><span class="wt"><b>Privacy Preview</b><span class="hd">See how your profile looks to different people.</span></span>${ic('chevron-right',18)}</button>
+ <button class="card th mt" data-act="vantoqeFollowRequests"><span class="wt"><b>Follow requests</b><span class="hd">Review people asking to follow your private account.</span></span>${ic('chevron-right',18)}</button>`;
+}
+function vPrivacyPreview(){
+ const p=S.privacy||{account:'Public',profile:'Everyone'},aud=S.privacyPreviewAudience||'nonFollower';
+ const blocked=aud==='blocked',follower=aud==='follower';
+ const restricted=blocked||(!follower&&(p.account==='Private'||p.profile==='Followers only'));
+ const works=S.posts.filter(x=>x.by===ME.h).slice(0,4);
+ const tab=(key,label)=>`<button class="chip" data-act="privacyPreviewSet" data-id="${key}" aria-pressed="${aud===key}">${label}</button>`;
+ return `<button class="back" data-act="back">${ic('back',20)}Privacy</button>
+ <h1 class="h1" style="margin-top:12px">Privacy Preview.</h1>
+ <p class="sub">Preview your profile from another person's point of view. This does not change your account or block anyone.</p>
+ <div class="seg mt" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">${tab('nonFollower','Non-follower')}${tab('follower','Follower')}${tab('blocked','Blocked')}</div>
+ <div class="card pcard mt" style="min-height:220px">
+ ${blocked?`<div class="empty"><div class="ico">${ic('lock',28)}</div><h3>Profile unavailable</h3><p>This is what someone you've blocked should see when they try to view your profile.</p></div>`:
+ `<div class="row" style="gap:14px;align-items:center">${avatar(ME,76)}<div class="wt"><b style="font-size:19px">${esc(ME.n)}</b><span class="hd">@${esc(ME.h)}</span></div></div>
+ <p class="sub mt">${restricted?'This profile is private to this viewer. They can see limited profile information and may need to request to follow.':'This viewer can see your profile details and portfolio.'}</p>
+ ${restricted?`<div class="row mt"><span class="pill">${p.account==='Private'?'Private account':'Followers-only profile'}</span></div>`:`<p class="mt">${esc(ME.bio||'No bio added yet.')}</p><div class="stats"><span><b>${fol(ME.f)}</b> followers</span><span><b>${works.length}</b> portfolio pieces</span></div><h3 class="sec mt">Portfolio</h3>${works.length?`<div class="grid2 mt">${works.map(w=>`<div class="work"><span class="wmd">${media(w)}</span><span>${esc(w.title||'Untitled')}</span></div>`).join('')}</div>`:'<p class="sub mt">Your portfolio is empty.</p>'}`}`}
+ </div><p class="hd mt">Preview is based on your current account and profile visibility settings. Some content-specific audience rules may still apply.</p>`;
 }
 
 async function accountsModal(){
@@ -2112,11 +2133,20 @@ function vNotification(id){
  return `<button class="back" data-act="back">${ic('back',20)}Activity</button><h1 class="h1 mt">Activity details</h1>${actor}<p class="sub mt">${esc(n.ago==='now'?'Just now':n.ago+' ago')}</p>${detail}`;
 }
 
-let cloudThreads=[],cloudPeople=[],cloudMsgSearchResults=[],cloudMessageProfiles=new Map(),cloudOnline=new Set(),cloudMessagingChannel=null,cloudPresenceChannel=null,msgSearchTimer=null,messageRealtimeTimer=null,activeMessageLoad=null;
+let cloudThreads=[],cloudPeople=[],cloudMsgSearchResults=[],cloudMessageProfiles=new Map(),cloudOnline=new Set(),cloudActivityRelations=new Map(),cloudMessagingChannel=null,cloudPresenceChannel=null,msgSearchTimer=null,messageRealtimeTimer=null,activeMessageLoad=null;
 function messageUUID(){return crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)})}
+function canShowActiveStatus(userId){
+ const p=cloudMessageProfiles.get(userId);if(!p||p.showActivity===false)return false;
+ const audience=p.activityVisibility||'Everyone',rel=cloudActivityRelations.get(userId)||{iFollow:false,followsMe:false};
+ if(audience==='No one')return false;
+ if(audience==='People I follow')return !!rel.followsMe;
+ if(audience==='Mutual followers')return !!(rel.iFollow&&rel.followsMe);
+ return true;
+}
 function messageProfile(row){
  const url=row.avatar_path?sb.storage.from('vantoqe-avatars').getPublicUrl(row.avatar_path).data.publicUrl:null;
- return {id:row.id,h:row.username,n:row.display_name||row.username,img:url,av:null,showActivity:row.show_activity!==false,online:row.show_activity!==false&&cloudOnline.has(row.id)};
+ const p={id:row.id,h:row.username,n:row.display_name||row.username,img:url,av:null,showActivity:row.show_activity!==false,activityVisibility:row.activity_visibility||'Everyone',online:false};
+ cloudMessageProfiles.set(row.id,p);p.online=canShowActiveStatus(row.id)&&cloudOnline.has(row.id);return p;
 }
 function messageProfileForId(id){return cloudMessageProfiles.get(id)||{id:id,h:'creator',n:'Creator',img:null,av:null,online:false}}
 function formatMessageTime(value){
@@ -2192,7 +2222,9 @@ async function loadCloudMessaging(){
  const profileIds=new Set();
  (members.data||[]).forEach(m=>{if(m.user_id!==cloudUser.id)profileIds.add(m.user_id)});
  (follows.data||[]).forEach(x=>{const id=x.follower_id===cloudUser.id?x.following_id:x.follower_id;if(id!==cloudUser.id)profileIds.add(id)});
- const profiles=profileIds.size?await sb.from('profiles').select('id,username,display_name,avatar_path,show_activity').in('id',[...profileIds]):{data:[],error:null};
+ cloudActivityRelations=new Map();
+ (follows.data||[]).forEach(r=>{const peerId=r.follower_id===cloudUser.id?r.following_id:r.follower_id;const rel=cloudActivityRelations.get(peerId)||{iFollow:false,followsMe:false};if(r.follower_id===cloudUser.id)rel.iFollow=true;if(r.following_id===cloudUser.id)rel.followsMe=true;cloudActivityRelations.set(peerId,rel)});
+ const profiles=profileIds.size?await sb.from('profiles').select('id,username,display_name,avatar_path,show_activity,activity_visibility').in('id',[...profileIds]):{data:[],error:null};
  if(profiles.error)console.warn('Messaging profiles failed',profiles.error.message);
  cloudMessageProfiles=new Map();
  (profiles.data||[]).forEach(p=>cloudMessageProfiles.set(p.id,messageProfile(p)));
@@ -2516,11 +2548,11 @@ async function startCloudPresence(){
  cloudPresenceChannel.on('presence',{event:'sync'},()=>{
   const state=cloudPresenceChannel.presenceState(),ids=new Set(Object.keys(state));
   cloudOnline=ids;
-  cloudMessageProfiles.forEach((p,id)=>p.online=p.showActivity!==false&&ids.has(id));
-  cloudThreads.forEach(t=>{if(t.peer)t.peer.online=t.peer.showActivity!==false&&ids.has(t.peer_id)});
+  cloudMessageProfiles.forEach((p,id)=>p.online=canShowActiveStatus(id)&&ids.has(id));
+  cloudThreads.forEach(t=>{if(t.peer)t.peer.online=canShowActiveStatus(t.peer_id)&&ids.has(t.peer_id)});
   if(S.route.name==='messages')render();
  });
- cloudPresenceChannel.subscribe(async status=>{if(status==='SUBSCRIBED'&&S.privacy?.activity!==false)await cloudPresenceChannel.track({username:ME.h,online_at:new Date().toISOString()})});
+ cloudPresenceChannel.subscribe(async status=>{if(status==='SUBSCRIBED'&&S.privacy?.activity!==false&&(S.privacy?.activityVisibility||'Everyone')!=='No one')await cloudPresenceChannel.track({username:ME.h,online_at:new Date().toISOString()})});
 }
 async function stopCloudMessaging(){
  if(cloudMessagingChannel){await sb.removeChannel(cloudMessagingChannel);cloudMessagingChannel=null}
@@ -2871,7 +2903,7 @@ async function finishCloudSignIn(user,meta={}){
  }
  let {data:cloud}=await sb.from('user_app_state').select('state').eq('user_id',user.id).maybeSingle();
  if(cloud?.state){try{const o=typeof cloud.state==='string'?JSON.parse(cloud.state):cloud.state;applyCloudState(o);}catch(err){console.warn('Could not restore cloud state',err)}}
- S.privacy={account:profile.account_visibility||'Public',messages:profile.message_visibility||'Everyone',profile:profile.profile_visibility||'Everyone',activity:profile.show_activity!==false};
+ S.privacy={account:profile.account_visibility||'Public',messages:profile.message_visibility||'Everyone',profile:profile.profile_visibility||'Everyone',activity:profile.show_activity!==false,activityVisibility:profile.activity_visibility||'Everyone'};
  const avatarPath=profile.avatar_path||null;
  const avatarUrl=avatarPath?sb.storage.from('vantoqe-avatars').getPublicUrl(avatarPath).data.publicUrl:null;
  rememberDeviceAccount(profile,user.id);
@@ -3020,7 +3052,9 @@ const ACT={
  },
  async toggleNotificationPreference(d){await saveCloudNotificationPreference(d.id,d.value==='true')},
  privacyPage(){go({name:'privacy'},true)},
- async privacySet(d){const key=d.key;if(!['account','messages','profile','activity'].includes(key))return;S.privacy=S.privacy||{account:'Public',messages:'Everyone',profile:'Everyone',activity:true};S.privacy[key]=key==='activity'?d.id==='On':d.id;render();if(cloudUser&&sb){const cols={account:'account_visibility',messages:'message_visibility',profile:'profile_visibility',activity:'show_activity'};const patch={[cols[key]]:S.privacy[key]};const saved=await sb.from('profiles').update(patch).eq('id',cloudUser.id);if(saved.error){toast('Privacy setting could not be saved. Please retry.');return}if(key==='activity'&&cloudPresenceChannel){if(S.privacy.activity)await cloudPresenceChannel.track({username:ME.h,online_at:new Date().toISOString()});else await cloudPresenceChannel.untrack()}scheduleCloudSave();toast('Saved')}else{scheduleSave();toast('Saved')}},
+ privacyPreview(){S.privacyPreviewAudience='nonFollower';go({name:'privacyPreview'},true)},
+ privacyPreviewSet(d){if(!['nonFollower','follower','blocked'].includes(d.id))return;S.privacyPreviewAudience=d.id;render()},
+ async privacySet(d){const key=d.key;if(!['account','messages','profile','activity','activityVisibility'].includes(key))return;S.privacy=S.privacy||{account:'Public',messages:'Everyone',profile:'Everyone',activity:true,activityVisibility:'Everyone'};const previous=S.privacy[key];S.privacy[key]=key==='activity'?d.id==='On':d.id;render();if(cloudUser&&sb){const cols={account:'account_visibility',messages:'message_visibility',profile:'profile_visibility',activity:'show_activity',activityVisibility:'activity_visibility'};const patch={[cols[key]]:S.privacy[key]};const saved=await sb.from('profiles').update(patch).eq('id',cloudUser.id);if(saved.error){S.privacy[key]=previous;render();toast('Privacy setting could not be saved. Please retry.');return}if((key==='activity'||key==='activityVisibility')&&cloudPresenceChannel){if(S.privacy.activity&&(S.privacy.activityVisibility||'Everyone')!=='No one')await cloudPresenceChannel.track({username:ME.h,online_at:new Date().toISOString()});else await cloudPresenceChannel.untrack();cloudMessageProfiles.forEach((p,id)=>p.online=canShowActiveStatus(id)&&cloudOnline.has(id))}scheduleCloudSave();toast('Saved')}else{scheduleSave();toast('Saved')}},
  back(){returnHomeAndShuffle()},
  vantoqeReportAccount(d){const id=vantoqeProfileId(d.id).then(id=>{if(!id)return toast('Could not find that account.');vantoqeReportModal('account',id,id)})},
  vantoqeReportContent(d){vantoqeReportModal(d.type,d.id,d.owner)},
