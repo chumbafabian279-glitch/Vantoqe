@@ -251,8 +251,8 @@ function go(route,push){
   render();window.scrollTo(0,0);
   if(VANTOQE_MESSAGE_SYNC){clearInterval(VANTOQE_MESSAGE_SYNC);VANTOQE_MESSAGE_SYNC=null;}
   if(route.name==='messages'||route.name==='thread'){
-   syncVantoqeMessages().then(()=>{if(S.route.name==='messages'||S.route.name==='thread')render()}).catch(()=>{});
-   VANTOQE_MESSAGE_SYNC=setInterval(()=>{if(S.route.name==='messages'||S.route.name==='thread')syncVantoqeMessages().then(()=>render()).catch(()=>{});},6000);
+   syncVantoqeMessages().then(()=>{if((S.route.name==='messages'||S.route.name==='thread')&&!['msg','msg-search'].includes(document.activeElement?.id))render()}).catch(()=>{});
+   VANTOQE_MESSAGE_SYNC=setInterval(()=>{if(S.route.name==='messages'||S.route.name==='thread')syncVantoqeMessages().then(()=>{if(!['msg','msg-search'].includes(document.activeElement?.id))render()}).catch(()=>{});},6000);
   }
 }
 
@@ -965,6 +965,10 @@ async function vantoqeMessageRequest(path,method='GET',body=null){
  const raw=await response.text();let data=null;try{data=raw?JSON.parse(raw):null}catch(_){}
  if(!response.ok)throw new Error(data?.message||data?.hint||'Message service could not complete the request.');
  return data;
+}
+async function loadMessageCreators(){
+ const rows=await vantoqeMessageRequest('profiles?select=id,username,display_name,bio,website,creative_categories,avatar_path&order=created_at.desc&limit=100');
+ (rows||[]).forEach(cacheMessageProfile);return rows||[];
 }
 function cacheMessageProfile(p){
  if(!p?.username)return;
@@ -1855,8 +1859,9 @@ const ACT={
  goNote(d){const n=S.notes.find(x=>x.id===d.id);if(n&&n.go)go(Object.assign({},n.go),true)},
  thread(d){go({name:'thread',id:d.id},true)},
  async startThread(d){try{await openCloudMessageThread(d.id);go({name:'thread',id:d.id},true)}catch(error){toast(error.message||'Could not open this conversation.')}},
- findMsg(){
-  openModal(`<h2>Find someone</h2><p class="sub" style="margin-bottom:14px">Pick a creator to message.</p><div class="gap">${PPL.map(p=>`<button class="card th" style="margin:0" data-act="pickPerson" data-id="${p.h}">${avatar(p,44)}<span class="wt"><b>${nm(p)}</b><span class="hd">${esc(p.sp.join(', '))}</span></span></button>`).join('')}</div>`);
+ async findMsg(){
+  try{await loadMessageCreators()}catch(error){toast('Creator list could not be loaded.');}
+  openModal(`<h2>Find someone</h2><p class="sub" style="margin-bottom:14px">Choose a creator to message.</p><div class="gap">${PPL.filter(p=>p.h!==ME.h).map(p=>`<div class="card th" style="margin:0;display:flex;align-items:center;gap:12px"><button data-act="creator" data-id="${esc(p.h)}" aria-label="Open @${esc(p.h)} profile">${avatar(p,44)}</button><span class="wt" style="flex:1"><button data-act="creator" data-id="${esc(p.h)}"><b>${nm(p)}</b></button><span class="hd">${esc((p.sp||['Creator']).join(', '))}</span></span><button class="btn sm" data-act="startThread" data-id="${esc(p.h)}">Message</button></div>`).join('')}</div>`);
  },
  msgVideo(d){const p=person(d.id);openModal(`<h2>Video call</h2><p class="sub">Video calling is not connected to this version yet. A real call needs a signalling and media service; this button will not pretend to start one.</p><button class="btn block mt" data-act="closeModal">Close</button>`)},
  msgLink(d){openModal(`<h2>Share a link</h2><p class="sub">Paste a web link to send in this conversation.</p><div class="field mt"><input id="msg-link" type="url" placeholder="https://…"></div><button class="btn block mt" data-act="msgSendLink" data-id="${esc(d.id)}">Send link</button>`)},
