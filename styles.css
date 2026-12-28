@@ -556,3 +556,9 @@ body.messaging-fullscreen{overflow:hidden;background:#09090d;color:#f5f4f8}
 #app.messaging-fullscreen~#modal .sheet{width:min(calc(100% - 24px),500px)}
 @media(min-width:760px){.messages-shell,.chat-shell{padding-left:max(34px,calc((100vw - 980px)/2));padding-right:max(34px,calc((100vw - 980px)/2))}.message-conversations{max-width:980px}.chat-feed{padding-left:2px;padding-right:2px}}
 @media(prefers-reduced-motion:reduce){.message-conversation,.chat-icon-button{transition:none}}
+
+.message-reactions{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+.message-reaction{display:inline-flex;align-items:center;justify-content:center;min-width:25px;height:24px;padding:0 7px;border:1px solid #554273;border-radius:999px;background:#241a35;font-size:13px}
+.message-conversation[hidden]{display:none!important}
+.chat-person small{color:#9e8cbd}
+.chat-person:has(small):after{content:"";width:7px;height:7px;border-radius:50%;background:#777382;position:absolute;left:80px;top:50%;transform:translateY(8px)}
