@@ -114,7 +114,7 @@ const CATART={'Photography':'sun','Digital art':'waves','Painting & drawing':'ar
 const S={
   route:{name:'home'},stack:[],
   filter:'All work',filterOpen:false,liked:new Set(),saved:new Set(),openC:new Set(),
-  following:new Set(),followStats:{},followPending:new Set(),q:'',cat:'All',callsTab:'open',pay:'All',chTab:'entries',
+  following:new Set(),followStats:{},followPending:new Set(),incomingFollowRequests:[],q:'',cat:'All',callsTab:'open',pay:'All',chTab:'entries',
   admin:false,myVotes:new Set(),badges:[],collabs:[],responded:new Set(),file:null,fileUrl:null,pfCat:'All',
   posts:[],
   chs:[],
@@ -185,7 +185,7 @@ const STL={upcoming:['Coming up','lav'],active:['Open for entries','mint'],votin
 const stPill=c=>{const s=STL[stage(c)];return `<span class="pill ${s[1]}">${s[0]}</span>`};
 function when(c){const s=stage(c);return s==='upcoming'?`Opens ${fmt(c.start)}`:s==='active'?`${left(c.submitBy)} left to submit`:s==='voting'?`Voting ends ${fmt(c.voteBy)}`:s==='completed'?'Winners announced':'Results pending'}
 const usedVotes=id=>[...S.myVotes].filter(v=>{const e=ENT(v);return e&&e.ch===id}).length;
-const unread=()=>S.notes.filter(n=>n.unread).length;
+const unread=()=>S.notes.filter(n=>n.unread).length+(S.incomingFollowRequests||[]).length;
 const note=(text,go,extra)=>S.notes.unshift(Object.assign({id:'n'+Date.now()+Math.random(),t:'info',text,go,unread:1,ago:'now'},extra||{}));
 
 function media(p){
@@ -251,6 +251,10 @@ function go(route,push){
   render();window.scrollTo(0,0);
   if(VANTOQE_MESSAGE_SYNC){clearInterval(VANTOQE_MESSAGE_SYNC);VANTOQE_MESSAGE_SYNC=null;}
   if(VANTOQE_FOLLOW_SYNC){clearInterval(VANTOQE_FOLLOW_SYNC);VANTOQE_FOLLOW_SYNC=null;}
+  if(route.name==='activity'){
+   syncIncomingFollowRequests().then(()=>{if(S.route.name==='activity')render()}).catch(error=>toast(error.message||'Follow requests could not be loaded.'));
+   VANTOQE_FOLLOW_SYNC=setInterval(()=>{if(S.route.name==='activity')syncIncomingFollowRequests().then(()=>{if(S.route.name==='activity')render()}).catch(()=>{});},8000);
+  }
   if(route.name==='profile'||route.name==='creator'){
    const handle=route.name==='profile'?ME.h:route.id;
    syncVantoqeFollowStats(handle).then(()=>{if((S.route.name==='profile'&&handle===ME.h)||(S.route.name==='creator'&&S.route.id===handle))render()}).catch(()=>{});
@@ -833,10 +837,12 @@ function vActivity(){
   const list=S.notes.filter(match),fresh=list.filter(n=>n.unread),old=list.filter(n=>!n.unread);
   const chips=[['all','All'],['req','Requests'],['ppl','People'],['mk','Creations']].map(c=>`<button class="chip" data-act="actFilter" data-id="${c[0]}" aria-pressed="${f===c[0]}">${c[1]}</button>`).join('');
   const sec=(t,l,badge)=>l.length?`<div class="ash"><h2 class="sec" style="font-size:22px">${t}</h2>${badge?`<span class="pill coral">${l.length}</span>`:`<span class="mono sub">${l.length}</span>`}</div>${l.map(noteCard).join('')}`:'';
-  const body=!S.notes.length?`<div class="empty mt"><div class="ico">${ic('bell',30)}</div><h3>A little quiet, for now.</h3><p>When someone follows, likes, comments, messages, or answers a collaboration call, you will find it here.</p></div>`:!list.length?`<div class="empty mt"><h3 style="font-size:24px">Nothing here.</h3><p>Try another filter.</p></div>`:sec('New',fresh,1)+sec(fresh.length?'Earlier':'All activity',old,0);
+  const showFollowRequests=f==='all'||f==='req';
+  const followRequests=(showFollowRequests&&S.incomingFollowRequests.length)?`<div class="ash"><h2 class="sec" style="font-size:22px">Follow requests</h2><span class="pill coral">${S.incomingFollowRequests.length}</span></div>${S.incomingFollowRequests.map(r=>{const p=person(r.username)||{h:r.username,n:r.username};return `<article class="an"><button class="anmain" data-act="creator" data-id="${esc(r.username)}"><span class="anav">${avatar(p,54)}<span class="anb k-mint">${ic('users',13)}</span></span><span class="antx"><span><b>${esc(p.n)}</b> requested to follow you</span><span class="ant">@${esc(r.username)} · ${r.createdAt?new Date(r.createdAt).toLocaleDateString():'Recently'}</span></span></button><div class="anact"><button class="btn sm" data-act="followRequest" data-id="${esc(r.requesterId)}" data-v="accept">Accept</button><button class="btn sm ghost" data-act="followRequest" data-id="${esc(r.requesterId)}" data-v="decline">Decline</button></div></article>`}).join('')}`:''; 
+  const body=followRequests+(!list.length&&!followRequests?`<div class="empty mt"><div class="ico">${ic('bell',30)}</div><h3>A little quiet, for now.</h3><p>When someone follows, likes, comments, messages, or answers a collaboration call, you will find it here.</p></div>`:!list.length?'':sec('New',fresh,1)+sec(fresh.length?'Earlier':'All activity',old,0));
   const sent=S.invites.length?`<div class="ash"><h2 class="sec" style="font-size:22px">Requests you sent</h2><span class="mono sub">${S.invites.length}</span></div>${S.invites.map(i=>{const o=person(i.to);return o?`<article class="an" data-lp="invite" data-id="${i.id}"><button class="anmain" data-act="creator" data-id="${o.h}"><span class="anav">${avatar(o,54)}<span class="anb k-gold">${ic('users',13)}</span></span><span class="antx"><span><b>${esc(o.n)}</b></span><span class="ant">Waiting for a reply</span></span></button><span class="pill gold">Pending</span></article>`:''}).join('')}`:'';
   return `<div class="row between" style="align-items:flex-end;margin-top:30px"><h1 class="h1" style="margin:0">Activity</h1>${u?`<span class="pill coral" style="margin-bottom:8px">${u} new</span>`:''}</div>
-  ${S.notes.length?`<div class="achips" role="group" aria-label="Filter activity">${chips}</div>`:''}${body}${sent}`;
+  ${S.notes.length||S.incomingFollowRequests.length?`<div class="achips" role="group" aria-label="Filter activity">${chips}</div>`:''}${body}${sent}`;
 }
 function vMessages(){
   const threads=S.threads.slice().sort((a,b)=>{const am=a.msgs[a.msgs.length-1],bm=b.msgs[b.msgs.length-1];return (bm?.ts||0)-(am?.ts||0)});
@@ -1015,6 +1021,36 @@ async function toggleVantoqeFollow(username){
  try{await vantoqeMessageRequest('follows','POST',{follower_id:myId,following_id:target.id})}
  catch(error){S.following.delete(username);S.followStats[username].followers=Math.max(0,S.followStats[username].followers-1);S.followStats[ME.h].following=Math.max(0,S.followStats[ME.h].following-1);render();throw error}
  return 'followed';
+}
+async function syncIncomingFollowRequests(){
+ if(!VANTOQE_SESSION?.user?.id||!S.activeId)return [];
+ const myId=VANTOQE_SESSION.user.id;
+ const requests=await vantoqeMessageRequest('follow_requests?target_id=eq.'+encodeURIComponent(myId)+'&status=eq.pending&select=requester_id,target_id,created_at&order=created_at.desc&limit=100');
+ const ids=[...new Set((requests||[]).map(x=>x.requester_id).filter(Boolean))];
+ if(!ids.length){S.incomingFollowRequests=[];return []}
+ const profiles=await vantoqeMessageRequest('profiles?id=in.('+ids.join(',')+')&select=id,username,display_name,bio,website,creative_categories,avatar_path,account_visibility');
+ (profiles||[]).forEach(cacheMessageProfile);
+ const byId=new Map((profiles||[]).map(p=>[p.id,p]));
+ S.incomingFollowRequests=(requests||[]).map(req=>{const p=byId.get(req.requester_id);return p?{requesterId:req.requester_id,username:p.username,createdAt:req.created_at}:null}).filter(Boolean);
+ return S.incomingFollowRequests;
+}
+async function decideFollowRequest(d){
+ if(!VANTOQE_SESSION?.user?.id)throw new Error('Sign in again to manage follow requests.');
+ const requesterId=d.id,me=VANTOQE_SESSION.user.id;
+ const req=S.incomingFollowRequests.find(x=>x.requesterId===requesterId);
+ if(!req)throw new Error('This follow request is no longer pending.');
+ const filter='requester_id=eq.'+encodeURIComponent(requesterId)+'&target_id=eq.'+encodeURIComponent(me)+'&status=eq.pending';
+ if(d.v==='accept'){
+  await vantoqeMessageRequest('follows','POST',{follower_id:requesterId,following_id:me});
+  try{await vantoqeMessageRequest('follow_requests?'+filter,'PATCH',{status:'accepted',updated_at:new Date().toISOString()})}
+  catch(error){try{await vantoqeMessageRequest('follows?follower_id=eq.'+encodeURIComponent(requesterId)+'&following_id=eq.'+encodeURIComponent(me),'DELETE')}catch(_){}throw error}
+ }else{
+  await vantoqeMessageRequest('follow_requests?'+filter,'PATCH',{status:'declined',updated_at:new Date().toISOString()});
+ }
+ await syncIncomingFollowRequests();
+ await syncVantoqeFollowStats(ME.h);
+ render();
+ toast(d.v==='accept'?'Follow request accepted':'Follow request declined');
 }
 async function loadMessageCreators(){
  const rows=await vantoqeMessageRequest('profiles?select=id,username,display_name,bio,website,creative_categories,avatar_path&order=created_at.desc&limit=100');
@@ -1907,6 +1943,7 @@ const ACT={
   closeModal();toast(k==='request'?'Request withdrawn':k==='note'?'Removed':'Deleted');render();
  },
  goNote(d){const n=S.notes.find(x=>x.id===d.id);if(n&&n.go)go(Object.assign({},n.go),true)},
+ async followRequest(d){try{await decideFollowRequest(d)}catch(error){toast(error.message||'Follow request could not be updated.')}},
  async thread(d){try{await syncVantoqeMessages();if(!S.threads.some(t=>t.h===d.id))throw new Error('This conversation could not be loaded. Please refresh your inbox and try again.');go({name:'thread',id:d.id},true)}catch(error){toast(error.message||'Could not open this conversation.')}},
  async startThread(d){try{await openCloudMessageThread(d.id);go({name:'thread',id:d.id},true)}catch(error){toast(error.message||'Could not open this conversation.')}},
  async findMsg(){
