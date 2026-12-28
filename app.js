@@ -254,7 +254,7 @@ function go(route,push){
   if(route.name==='profile'||route.name==='creator'){
    const handle=route.name==='profile'?ME.h:route.id;
    syncVantoqeFollowStats(handle).then(()=>{if((S.route.name==='profile'&&handle===ME.h)||(S.route.name==='creator'&&S.route.id===handle))render()}).catch(()=>{});
-   VANTOQE_FOLLOW_SYNC=setInterval(()=>{const current=S.route.name==='profile'?ME.h:S.route.name==='creator'?S.route.id:null;if(current)syncVantoqeFollowStats(current).then(()=>{if((S.route.name==='profile'&&current===ME.h)||(S.route.name==='creator'&&S.route.id===current))render()}).catch(()=>{});},7000);
+   VANTOQE_FOLLOW_SYNC=setInterval(()=>{const current=S.route.name==='profile'?ME.h:S.route.name==='creator'?S.route.id:null;if(current)syncVantoqeFollowStats(current).then(()=>{if((S.route.name==='profile'&&current===ME.h)||(S.route.name==='creator'&&S.route.id===current))render()}).catch(()=>{});},3000);
   }
   if(route.name==='messages'||route.name==='thread'){
    syncVantoqeMessages().then(()=>{if((S.route.name==='messages'||S.route.name==='thread')&&!['msg','msg-search'].includes(document.activeElement?.id))render()}).catch(()=>{});
