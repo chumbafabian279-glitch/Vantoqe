@@ -840,7 +840,7 @@ function vActivity(){
 }
 function vMessages(){
   const threads=S.threads.slice().sort((a,b)=>{const am=a.msgs[a.msgs.length-1],bm=b.msgs[b.msgs.length-1];return (bm?.ts||0)-(am?.ts||0)});
-  const active=PPL.filter(p=>p.h!==ME.h).slice(0,12);
+  const active=[...messageProfiles.values()].filter(p=>p.h!==ME.h&&p.online).slice(0,12);
   return `<section class="messages-shell">
     <header class="message-inbox-head"><div><p class="message-kicker">VANTOQE / CONNECT</p><h1>Messages</h1><p class="message-subtitle">Your creative conversations, all in one place.</p></div><button class="message-new-button" data-act="findMsg" aria-label="New message">${ic('pencil',19)}<span>New</span></button></header>
     <label class="message-search-wrap">${ic('search',19)}<input id="message-search" type="search" placeholder="Search conversations or creators" aria-label="Search conversations"></label>
@@ -853,13 +853,13 @@ function vMessages(){
 function renderMessageItem(m,h){
   const own=!!m.me;
   const attrs=`data-lp="msg" data-id="${esc(m.id)}" data-h="${esc(h)}" data-copy="${esc(m.t||'')}" ${own?'data-lp-own="1"':''}`;
-  let body=m.type==='image'&&m.url?`<img class="message-image" src="${m.url}" alt="Shared photo">`:m.type==='audio'&&m.url?`<audio class="message-audio" controls preload="metadata" src="${m.url}"></audio>`:m.type==='link'&&m.url?`<a class="message-link-card" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${ic('link',16)}<span>${esc(m.url)}</span></a>`:esc(m.t||'');const reactions=(m.reactions||[]).map(r=>`<span class="message-reaction">${esc(r.emoji)}</span>`).join('');
+  let body=m.type==='image'&&m.url?`<img class="message-image" src="${m.url}" alt="Shared photo">`:m.type==='audio'&&m.url?`<audio class="message-audio" controls preload="metadata" src="${m.url}"></audio>`:m.type==='link'&&m.url?`<a class="message-link-card" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${ic('link',16)}<span>${esc(m.url)}</span></a>`:/^https?:\/\//i.test(m.t||'')?`<a class="message-link-card" href="${esc(m.t)}" target="_blank" rel="noopener noreferrer">${ic('link',16)}<span>${esc(m.t)}</span></a>`:esc(m.t||'');const reactions=(m.reactions||[]).map(r=>`<span class="message-reaction">${esc(r.emoji)}</span>`).join('');
   return `<div class="message-line ${own?'mine':''}"><div class="message-bubble ${own?'mine':''}" ${attrs}>${body}${m.edited?' <small>· edited</small>':''}<span class="message-time">${esc(m.timeLabel||'')}${own&&m.seen?' · Seen':''}</span>${reactions?`<span class="message-reactions">${reactions}</span>`:''}</div></div>`;
 }
 function vThread(h){
   const p=person(h)||{h,n:h,sp:[]},t=S.threads.find(x=>x.h===h)||{h,msgs:[]};
   return `<section class="chat-shell">
-    <header class="chat-topbar"><button class="chat-back" data-act="back" aria-label="Back to messages">${ic('back',22)}</button><button class="chat-person" data-act="creator" data-id="${esc(p.h)}">${avatar(p,44)}<span><strong>${nm(p)}</strong><small>@${esc(p.h)}</small></span></button><div class="chat-top-actions"><button class="chat-icon-button" data-act="msgCall" data-id="${esc(h)}" aria-label="Video call">${ic('video',21)}</button><button class="chat-icon-button" data-act="msgLink" data-id="${esc(h)}" aria-label="Share a link">${ic('link',21)}</button></div></header>
+    <header class="chat-topbar"><button class="chat-back" data-act="back" aria-label="Back to messages">${ic('back',22)}</button><button class="chat-person" data-act="creator" data-id="${esc(p.h)}">${avatar(p,44)}<span><strong>${nm(p)}</strong><small>${p.online?'Active now':p.show_activity===false?'Active status hidden':'Offline'}</small></span></button><div class="chat-top-actions"><button class="chat-icon-button" data-act="msgCall" data-id="${esc(h)}" aria-label="Video call">${ic('video',21)}</button><button class="chat-icon-button" data-act="msgLink" data-id="${esc(h)}" aria-label="Share a link">${ic('link',21)}</button></div></header>
     <div class="chat-context"><span>PRIVATE CONVERSATION</span><span>Messages are shown in chronological order</span></div>
     <div class="chat-feed" id="message-feed">${t.msgs.map(m=>renderMessageItem(m,h)).join('')||`<div class="chat-first-message"><div class="chat-first-avatar">${avatar(p,68)}</div><h2>Start a conversation</h2><p>Say hello to @${esc(p.h)} or share something you are working on.</p></div>`}</div>
     <div class="chat-composer-area">
@@ -1020,7 +1020,7 @@ async function openMessageThread(h){
   const item={id:row.id,me:row.sender_id===uid,t:row.body,type:row.message_type,url:row.attachment_path?await signedMessageUrl(row.attachment_path):null,attachmentPath:row.attachment_path,attachmentMime:row.attachment_mime,ts:new Date(row.created_at).getTime(),timeLabel:new Date(row.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),read:false,seen:false};th.msgs.push(item);
   if(!item.me){const {error}=await client.from('message_reads').upsert({message_id:item.id,user_id:uid},{onConflict:'message_id,user_id',ignoreDuplicates:true});if(!error)item.read=true}
   render();
- }).subscribe();
+ }).on('postgres_changes',{event:'INSERT',schema:'public',table:'message_reads'},payload=>{const row=payload.new,m=th.msgs.find(x=>x.id===row.message_id);if(m?.me&&row.user_id===th.peerId){m.seen=true;render()}}).on('postgres_changes',{event:'INSERT',schema:'public',table:'message_reactions'},payload=>{const row=payload.new,m=th.msgs.find(x=>x.id===row.message_id);if(m){m.reactions=m.reactions||[];m.reactions=m.reactions.filter(x=>x.user_id!==row.user_id);m.reactions.push(row);render()}}).subscribe();
 }
 async function createOrFindMessageThread(handle){
  const client=await vantoqeMessageClient(),uid=VANTOQE_SESSION.user.id;
@@ -1040,7 +1040,7 @@ async function sendPersistentMessage(handle,body,type='text',attachmentPath=null
 }
 async function uploadMessageFile(handle,file,type){
  if(!file)return;if(file.size>15*1024*1024){toast('Choose a file smaller than 15 MB.');return}
- const th=S.threads.find(x=>x.h===handle);if(!th)return;const client=await vantoqeMessageClient(),uid=VANTOQE_SESSION.user.id,ext=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'');const path=uid+'/'+th.conversationId+'/'+crypto.randomUUID()+'.'+ext;
+ const th=S.threads.find(x=>x.h===handle);if(!th)return;const client=await vantoqeMessageClient(),uid=VANTOQE_SESSION.user.id,ext=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'');const path=th.conversationId+'/'+uid+'/'+crypto.randomUUID()+'.'+ext;
  const {error}=await client.storage.from('vantoqe-messages').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});if(error)throw error;
  await sendPersistentMessage(handle,type==='audio'?'Voice message':type==='image'?'Photo':'Attachment',type,path,file.type||null,type==='audio'?null:null);
 }
