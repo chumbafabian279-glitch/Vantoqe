@@ -2136,6 +2136,7 @@ function vNotification(id){
 let cloudThreads=[],cloudPeople=[],cloudMsgSearchResults=[],cloudMessageProfiles=new Map(),cloudOnline=new Set(),cloudActivityRelations=new Map(),cloudMessagingChannel=null,cloudPresenceChannel=null,msgSearchTimer=null,messageRealtimeTimer=null,activeMessageLoad=null;
 function messageUUID(){return crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)})}
 function canShowActiveStatus(userId){
+ if(S.privacy?.activity===false)return false;
  const p=cloudMessageProfiles.get(userId);if(!p||p.showActivity===false)return false;
  const audience=p.activityVisibility||'Everyone',rel=cloudActivityRelations.get(userId)||{iFollow:false,followsMe:false};
  if(audience==='No one')return false;
