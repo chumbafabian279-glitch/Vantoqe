@@ -1859,19 +1859,20 @@ const ACT={
   const t=S.threads.find(x=>x.h===d.h),m=t&&t.msgs.find(x=>x.id===d.id);if(!m)return;
   openModal(`<h2>Your message</h2><div class="gap mt"><div class="field"><label for="m-text">Message</label><textarea id="m-text" maxlength="500">${esc(m.t)}</textarea></div><p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveMsg" data-id="${m.id}" data-h="${d.h}">Save changes</button><button class="btn ghost block" data-act="askDel" data-kind="message" data-id="${m.id}" data-pid="${d.h}" style="color:var(--err)">${ic('trash',18)}Delete message</button></div>`);
  },
- saveMsg(d){
+ async saveMsg(d){
   const v=$('#m-text').value.trim();if(!v){$('#err').textContent='A message can’t be empty. Delete it instead.';return}
-  const t=S.threads.find(x=>x.h===d.h),m=t.msgs.find(x=>x.id===d.id);
-  if(m.t!==v){m.t=v;m.edited=1;const a=acctOf(d.h);if(a){const th=a.data.threads.find(x=>x.h===ME.h),mm=th&&th.msgs.find(x=>x.id===d.id);if(mm){mm.t=v;mm.edited=1}}}
-  closeModal();toast('Message updated');render();
+  const t=S.threads.find(x=>x.h===d.h),m=t?.msgs.find(x=>x.id===d.id);if(!m)return;
+  try{const client=await vantoqeMessageClient();const {error}=await client.from('messages').update({body:v}).eq('id',d.id);if(error)throw error;m.t=v;m.edited=1;closeModal();toast('Message updated');render()}catch(err){toast(err.message||'Message could not be updated.')}
+ }
  },
  askDel(d){
   const T={post:['Delete this post?','It will be removed from the feed and your portfolio. This can’t be undone.'],comment:['Delete this comment?','This can’t be undone.'],call:['Delete this call?','It will no longer appear in Open calls.'],entry:['Delete your entry?','It will be removed from the challenge along with its votes.'],collab:['Remove this collaboration?','It will disappear from your profile.'],message:['Delete this message?','It will be removed for everyone in the conversation.'],turn:['Delete your turn?','The piece closes up around the gap. You can add a new turn later if it’s open.']}[d.kind];
   if(!T)return ACT.doDel(d);
   openModal(`<h2>${T[0]}</h2><p class="sub" style="margin-bottom:18px">${T[1]}</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="doDel" data-kind="${esc(d.kind)}" data-id="${esc(d.id||'')}" data-pid="${esc(d.pid||'')}">Delete</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`);
  },
- doDel(d){
+ async doDel(d){
   const k=d.kind,id=d.id,pid=d.pid;
+  if(k==='message'){try{const client=await vantoqeMessageClient();const {error}=await client.from('messages').delete().eq('id',id);if(error)throw error;const thread=S.threads.find(x=>x.h===pid);if(thread)thread.msgs=thread.msgs.filter(m=>m.id!==id);closeModal();toast('Message deleted');render()}catch(err){toast(err.message||'Message could not be deleted.')}return}
   if(k==='turn'){const r=RL(pid);if(r){const i=r.turns.findIndex(t=>t.id===id),t0=r.turns[i];if(i>=0&&(t0.by===ME.h||isOwner('relay',r))){if(!r.by)r.by=pOwner('relay',r);const rb=t0.by;r.turns.splice(i,1);if(r.done&&r.turns.length<r.max)r.done=false;if(i>=r.turns.length||!r.turns.length)r.passTo=null;if(rb!==ME.h)notifyAcct(rb,`${ME.n} removed your turn from “${r.title}”.`,{name:'relay',id:r.id});if(!r.turns.length){S.relays=S.relays.filter(x=>x.id!==pid);Object.assign(S,{route:{name:'calls'},stack:[],callsTab:'relays'})}else if(rb===ME.h&&!r.turns.some(t=>t.by===ME.h))S.badges=S.badges.filter(b=>b.ch!==pid)}}closeModal();toast('Deleted');render();return}
   if(k==='post'){S.posts=S.posts.filter(x=>x.id!==id);S.saved.delete(id);S.liked.delete(id);S.openC.delete(id)}
   else if(k==='comment'){const q=S.posts.find(x=>x.id===pid);if(q)q.cm=q.cm.filter(m=>m.id!==id)}
@@ -1885,7 +1886,7 @@ const ACT={
  },
  goNote(d){const n=S.notes.find(x=>x.id===d.id);if(n&&n.go)go(Object.assign({},n.go),true)},
  thread(d){go({name:'thread',id:d.id},true)},
- async startThread(d){try{await createOrFindMessageThread(d.id);go({name:'thread',id:d.id},true);await openMessageThread(d.id);render()}catch(err){toast(err.message||'Could not open this conversation.')}},
+ async startThread(d){try{await createOrFindMessageThread(d.id);go({name:'thread',id:d.id},true)}catch(err){toast(err.message||'Could not open this conversation.')}},
  async findMsg(){
   openModal(`<h2>New message</h2><p class="sub">Choose a Vantoqe creator to start a private conversation.</p><div id="message-people-list" class="gap mt"><p class="sub">Loading creators…</p></div>`);
   try{const client=await vantoqeMessageClient(),uid=VANTOQE_SESSION.user.id;const {data,error}=await client.from('profiles').select('id,username,display_name,bio,creative_categories,avatar_path').neq('id',uid).order('username').limit(60);if(error)throw error;(data||[]).forEach(messageProfileRow);const list=$('#message-people-list');if(list)list.innerHTML=(data||[]).map(row=>{const p=messageProfiles.get(row.username);return `<button class="message-conversation" data-act="pickPerson" data-id="${esc(p.h)}">${avatar(p,44)}<span class="message-conversation-copy"><strong>${esc(p.n)}</strong><span>@${esc(p.h)}</span></span></button>`}).join('')||'<p class="sub">No creators are available yet.</p>'}catch(err){const list=$('#message-people-list');if(list)list.innerHTML=`<p class="err">${esc(err.message||'Could not load creators.')}</p>`}
@@ -1898,7 +1899,7 @@ const ACT={
  msgPhoto(d){const input=$('#message-photo-input');if(input){input.accept='image/*';input.removeAttribute('capture');input.click()}},
  msgCamera(d){const input=$('#message-photo-input');if(input){input.accept='image/*';input.setAttribute('capture','environment');input.click()}},
  msgLink(d){openModal(`<h2>Share a link</h2><p class="sub">Paste a website or portfolio link to share in this conversation.</p><div class="field mt"><label for="message-link-url">Link</label><input id="message-link-url" type="url" placeholder="https://example.com"></div><button class="btn block mt" data-act="sendMsgLink" data-id="${esc(d.id)}">Send link</button>`)},
- async sendMsgLink(d){const input=$('#message-link-url'),url=(input?.value||'').trim();if(!/^https?:\\/\\//i.test(url)){toast('Enter a valid link beginning with https:// or http://.');return}try{await sendPersistentMessage(d.id,url,'text');closeModal()}catch(err){toast(err.message||'Link could not be sent.')}},
+ async async sendMsgLink(d){const input=$('#message-link-url'),url=(input?.value||'').trim();if(!(url.startsWith('https://')||url.startsWith('http://'))){toast('Enter a valid link beginning with https:// or http://.');return}try{await sendPersistentMessage(d.id,url,'text');closeModal()}catch(err){toast(err.message||'Link could not be sent.')}},
  msgCall(d){openModal(`<h2>Video call</h2><p class="sub">Video calling is not connected in this build yet. It needs authenticated user sessions and live call signalling. The video button is in place, but it will not start a call or pretend someone is online.</p><button class="btn block mt" data-act="closeModal">Close</button>`)},
  async msgVoice(d){
   if(messageRecorder&&messageRecorder.state==='recording'){messageRecorder.stop();return}
