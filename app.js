@@ -225,7 +225,7 @@ function render(){renderInner();scheduleSave();hideVantoqeLoader();if(S.activeId
 function renderInner(){
   if(S.auth){$('#top').style.display='none';$('#nav').style.display='none';$('#view').innerHTML=vAuth();return}
   $('#top').style.display='';$('#nav').style.display='';
-  const r=S.route;let h='';
+  const r=S.route;const isMessaging=r.name==='messages'||r.name==='thread';$('#app').classList.toggle('messaging-fullscreen',isMessaging);$('#top').style.display=isMessaging?'none':'';$('#nav').style.display=isMessaging?'none':'';document.body.classList.toggle('messaging-active',isMessaging);let h='';
   if(r.name==='home')h=vHome();
   else if(r.name==='explore')h=vExplore();
   else if(r.name==='calls')h=vCalls();
@@ -828,17 +828,22 @@ function vActivity(){
   ${S.notes.length?`<div class="achips" role="group" aria-label="Filter activity">${chips}</div>`:''}${body}${sent}`;
 }
 function vMessages(){
-  return `<h1 class="h1">Messages.</h1>
-  <button class="btn block" data-act="findMsg">${ic('chat',20)}Find someone to message</button>
-  <div class="row between mt2"><h2 class="sec">Your conversations</h2><span class="mono sub">${S.threads.length} ${S.threads.length===1?'thread':'threads'}</span></div>
-  <div class="mt">${S.threads.length?S.threads.map(t=>{const p=person(t.h),m=t.msgs[t.msgs.length-1];return `<button class="card th" data-act="thread" data-id="${t.h}">${avatar(p,48)}<span class="wt"><b>${nm(p)}</b><span class="hd">${m?esc((m.me?'You: ':'')+m.t):'Say hello'}</span></span></button>`}).join(''):`<div class="empty"><div class="ico">${ic('image',30)}</div><h3>No conversations yet.</h3><p>Visit a creator's profile and send the first note when you find work that speaks to you.</p><button class="btn" data-act="tab" data-id="explore">Meet creators</button></div>`}</div>`;
+  const threads=S.threads.slice().sort((a,b)=>{const am=a.msgs[a.msgs.length-1],bm=b.msgs[b.msgs.length-1];return (bm?.ts||0)-(am?.ts||0)});
+  return `<section class="msg-screen msg-inbox">
+    <header class="msg-page-head"><div><div class="msg-eyebrow">VANTOQE DIRECT</div><h1>Messages</h1><p>Your creative conversations, all in one place.</p></div><button class="msg-new-button" data-act="findMsg" aria-label="New message">${ic('plus',21)}<span>New</span></button></header>
+    <label class="msg-search">${ic('search',19)}<input id="msg-search" type="search" placeholder="Search conversations or creators" autocomplete="off"></label>
+    <div class="msg-active-block"><div class="msg-section-title"><b>Active creators</b><span>People you follow</span></div><div class="msg-active-strip">${PPL.filter(p=>p.h!==ME.h&&S.following.has(p.h)).slice(0,16).map(p=>`<button class="msg-active-person" data-act="startThread" data-id="${esc(p.h)}"><span class="msg-active-avatar">${avatar(p,54)}<i></i></span><span>${esc(p.n.split(' ')[0])}</span></button>`).join('')||'<span class="msg-active-empty">Creators you follow will appear here.</span>'}</div></div>
+    <div class="msg-section-title msg-conversation-heading"><b>Conversations</b><span>${threads.length} chats</span></div>
+    <div class="msg-conversation-list">${threads.length?threads.map(t=>{const p=person(t.h),m=t.msgs[t.msgs.length-1],preview=m?(m.me?'You: ':'')+(m.t||'Attachment'):'Start a conversation';return `<button class="msg-conversation-row" data-act="thread" data-id="${esc(t.h)}" data-search="${esc((p?.n||t.h)+' '+t.h+' '+preview).toLowerCase()}">${avatar(p,54)}<span class="msg-conversation-copy"><b>${esc(p?.n||t.h)}</b><small>@${esc(t.h)}</small><span>${esc(preview)}</span></span><span class="msg-conversation-meta"><time>${m?.time||''}</time>${m?.unread?'<i class="msg-unread-dot"></i>':''}</span></button>`}).join(''):`<div class="msg-empty-state"><span class="msg-empty-icon">${ic('messages-square',30)}</span><b>Your conversations start here</b><p>Find a creator you follow and start a conversation.</p><button class="msg-primary-action" data-act="findMsg">Find creators</button></div>`}</div>
+  </section>`;
 }
 function vThread(h){
-  const p=person(h),t=S.threads.find(x=>x.h===h);
-  return `<button class="back" data-act="back">${ic('back',20)}Messages</button>
-  <button class="who mt" data-act="creator" data-id="${p.h}" aria-label="View ${esc(p.n)}'s profile">${avatar(p,52)}<span class="wt"><span class="sec">${nm(p)}</span><span class="sub">@${p.h}</span></span></button>
-  <div class="chat">${t.msgs.map(m=>m.me?`<div class="bub me" data-lp="msg" data-id="${m.id}" data-h="${h}" data-copy="${esc(m.t)}" data-lp-own="1">${esc(m.t)}${m.edited?' <small style="opacity:.7">· edited</small>':''}</div>`:`<div class="bub" data-lp="msg" data-id="${m.id}" data-h="${h}" data-copy="${esc(m.t)}">${esc(m.t)}${m.edited?' <small style="opacity:.6">· edited</small>':''}</div>`).join('')}</div>
-  <div class="inline"><input id="msg" data-enter="sendMsg" data-id="${h}" placeholder="Write a note" aria-label="Write a message" maxlength="500"><button class="btn sm" data-act="sendMsg" data-id="${h}" aria-label="Send">${ic('send',18)}</button></div>`;
+  const p=person(h),t=S.threads.find(x=>x.h===h);if(!t)return `<section class="msg-screen msg-thread"><header class="msg-thread-head"><button class="msg-icon-button" data-act="back" aria-label="Back to messages">${ic('back',22)}</button><div class="msg-thread-person">${avatar(p,44)}<span><b>${esc(p?.n||h)}</b><small>@${esc(h)}</small></span></div></header><div class="msg-empty-state"><b>Conversation unavailable</b><p>Return to your inbox and open another conversation.</p></div></section>`;
+  return `<section class="msg-screen msg-thread">
+    <header class="msg-thread-head"><button class="msg-icon-button" data-act="back" aria-label="Back to messages">${ic('back',22)}</button><button class="msg-thread-person" data-act="creator" data-id="${esc(p?.h||h)}">${avatar(p,44)}<span><b>${esc(p?.n||h)}</b><small>${p?.online?'Active now':'@'+esc(h)}</small></span></button><div class="msg-thread-tools"><button class="msg-icon-button" data-act="msgVideo" data-id="${esc(h)}" aria-label="Video call">${ic('video',21)}</button><button class="msg-icon-button" data-act="msgLink" data-id="${esc(h)}" aria-label="Share a link">${ic('link',21)}</button></div></header>
+    <div class="msg-chat-body" id="msg-chat-body">${t.msgs.map(m=>`<div class="msg-bubble-row ${m.me?'is-mine':''}"><div class="msg-bubble ${m.me?'is-mine':''}" data-lp="msg" data-id="${esc(m.id)}" data-h="${esc(h)}" data-copy="${esc(m.t||'')}" ${m.me?'data-lp-own="1"':''}>${esc(m.t||'')}${m.edited?'<small class="msg-edited">edited</small>':''}<small class="msg-time">${m.time||''}${m.me&&m.seen?' · Seen':''}</small></div></div>`).join('')||'<div class="msg-chat-welcome"><span>✦</span><b>This is the beginning of your conversation</b><small>Send a message to get things started.</small></div>'}</div>
+    <div class="msg-composer"><button class="msg-composer-tool" data-act="msgPhoto" data-id="${esc(h)}" aria-label="Share a photo">${ic('image',21)}</button><button class="msg-composer-tool" data-act="msgCamera" data-id="${esc(h)}" aria-label="Open camera">${ic('camera',21)}</button><button class="msg-composer-tool" data-act="msgVoice" data-id="${esc(h)}" aria-label="Record a voice note">${ic('mic',21)}</button><input id="msg" data-enter="sendMsg" data-id="${esc(h)}" placeholder="Write a message…" aria-label="Write a message" maxlength="500"><button class="msg-send-button" data-act="sendMsg" data-id="${esc(h)}" aria-label="Send message">${ic('send',19)}</button></div>
+  </section>`;
 }
 
 /* profile / portfolio */
