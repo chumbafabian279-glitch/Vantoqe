@@ -146,6 +146,7 @@ const acctOf=h=>S.accounts.find(a=>a.h===h&&a.id!==S.activeId);
 const computeF=h=>S.accounts.filter(a=>a.id!==S.activeId&&a.h!==h&&a.data.following.has(h)).length;
 function saveSession(){const a=S.accounts.find(x=>x.id===S.activeId);if(!a)return;a.data=snapshot();a.profile={n:ME.n,bio:ME.bio,sp:ME.sp,link:ME.link,img:ME.img||null}}
 function loadSession(a){
+  messageInboxLoadedFor=null;messageActiveConversationId=null;messageProfiles.clear();
   SESSION_KEYS.forEach(k=>S[k]=a.data[k]);MENU_SESSION_KEYS.forEach(k=>S[k]=a.data[k]??(k==='menuReports'?[]:new Set()));S.activeId=a.id;
   Object.assign(ME,{h:a.h,n:a.profile.n,bio:a.profile.bio,sp:a.profile.sp,link:a.profile.link,img:a.profile.img,f:computeF(a.h)});
   Object.assign(S,{route:{name:'home'},stack:[],q:'',cat:'All',filter:'All work',filterOpen:false,pay:'All',callsTab:'open',chTab:'entries',pfCat:'All'});
@@ -2004,6 +2005,7 @@ const ACT={
  toggleAdmin(){S.admin=!S.admin;toast(S.admin?'Admin view on':'Admin view off');render()},
  closeModal
 };
+window.addEventListener('pagehide',()=>{stopMessagePresence()});
 document.addEventListener('change',async e=>{const input=e.target;if(input?.id!=='message-photo-input'||!input.files?.[0])return;const handle=S.route.name==='thread'?S.route.id:null;if(!handle)return;try{await uploadMessageFile(handle,input.files[0],'image')}catch(err){toast(err.message||'Photo could not be sent.')}finally{input.value=''}},true);
 document.addEventListener('click',e=>{if(LP.fired){LP.fired=false;e.preventDefault();e.stopPropagation();return}const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,f=ACT[a];if(!f)return;e.preventDefault();if(b.dataset.close)closeModal();if(a==='closeModal'&&liveRoom){endLiveSession(true);return}if(!S.activeId&&GATE[a]){promptJoin(GATE[a]);return}f(b.dataset,b)},true);
 document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;$('#results').innerHTML=exploreResults()}});
