@@ -981,7 +981,7 @@ async function vantoqeMessageClient(){
  const {error}=await client.auth.setSession({access_token:token,refresh_token:VANTOQE_SESSION.refresh_token});if(error)throw error;
  return client;
 }
-function messageProfileRow(row){const p={h:row.username,n:row.display_name||row.username,sp:row.creative_categories||['Creator'],bio:row.bio||'',img:row.avatar_path?VANTOQE_SUPABASE_URL+'/storage/v1/object/public/vantoqe-avatars/'+row.avatar_path:null,id:row.id,online:false};messageProfiles.set(p.h,p);return p}
+function messageProfileRow(row){const p={h:row.username,n:row.display_name||row.username,sp:row.creative_categories||['Creator'],bio:row.bio||'',img:row.avatar_path?VANTOQE_SUPABASE_URL+'/storage/v1/object/public/vantoqe-avatars/'+row.avatar_path:null,id:row.id,online:false,show_activity:row.show_activity!==false};messageProfiles.set(p.h,p);return p}
 async function loadMessageInbox(force=false){
  const client=await vantoqeMessageClient(),uid=VANTOQE_SESSION.user.id;
  if(!force&&messageInboxLoadedFor===uid)return;
@@ -997,10 +997,12 @@ async function loadMessageInbox(force=false){
  const peerIds=[...new Set((membersRes.data||[]).map(x=>x.user_id).filter(x=>x!==uid))];
  if(peerIds.length){const {data:profiles,error}=await client.from('profiles').select('id,username,display_name,bio,creative_categories,avatar_path,show_activity').in('id',peerIds);if(error)throw error;(profiles||[]).forEach(messageProfileRow);const {data:presence}=await client.from('user_presence').select('user_id,updated_at').in('user_id',peerIds);const onlineIds=new Set((presence||[]).filter(x=>Date.now()-new Date(x.updated_at).getTime()<60000).map(x=>x.user_id));messageProfiles.forEach(p=>{if(peerIds.includes(p.id))p.online=onlineIds.has(p.id)&&p.show_activity!==false})}
  const allMessageIds=(msgRes.data||[]).map(x=>x.id);const allReads=allMessageIds.length?await client.from('message_reads').select('message_id,user_id').in('message_id',allMessageIds):{data:[],error:null};if(allReads.error)throw allReads.error;
+ const {data:reactionRows,error:reactionError}=allMessageIds.length?await client.from('message_reactions').select('message_id,user_id,emoji').in('message_id',allMessageIds):{data:[],error:null};if(reactionError)throw reactionError;
+ const reactionMap=new Map();(reactionRows||[]).forEach(r=>{if(!reactionMap.has(r.message_id))reactionMap.set(r.message_id,[]);reactionMap.get(r.message_id).push(r)});
  const readSet=new Set((readsRes.data||[]).map(x=>x.message_id)),seenSet=new Set((allReads.data||[]).filter(x=>x.user_id!==uid).map(x=>x.message_id));
  const byConv=new Map();(msgRes.data||[]).forEach(m=>{if(!byConv.has(m.conversation_id))byConv.set(m.conversation_id,[]);byConv.get(m.conversation_id).push(m)});
  const grouped=(membersRes.data||[]).reduce((map,row)=>{if(row.user_id!==uid){if(!map.has(row.conversation_id))map.set(row.conversation_id,row.user_id)}return map},new Map());
- S.threads=ids.map(cid=>{const peerId=grouped.get(cid),p=[...messageProfiles.values()].find(x=>x.id===peerId);if(!p)return null;const msgs=(byConv.get(cid)||[]).map(m=>({id:m.id,me:m.sender_id===uid,t:m.body,type:m.message_type,url:null,attachmentPath:m.attachment_path,attachmentMime:m.attachment_mime,ts:new Date(m.created_at).getTime(),timeLabel:new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),read:readSet.has(m.id),seen:seenSet.has(m.id)}));return {h:p.h,peerId,conversationId:cid,msgs,unread:msgs.filter(m=>!m.me&&!m.read).length}}).filter(Boolean).sort((x,y)=>(y.msgs.at(-1)?.ts||0)-(x.msgs.at(-1)?.ts||0));
+ S.threads=ids.map(cid=>{const peerId=grouped.get(cid),p=[...messageProfiles.values()].find(x=>x.id===peerId);if(!p)return null;const msgs=(byConv.get(cid)||[]).map(m=>({id:m.id,me:m.sender_id===uid,t:m.body,type:m.message_type,url:null,attachmentPath:m.attachment_path,attachmentMime:m.attachment_mime,ts:new Date(m.created_at).getTime(),timeLabel:new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),read:readSet.has(m.id),seen:seenSet.has(m.id),reactions:reactionMap.get(m.id)||[]}));return {h:p.h,peerId,conversationId:cid,msgs,unread:msgs.filter(m=>!m.me&&!m.read).length}}).filter(Boolean).sort((x,y)=>(y.msgs.at(-1)?.ts||0)-(x.msgs.at(-1)?.ts||0));
  for(const thread of S.threads){for(const m of thread.msgs){if(m.attachmentPath){try{m.url=await signedMessageUrl(m.attachmentPath)}catch(_){m.url=null}}}}
  messageInboxLoadedFor=uid;
  if(messageInboxChannel)await client.removeChannel(messageInboxChannel);
