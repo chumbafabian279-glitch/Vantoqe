@@ -1794,6 +1794,12 @@ const ACT={
  findMsg(){
   openModal(`<h2>Find someone</h2><p class="sub" style="margin-bottom:14px">Pick a creator to message.</p><div class="gap">${PPL.map(p=>`<button class="card th" style="margin:0" data-act="pickPerson" data-id="${p.h}">${avatar(p,44)}<span class="wt"><b>${nm(p)}</b><span class="hd">${esc(p.sp.join(', '))}</span></span></button>`).join('')}</div>`);
  },
+ msgVideo(d){const p=person(d.id);openModal(`<h2>Video call</h2><p class="sub">Video calling is not connected to this version yet. A real call needs a signalling and media service; this button will not pretend to start one.</p><button class="btn block mt" data-act="closeModal">Close</button>`)},
+ msgLink(d){openModal(`<h2>Share a link</h2><p class="sub">Paste a web link to send in this conversation.</p><div class="field mt"><input id="msg-link" type="url" placeholder="https://…"></div><button class="btn block mt" data-act="msgSendLink" data-id="${esc(d.id)}">Send link</button>`)},
+ msgSendLink(d){const el=$('#msg-link'),url=(el?.value||'').trim();if(!/^https?:\\/\\//i.test(url))return toast('Enter a valid web link.');const t=S.threads.find(x=>x.h===d.id);if(!t)return toast('Conversation not found.');const mid='m'+Date.now()+Math.random().toString(36).slice(2,6);t.msgs.push({id:mid,me:1,t:url,type:'link',ts:Date.now()});deliver(d.id,url,mid);closeModal();render()},
+ msgPhoto(){openModal(`<h2>Photo sharing</h2><p class="sub">The new full-screen composer is in place. Photo delivery still needs a connected message-storage service in this build.</p><button class="btn block mt" data-act="closeModal">Close</button>`)},
+ msgCamera(){openModal(`<h2>Camera</h2><p class="sub">Camera capture is not connected to message attachments in this build yet.</p><button class="btn block mt" data-act="closeModal">Close</button>`)},
+ msgVoice(){openModal(`<h2>Voice notes</h2><p class="sub">Voice-note recording and delivery still need a connected message-storage service in this build.</p><button class="btn block mt" data-act="closeModal">Close</button>`)},
  pickPerson(d){closeModal();ACT.startThread(d)},
  sendMsg(d){
   const i=$('#msg'),t=i.value.trim();if(!t)return;
@@ -1890,6 +1896,7 @@ const ACT={
  toggleAdmin(){S.admin=!S.admin;toast(S.admin?'Admin view on':'Admin view off');render()},
  closeModal
 };
+document.addEventListener('input',e=>{if(e.target?.id==='msg-search'){const q=e.target.value.trim().toLowerCase();document.querySelectorAll('.msg-conversation-row').forEach(row=>{row.hidden=!!q&&!row.dataset.search.includes(q)})}});
 document.addEventListener('click',e=>{if(LP.fired){LP.fired=false;e.preventDefault();e.stopPropagation();return}const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,f=ACT[a];if(!f)return;e.preventDefault();if(b.dataset.close)closeModal();if(a==='closeModal'&&liveRoom){endLiveSession(true);return}if(!S.activeId&&GATE[a]){promptJoin(GATE[a]);return}f(b.dataset,b)},true);
 document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;$('#results').innerHTML=exploreResults()}});
 document.addEventListener('keydown',e=>{
