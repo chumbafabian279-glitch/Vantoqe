@@ -1273,14 +1273,24 @@ function vRecovery(){
 function vPrivacy(){
  const p=S.privacy||(S.privacy={account:'Public',messages:'Everyone',profile:'Everyone',activity:true,activityVisibility:'Everyone'});
  const choice=(key,vals)=>`<div class="seg mt" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px">${vals.map(v=>`<button class="chip" data-act="privacySet" data-key="${key}" data-id="${v}" aria-pressed="${(key==='activity'?(p[key]?'On':'Off'):p[key])===v}">${v}</button>`).join('')}</div>`;
+ const audiences=['Everyone','People I follow','Mutual followers','No one'];
  return `<button class="back" data-act="back">${ic('back',20)}Settings</button>
  <h1 class="h1" style="margin-top:12px">Privacy.</h1>
  <p class="sub">Choose who can see and contact you on Vantoqe.</p>
+ <div class="card pcard mt" style="border:1px solid var(--accent,#8b5cf6)">
+  <div class="row" style="align-items:center;justify-content:space-between;gap:12px">
+   <div class="row" style="align-items:center;gap:12px;min-width:0"><span class="ico">${ic('activity',22)}</span><span class="wt"><b style="font-size:17px">Active Status</b><span class="sub">Show when you're online.</span></span></div>
+   <button class="chip" style="min-width:76px;font-weight:700" data-act="privacySet" data-key="activity" data-id="${p.activity?'Off':'On'}" aria-pressed="${!!p.activity}">${p.activity?'ON':'OFF'} <span aria-hidden="true">${p.activity?'●':'○'}</span></button>
+  </div>
+  <div class="sub mt" style="font-weight:600">Who can see when you're active?</div>
+  <div class="mt" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+   ${audiences.map(v=>`<button class="chip" style="min-height:46px;white-space:normal;text-align:center;font-weight:${(p.activityVisibility||'Everyone')===v?'700':'500'};border:${(p.activityVisibility||'Everyone')===v?'1px solid var(--accent,#8b5cf6)':'1px solid var(--border,rgba(255,255,255,.12))'}" data-act="privacySet" data-key="activityVisibility" data-id="${v}" aria-pressed="${(p.activityVisibility||'Everyone')===v}">${v}${(p.activityVisibility||'Everyone')===v?' ✓':''}</button>`).join('')}
+  </div>
+  <p class="hd mt">When Active Status is off, your status is hidden and you won't see other people's status.</p>
+ </div>
  <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('lock',22)}</span><span class="wt"><b>Account privacy</b><span class="sub">A private account lets you approve who follows you.</span></span></div>${choice('account',['Public','Private'])}</div>
  <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('message-circle',22)}</span><span class="wt"><b>Who can message you?</b><span class="sub">Choose who can start a conversation with you.</span></span></div>${choice('messages',['Everyone','Followers only'])}</div>
  <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('user-round',22)}</span><span class="wt"><b>Who can see your profile?</b><span class="sub">Control who can view your profile and portfolio.</span></span></div>${choice('profile',['Everyone','Followers only'])}</div>
- <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('activity',22)}</span><span class="wt"><b>Active Status</b><span class="sub">Let others know when you're active. Turn this off to hide your status and stop seeing other people's status.</span></span></div>${choice('activity',['On','Off'])}
- <div class="sub mt">Who can see when you're active?</div>${choice('activityVisibility',['Everyone','People I follow','Mutual followers','No one'])}</div>
  <button class="card th mt" data-act="privacyPreview"><span class="wt"><b>Privacy Preview</b><span class="hd">See how your profile looks to different people.</span></span>${ic('chevron-right',18)}</button>
  <button class="card th mt" data-act="vantoqeFollowRequests"><span class="wt"><b>Follow requests</b><span class="hd">Review people asking to follow your private account.</span></span>${ic('chevron-right',18)}</button>`;
 }
