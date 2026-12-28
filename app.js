@@ -249,6 +249,11 @@ function go(route,push){
   if(push)S.stack.push(S.route);else S.stack=[];
   S.route=route;S.pfCat='All';S.chTab='entries';
   render();window.scrollTo(0,0);
+  if(VANTOQE_MESSAGE_SYNC){clearInterval(VANTOQE_MESSAGE_SYNC);VANTOQE_MESSAGE_SYNC=null;}
+  if(route.name==='messages'||route.name==='thread'){
+   syncVantoqeMessages().then(()=>{if(S.route.name==='messages'||S.route.name==='thread')render()}).catch(()=>{});
+   VANTOQE_MESSAGE_SYNC=setInterval(()=>{if(S.route.name==='messages'||S.route.name==='thread')syncVantoqeMessages().then(()=>render()).catch(()=>{});},6000);
+  }
 }
 
 /* Horizontal page swiping: one deliberate left/right gesture changes one main page. */
@@ -834,7 +839,7 @@ function vMessages(){
     <label class="msg-search">${ic('search',19)}<input id="msg-search" type="search" placeholder="Search conversations or creators" autocomplete="off"></label>
     <div class="msg-active-block"><div class="msg-section-title"><b>Active creators</b><span>People you follow</span></div><div class="msg-active-strip">${PPL.filter(p=>p.h!==ME.h&&S.following.has(p.h)).slice(0,16).map(p=>`<button class="msg-active-person" data-act="startThread" data-id="${esc(p.h)}"><span class="msg-active-avatar">${avatar(p,54)}<i></i></span><span>${esc(p.n.split(' ')[0])}</span></button>`).join('')||'<span class="msg-active-empty">Creators you follow will appear here.</span>'}</div></div>
     <div class="msg-section-title msg-conversation-heading"><b>Conversations</b><span>${threads.length} chats</span></div>
-    <div class="msg-conversation-list">${threads.length?threads.map(t=>{const p=person(t.h),m=t.msgs[t.msgs.length-1],preview=m?(m.me?'You: ':'')+(m.t||'Attachment'):'Start a conversation';return `<button class="msg-conversation-row" data-act="thread" data-id="${esc(t.h)}" data-search="${esc((p?.n||t.h)+' '+t.h+' '+preview).toLowerCase()}">${avatar(p,54)}<span class="msg-conversation-copy"><b>${esc(p?.n||t.h)}</b><small>@${esc(t.h)}</small><span>${esc(preview)}</span></span><span class="msg-conversation-meta"><time>${m?.time||''}</time>${m?.unread?'<i class="msg-unread-dot"></i>':''}</span></button>`}).join(''):`<div class="msg-empty-state"><span class="msg-empty-icon">${ic('messages-square',30)}</span><b>Your conversations start here</b><p>Find a creator you follow and start a conversation.</p><button class="msg-primary-action" data-act="findMsg">Find creators</button></div>`}</div>
+    <div class="msg-conversation-list">${threads.length?threads.map(t=>{const p=person(t.h),m=t.msgs[t.msgs.length-1],preview=m?(m.me?'You: ':'')+(m.t||'Attachment'):'Start a conversation';return `<button class="msg-conversation-row" data-act="thread" data-id="${esc(t.h)}" data-search="${esc((p?.n||t.h)+' '+t.h+' '+preview).toLowerCase()}"><span data-act="creator" data-id="${esc(t.h)}" role="link">${avatar(p,54)}</span><span class="msg-conversation-copy"><b data-act="creator" data-id="${esc(t.h)}" role="link">${esc(p?.n||t.h)}</b><small data-act="creator" data-id="${esc(t.h)}" role="link">@${esc(t.h)}</small><span>${esc(preview)}</span></span><span class="msg-conversation-meta"><time>${m?.time||''}</time>${m?.unread?'<i class="msg-unread-dot"></i>':''}</span></button>`}).join(''):`<div class="msg-empty-state"><span class="msg-empty-icon">${ic('messages-square',30)}</span><b>Your conversations start here</b><p>Find a creator you follow and start a conversation.</p><button class="msg-primary-action" data-act="findMsg">Find creators</button></div>`}</div>
   </section>`;
 }
 function vThread(h){
@@ -949,6 +954,65 @@ function storeVantoqeSession(r){VANTOQE_SESSION={access_token:r.session.access_t
 function clearVantoqeSession(){VANTOQE_SESSION=null;try{localStorage.removeItem(VANTOQE_SESSION_KEY)}catch(_){}}
 async function vantoqeAuth(body){const r=await fetch(VANTOQE_AUTH_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Authentication failed.');return d}
 async function ensureVantoqeSession(){if(!VANTOQE_SESSION?.access_token||!VANTOQE_SESSION?.refresh_token)throw new Error('Sign in with your Vantoqe username and password before using Go Live.');if(Number(VANTOQE_SESSION.expires_at||0)>Date.now()/1000+90)return VANTOQE_SESSION.access_token;const r=await vantoqeAuth({action:'refresh',refresh_token:VANTOQE_SESSION.refresh_token});storeVantoqeSession(r);return VANTOQE_SESSION.access_token}
+/* Supabase-backed direct messaging. RLS remains the authority for privacy, membership and blocks. */
+let VANTOQE_MESSAGE_SYNC=null;
+async function vantoqeMessageRequest(path,method='GET',body=null){
+ const token=await ensureVantoqeSession();
+ const headers={'apikey':VANTOQE_STORAGE_KEY,'Authorization':'Bearer '+token,'Accept':'application/json'};
+ if(body!==null)headers['Content-Type']='application/json';
+ if(method==='POST')headers['Prefer']='return=representation';
+ const response=await fetch(VANTOQE_SUPABASE_URL+'/rest/v1/'+path,{method,headers,body:body===null?undefined:JSON.stringify(body)});
+ const raw=await response.text();let data=null;try{data=raw?JSON.parse(raw):null}catch(_){}
+ if(!response.ok)throw new Error(data?.message||data?.hint||'Message service could not complete the request.');
+ return data;
+}
+function cacheMessageProfile(p){
+ if(!p?.username)return;
+ const entry={h:p.username,n:p.display_name||p.username,bio:p.bio||'',sp:Array.isArray(p.creative_categories)&&p.creative_categories.length?p.creative_categories:['Creator'],link:p.website||'',img:null,f:0,acct:1};
+ const at=PPL.findIndex(x=>x.h===entry.h);if(at>=0)PPL[at]=Object.assign(PPL[at],entry);else PPL.unshift(entry);
+}
+async function syncVantoqeMessages(){
+ if(!VANTOQE_SESSION?.user?.id||!S.activeId)return;
+ const myId=VANTOQE_SESSION.user.id;
+ const memberships=await vantoqeMessageRequest('conversation_members?user_id=eq.'+encodeURIComponent(myId)+'&select=conversation_id');
+ const threads=[];
+ for(const membership of (memberships||[])){
+  const cid=membership.conversation_id;
+  const peers=await vantoqeMessageRequest('conversation_members?conversation_id=eq.'+encodeURIComponent(cid)+'&user_id=neq.'+encodeURIComponent(myId)+'&select=user_id&limit=1');
+  if(!peers?.length)continue;
+  const peerId=peers[0].user_id;
+  const profiles=await vantoqeMessageRequest('profiles?id=eq.'+encodeURIComponent(peerId)+'&select=id,username,display_name,bio,website,creative_categories,avatar_path&limit=1');
+  const profile=profiles?.[0];if(!profile?.username)continue;
+  cacheMessageProfile(profile);
+  const rows=await vantoqeMessageRequest('messages?conversation_id=eq.'+encodeURIComponent(cid)+'&select=id,sender_id,body,created_at,read_at,message_type&order=created_at.asc&limit=100');
+  const msgs=(rows||[]).map(m=>({id:m.id,me:m.sender_id===myId,t:m.body||'',ts:Date.parse(m.created_at)||0,time:new Date(m.created_at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),seen:!!m.read_at,type:m.message_type}));
+  threads.push({h:profile.username,conversationId:cid,msgs});
+ }
+ threads.sort((a,b)=>(b.msgs[b.msgs.length-1]?.ts||0)-(a.msgs[a.msgs.length-1]?.ts||0));
+ S.threads=threads;return threads;
+}
+async function openCloudMessageThread(username){
+ if(!VANTOQE_SESSION?.user?.id)throw new Error('Sign in again to send messages.');
+ const rows=await vantoqeMessageRequest('profiles?username=eq.'+encodeURIComponent(username)+'&select=id,username,display_name,bio,website,creative_categories,avatar_path&limit=1');
+ const peer=rows?.[0];if(!peer)throw new Error('This creator profile is no longer available.');
+ if(peer.id===VANTOQE_SESSION.user.id)throw new Error('You cannot message your own account.');
+ cacheMessageProfile(peer);
+ const directKey=[VANTOQE_SESSION.user.id,peer.id].sort().join(':');
+ let found=await vantoqeMessageRequest('conversations?direct_key=eq.'+encodeURIComponent(directKey)+'&select=id&limit=1');
+ let conversation=found?.[0];
+ if(!conversation){
+  try{
+   const created=await vantoqeMessageRequest('conversations','POST',{created_by:VANTOQE_SESSION.user.id,direct_key:directKey});
+   conversation=created?.[0];if(!conversation)throw new Error('Conversation could not be created.');
+   await vantoqeMessageRequest('conversation_members','POST',[{conversation_id:conversation.id,user_id:VANTOQE_SESSION.user.id},{conversation_id:conversation.id,user_id:peer.id}]);
+  }catch(error){
+   const retry=await vantoqeMessageRequest('conversations?direct_key=eq.'+encodeURIComponent(directKey)+'&select=id&limit=1').catch(()=>[]);
+   if(retry?.[0])conversation=retry[0];else throw error;
+  }
+ }
+ await syncVantoqeMessages();return conversation?.id;
+}
+
 async function vantoqeLiveApi(action,extra={}){const token=await ensureVantoqeSession();const r=await fetch(VANTOQE_LIVE_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({action,...extra})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'The live service could not complete that request.');return d}
 async function vantoqeLiveGuestApi(action,extra={}){const r=await fetch(VANTOQE_LIVE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extra})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Public live viewing is unavailable right now.');return d}
 function liveKitClient(){if(!liveClientPromise)liveClientPromise=import('https://esm.sh/livekit-client@2.15.6').catch(()=>{liveClientPromise=null;throw new Error('Live video tools could not load. Check your internet connection and try again.')});return liveClientPromise}
@@ -1790,7 +1854,7 @@ const ACT={
  },
  goNote(d){const n=S.notes.find(x=>x.id===d.id);if(n&&n.go)go(Object.assign({},n.go),true)},
  thread(d){go({name:'thread',id:d.id},true)},
- startThread(d){if(!S.threads.some(t=>t.h===d.id))S.threads.unshift({h:d.id,msgs:[]});go({name:'thread',id:d.id},true)},
+ async startThread(d){try{await openCloudMessageThread(d.id);go({name:'thread',id:d.id},true)}catch(error){toast(error.message||'Could not open this conversation.')}},
  findMsg(){
   openModal(`<h2>Find someone</h2><p class="sub" style="margin-bottom:14px">Pick a creator to message.</p><div class="gap">${PPL.map(p=>`<button class="card th" style="margin:0" data-act="pickPerson" data-id="${p.h}">${avatar(p,44)}<span class="wt"><b>${nm(p)}</b><span class="hd">${esc(p.sp.join(', '))}</span></span></button>`).join('')}</div>`);
  },
@@ -1801,9 +1865,15 @@ const ACT={
  msgCamera(){openModal(`<h2>Camera</h2><p class="sub">Camera capture is not connected to message attachments in this build yet.</p><button class="btn block mt" data-act="closeModal">Close</button>`)},
  msgVoice(){openModal(`<h2>Voice notes</h2><p class="sub">Voice-note recording and delivery still need a connected message-storage service in this build.</p><button class="btn block mt" data-act="closeModal">Close</button>`)},
  pickPerson(d){closeModal();ACT.startThread(d)},
- sendMsg(d){
-  const i=$('#msg'),t=i.value.trim();if(!t)return;
-  const mid='m'+Date.now()+Math.random().toString(36).slice(2,6);S.threads.find(x=>x.h===d.id).msgs.push({id:mid,me:1,t});deliver(d.id,t,mid);render();const n=$('#msg');if(n)n.focus();window.scrollTo(0,document.body.scrollHeight);
+ async sendMsg(d){
+  const i=$('#msg'),textValue=i?.value?.trim()||'';if(!textValue)return;
+  const thread=S.threads.find(x=>x.h===d.id);if(!thread?.conversationId)return toast('Open the conversation again before sending.');
+  const btn=document.querySelector('[data-act="sendMsg"][data-id="'+CSS.escape(d.id)+'"]');if(btn)btn.disabled=true;
+  try{
+   const nonce=crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)});
+   await vantoqeMessageRequest('messages','POST',{conversation_id:thread.conversationId,sender_id:VANTOQE_SESSION.user.id,body:textValue,message_type:'text',client_nonce:nonce});
+   await syncVantoqeMessages();render();const n=$('#msg');if(n)n.focus();window.scrollTo(0,document.body.scrollHeight);
+  }catch(error){toast(error.message||'Message was not sent. Please try again.');if(btn)btn.disabled=false;}
  },
  invite(d){
   if(S.invites.some(x=>x.to===d.id))return toast('You already sent a request to '+person(d.id).n+'.');
