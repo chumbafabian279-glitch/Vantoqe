@@ -68,7 +68,11 @@ send:'<path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/>',
 trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
 pencil:'<path d="M4 20l1-4L16.500 4.500a2 2 0 0 1 3 3L8 19z"/>',
 settings:'<path d="M12.200 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.700l-.4.250a2 2 0 0 1-2 0l-.150-.080a2 2 0 0 0-2.700.730l-.2.380a2 2 0 0 0 .730 2.700l.150.100a2 2 0 0 1 1 1.700v.5a2 2 0 0 1-1 1.750l-.150.090a2 2 0 0 0-.730 2.700l.2.380a2 2 0 0 0 2.700.730l.150-.080a2 2 0 0 1 2 0l.4.250a2 2 0 0 1 1 1.700V20a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.700l.4-.250a2 2 0 0 1 2 0l.150.080a2 2 0 0 0 2.700-.730l.2-.390a2 2 0 0 0-.730-2.700l-.150-.080a2 2 0 0 1-1-1.750v-.5a2 2 0 0 1 1-1.750l.150-.090a2 2 0 0 0 .730-2.700l-.2-.380a2 2 0 0 0-2.700-.730l-.150.080a2 2 0 0 1-2 0l-.4-.250a2 2 0 0 1-1-1.700V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
-chat:'<path d="M21 12a8 8 0 0 1-8 8H4l1.500-3.500A8 8 0 1 1 21 12z"/>'
+chat:'<path d="M21 12a8 8 0 0 1-8 8H4l1.500-3.500A8 8 0 1 1 21 12z"/>',
+video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/>',
+link:'<path d="M10 13a5 5 0 0 0 7.100 0l3-3A5 5 0 0 0 13 2.900l-1.700 1.700M14 11a5 5 0 0 0-7.100 0l-3 3A5 5 0 0 0 11 21.100l1.700-1.700"/>',
+mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
 };
 const ic=(n,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const badge=`<span class="verified" title="Verified creator">${ic('check',13)}</span>`;
@@ -103,7 +107,8 @@ function art(a,alt){
 /* data */
 const ME={h:'chumbafabian',n:'chumbafabian',sp:['Creator'],bio:'Making room for good work.',f:0,link:'',me:true};
 const PPL=[];
-const person=h=>(S.activeId&&h===ME.h)?ME:PPL.find(p=>p.h===h);
+const messageProfiles=new Map();
+const person=h=>(S.activeId&&h===ME.h)?ME:(messageProfiles.get(h)||PPL.find(p=>p.h===h));
 const accountByHandle=h=>S.accounts.find(x=>x.h===h&&x.id!==S.activeId);
 const creatorHasBlockedViewer=h=>{const owner=accountByHandle(h);return !!(owner&&owner.data?.blockedUsers?.has(ME.h))};
 const postHiddenByBlock=p=>!!(S.activeId&&p&&p.by!==ME.h&&creatorHasBlockedViewer(p.by));
@@ -141,6 +146,7 @@ const acctOf=h=>S.accounts.find(a=>a.h===h&&a.id!==S.activeId);
 const computeF=h=>S.accounts.filter(a=>a.id!==S.activeId&&a.h!==h&&a.data.following.has(h)).length;
 function saveSession(){const a=S.accounts.find(x=>x.id===S.activeId);if(!a)return;a.data=snapshot();a.profile={n:ME.n,bio:ME.bio,sp:ME.sp,link:ME.link,img:ME.img||null}}
 function loadSession(a){
+  messageInboxLoadedFor=null;messageActiveConversationId=null;messageProfiles.clear();
   SESSION_KEYS.forEach(k=>S[k]=a.data[k]);MENU_SESSION_KEYS.forEach(k=>S[k]=a.data[k]??(k==='menuReports'?[]:new Set()));S.activeId=a.id;
   Object.assign(ME,{h:a.h,n:a.profile.n,bio:a.profile.bio,sp:a.profile.sp,link:a.profile.link,img:a.profile.img,f:computeF(a.h)});
   Object.assign(S,{route:{name:'home'},stack:[],q:'',cat:'All',filter:'All work',filterOpen:false,pay:'All',callsTab:'open',chTab:'entries',pfCat:'All'});
@@ -223,8 +229,13 @@ function chrome(){
 }
 function render(){renderInner();scheduleSave();hideVantoqeLoader();if(S.activeId&&S.route.name==='home')refreshLiveHome(false)}
 function renderInner(){
-  if(S.auth){$('#top').style.display='none';$('#nav').style.display='none';$('#view').innerHTML=vAuth();return}
-  $('#top').style.display='';$('#nav').style.display='';
+  if(S.auth){$('#top').style.display='none';$('#nav').style.display='none';$('#app').classList.remove('messaging-fullscreen');document.body.classList.remove('messaging-fullscreen');$('#view').innerHTML=vAuth();return}
+  const isMessaging=['messages','thread'].includes(S.route.name);
+  if(S.activeId&&VANTOQE_SESSION?.user?.id)startMessagePresence();
+  $('#top').style.display=isMessaging?'none':'';
+  $('#nav').style.display=isMessaging?'none':'';
+  $('#app').classList.toggle('messaging-fullscreen',isMessaging);
+  document.body.classList.toggle('messaging-fullscreen',isMessaging);
   const r=S.route;let h='';
   if(r.name==='home')h=vHome();
   else if(r.name==='explore')h=vExplore();
@@ -241,7 +252,9 @@ function renderInner(){
   else if(r.name==='project')h=vProject(r.id);
   else if(r.name==='shared')h=vShared(r.id);
   if(r.name!=='shared')S.sh=null;
-  $('#view').innerHTML=h;chrome();if(r.name==='shared')shPending();
+  $('#view').innerHTML=h;$('#view').classList.toggle('messaging-view',isMessaging);chrome();if(r.name==='shared')shPending();
+  if(r.name==='messages'){const search=$('#message-search');if(search)search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();document.querySelectorAll('[data-conversation]').forEach(el=>{el.hidden=!!q&&!el.dataset.conversation.includes(q)})});if(S.activeId&&VANTOQE_SESSION?.user?.id&&messageInboxLoadedFor!==VANTOQE_SESSION.user.id&&!messageInboxLoading){messageInboxLoading=true;loadMessageInbox(true).then(()=>{if(S.route.name==='messages')render()}).catch(err=>toast(err.message||'Could not load messages.')).finally(()=>{messageInboxLoading=false})}}
+  if(r.name==='thread'){const feed=$('#message-feed');if(feed)feed.scrollTop=feed.scrollHeight;const composer=$('#msg');if(composer)composer.focus({preventScroll:true});if(S.activeId&&VANTOQE_SESSION?.user?.id&&messageActiveConversationId!==r.id&&messageThreadLoadingFor!==r.id){messageThreadLoadingFor=r.id;openMessageThread(r.id).then(()=>{if(S.route.name==='thread'&&S.route.id===r.id)render()}).catch(err=>toast(err.message||'Could not load this conversation.')).finally(()=>{messageThreadLoadingFor=null})}}
 }
 function go(route,push){
   if(!S.activeId&&['activity','messages','thread','profile','settings','saved'].includes(route.name)){promptJoin('see your activity, messages and profile');return}
@@ -604,7 +617,7 @@ function lpOptions(d){
   switch(d.lp){
    case 'post':add(S.saved.has(d.id)?'Unsave':'Save','bookmark','save',{id:d.id});add('Share','share','sharePost',{id:d.id});cp();if(own){add('Edit','pencil','editPost',{id:d.id});add('Delete','trash','askDel',{kind:'post',id:d.id},1)}break;
    case 'comment':cp();if(own){add('Edit','pencil','editComment',{id:d.id,pid:d.pid});add('Delete','trash','askDel',{kind:'comment',id:d.id,pid:d.pid},1)}break;
-   case 'msg':cp();if(own){add('Edit','pencil','msgMenu',{id:d.id,h:d.h});add('Delete','trash','askDel',{kind:'message',id:d.id,pid:d.h},1)}break;
+   case 'msg':cp();add('❤️ React','heart','reactMessage',{id:d.id,h:d.h,emoji:'❤️'});add('😂 React','chat','reactMessage',{id:d.id,h:d.h,emoji:'😂'});add('🔥 React','star','reactMessage',{id:d.id,h:d.h,emoji:'🔥'});add('👏 React','check','reactMessage',{id:d.id,h:d.h,emoji:'👏'});if(own){add('Edit','pencil','msgMenu',{id:d.id,h:d.h});add('Delete','trash','askDel',{kind:'message',id:d.id,pid:d.h},1)}break;
    case 'entry':cp();if(d.lpEdit)add('Edit entry','pencil','join',{id:d.ch});if(d.lpDel)add('Delete','trash','askDel',{kind:'entry',id:d.id},1);break;
    case 'turn':cp();if(d.lpEdit)add('Edit my turn','pencil','editTurn',{id:d.id,pid:d.pid});if(d.lpSugg&&!d.lpMysugg)add('Suggest an edit','pencil','suggestEdit',{id:d.id,pid:d.pid});if(d.lpMysugg)add('Withdraw my suggestion','trash','withdrawSugg',{id:d.id,pid:d.pid},1);if(d.lpDel)add('Delete my turn','trash','askDel',{kind:'turn',id:d.id,pid:d.pid},1);if(d.lpMod){add('Edit their turn','pencil','editTurn',{id:d.id,pid:d.pid});add('Delete their turn','trash','askDel',{kind:'turn',id:d.id,pid:d.pid},1);if(d.by)add('Restrict @'+d.by+' from adding','x','restrictAdd',{k:'relay',id:d.pid,h:d.by},1)}break;
    case 'role':cp();if(d.lpEdit)add(own?'Edit my part':'Edit their part','pencil','editRole',{id:d.id,r:d.r});if(d.lpDel)add('Remove my part','trash','askRole',{id:d.id,r:d.r},1);else if(d.lpMod){add('Remove their part','trash','askRole',{id:d.id,r:d.r},1);if(d.by)add('Restrict @'+d.by+' from adding','x','restrictAdd',{k:'project',id:d.id,h:d.by},1)}break;
@@ -828,17 +841,35 @@ function vActivity(){
   ${S.notes.length?`<div class="achips" role="group" aria-label="Filter activity">${chips}</div>`:''}${body}${sent}`;
 }
 function vMessages(){
-  return `<h1 class="h1">Messages.</h1>
-  <button class="btn block" data-act="findMsg">${ic('chat',20)}Find someone to message</button>
-  <div class="row between mt2"><h2 class="sec">Your conversations</h2><span class="mono sub">${S.threads.length} ${S.threads.length===1?'thread':'threads'}</span></div>
-  <div class="mt">${S.threads.length?S.threads.map(t=>{const p=person(t.h),m=t.msgs[t.msgs.length-1];return `<button class="card th" data-act="thread" data-id="${t.h}">${avatar(p,48)}<span class="wt"><b>${nm(p)}</b><span class="hd">${m?esc((m.me?'You: ':'')+m.t):'Say hello'}</span></span></button>`}).join(''):`<div class="empty"><div class="ico">${ic('image',30)}</div><h3>No conversations yet.</h3><p>Visit a creator's profile and send the first note when you find work that speaks to you.</p><button class="btn" data-act="tab" data-id="explore">Meet creators</button></div>`}</div>`;
+  const threads=S.threads.slice().sort((a,b)=>{const am=a.msgs[a.msgs.length-1],bm=b.msgs[b.msgs.length-1];return (bm?.ts||0)-(am?.ts||0)});
+  const active=[...messageProfiles.values()].filter(p=>p.h!==ME.h&&p.online).slice(0,12);
+  return `<section class="messages-shell">
+    <header class="message-inbox-head"><div><p class="message-kicker">VANTOQE / CONNECT</p><h1>Messages</h1><p class="message-subtitle">Your creative conversations, all in one place.</p></div><button class="message-new-button" data-act="findMsg" aria-label="New message">${ic('pencil',19)}<span>New</span></button></header>
+    <label class="message-search-wrap">${ic('search',19)}<input id="message-search" type="search" placeholder="Search conversations or creators" aria-label="Search conversations"></label>
+    <section class="message-active-section"><div class="message-section-title"><span>People to message</span><span>CREATORS</span></div><div class="message-active-row">${active.map(p=>`<button class="message-active-person" data-act="startThread" data-id="${p.h}">${avatar(p,58)}<span>@${esc(p.h)}</span></button>`).join('')}</div></section>
+    <section class="message-conversations"><div class="message-section-title"><span>Recent conversations</span><span>${threads.length} ${threads.length===1?'CHAT':'CHATS'}</span></div>
+    ${threads.length?threads.map(t=>{const p=person(t.h)||{h:t.h,n:t.h,sp:[]},m=t.msgs[t.msgs.length-1],preview=m?(m.type==='image'?'Photo':m.type==='audio'?'Voice message':m.type==='link'?'Shared a link':m.t||'Attachment'):'Start a conversation';return `<button class="message-conversation" data-conversation="${esc((p.n+' '+p.h+' '+preview).toLowerCase())}" data-act="thread" data-id="${t.h}">${avatar(p,54)}<span class="message-conversation-copy"><strong>${nm(p)}</strong><span>${esc(preview)}</span></span><span class="message-conversation-meta"><time>${m?.timeLabel||' '}</time>${t.unread?'<i class="message-unread-dot" aria-label="Unread"></i>':''}</span></button>`}).join(''):`<div class="message-empty"><div class="message-empty-icon">${ic('chat',27)}</div><h2>Your conversations start here.</h2><p>Find a creator and start a conversation about the work that inspires you.</p><button class="message-empty-cta" data-act="findMsg">Start a conversation</button></div>`}
+    </section>
+  </section>`;
+}
+function renderMessageItem(m,h){
+  const own=!!m.me;
+  const attrs=`data-lp="msg" data-id="${esc(m.id)}" data-h="${esc(h)}" data-copy="${esc(m.t||'')}" ${own?'data-lp-own="1"':''}`;
+  let body=m.type==='image'&&m.url?`<img class="message-image" src="${m.url}" alt="Shared photo">`:m.type==='audio'&&m.url?`<audio class="message-audio" controls preload="metadata" src="${m.url}"></audio>`:m.type==='link'&&m.url?`<a class="message-link-card" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${ic('link',16)}<span>${esc(m.url)}</span></a>`:/^https?:\/\//i.test(m.t||'')?`<a class="message-link-card" href="${esc(m.t)}" target="_blank" rel="noopener noreferrer">${ic('link',16)}<span>${esc(m.t)}</span></a>`:esc(m.t||'');const reactions=(m.reactions||[]).map(r=>`<span class="message-reaction">${esc(r.emoji)}</span>`).join('');
+  return `<div class="message-line ${own?'mine':''}"><div class="message-bubble ${own?'mine':''}" ${attrs}>${body}${m.edited?' <small>· edited</small>':''}<span class="message-time">${esc(m.timeLabel||'')}${own&&m.seen?' · Seen':''}</span>${reactions?`<span class="message-reactions">${reactions}</span>`:''}</div></div>`;
 }
 function vThread(h){
-  const p=person(h),t=S.threads.find(x=>x.h===h);
-  return `<button class="back" data-act="back">${ic('back',20)}Messages</button>
-  <button class="who mt" data-act="creator" data-id="${p.h}" aria-label="View ${esc(p.n)}'s profile">${avatar(p,52)}<span class="wt"><span class="sec">${nm(p)}</span><span class="sub">@${p.h}</span></span></button>
-  <div class="chat">${t.msgs.map(m=>m.me?`<div class="bub me" data-lp="msg" data-id="${m.id}" data-h="${h}" data-copy="${esc(m.t)}" data-lp-own="1">${esc(m.t)}${m.edited?' <small style="opacity:.7">· edited</small>':''}</div>`:`<div class="bub" data-lp="msg" data-id="${m.id}" data-h="${h}" data-copy="${esc(m.t)}">${esc(m.t)}${m.edited?' <small style="opacity:.6">· edited</small>':''}</div>`).join('')}</div>
-  <div class="inline"><input id="msg" data-enter="sendMsg" data-id="${h}" placeholder="Write a note" aria-label="Write a message" maxlength="500"><button class="btn sm" data-act="sendMsg" data-id="${h}" aria-label="Send">${ic('send',18)}</button></div>`;
+  const p=person(h)||{h,n:h,sp:[]},t=S.threads.find(x=>x.h===h)||{h,msgs:[]};
+  return `<section class="chat-shell">
+    <header class="chat-topbar"><button class="chat-back" data-act="back" aria-label="Back to messages">${ic('back',22)}</button><button class="chat-person" data-act="creator" data-id="${esc(p.h)}">${avatar(p,44)}<span><strong>${nm(p)}</strong><small>${p.online?'Active now':p.show_activity===false?'Active status hidden':'Offline'}</small></span></button><div class="chat-top-actions"><button class="chat-icon-button" data-act="msgCall" data-id="${esc(h)}" aria-label="Video call">${ic('video',21)}</button><button class="chat-icon-button" data-act="msgLink" data-id="${esc(h)}" aria-label="Share a link">${ic('link',21)}</button></div></header>
+    <div class="chat-context"><span>PRIVATE CONVERSATION</span><span>Messages are shown in chronological order</span></div>
+    <div class="chat-feed" id="message-feed">${t.msgs.map(m=>renderMessageItem(m,h)).join('')||`<div class="chat-first-message"><div class="chat-first-avatar">${avatar(p,68)}</div><h2>Start a conversation</h2><p>Say hello to @${esc(p.h)} or share something you are working on.</p></div>`}</div>
+    <div class="chat-composer-area">
+      <div class="chat-quick-actions"><button class="chat-tool-button" data-act="msgPhoto" data-id="${esc(h)}">${ic('image',18)}<span>Photo</span></button><button class="chat-tool-button" data-act="msgCamera" data-id="${esc(h)}">${ic('camera',18)}<span>Camera</span></button><button class="chat-tool-button" data-act="msgVoice" data-id="${esc(h)}">${ic('mic',18)}<span>Voice note</span></button></div>
+      <div class="chat-composer"><input id="message-photo-input" type="file" accept="image/*" capture="environment" hidden><input id="msg" data-enter="sendMsg" data-id="${esc(h)}" placeholder="Write a message…" aria-label="Write a message" maxlength="500"><button class="chat-send-button" data-act="sendMsg" data-id="${esc(h)}" aria-label="Send message">${ic('send',20)}</button></div>
+      <p class="chat-composer-hint">Long-press a message for reactions and options.</p>
+    </div>
+  </section>`;
 }
 
 /* profile / portfolio */
@@ -944,6 +975,82 @@ function storeVantoqeSession(r){VANTOQE_SESSION={access_token:r.session.access_t
 function clearVantoqeSession(){VANTOQE_SESSION=null;try{localStorage.removeItem(VANTOQE_SESSION_KEY)}catch(_){}}
 async function vantoqeAuth(body){const r=await fetch(VANTOQE_AUTH_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Authentication failed.');return d}
 async function ensureVantoqeSession(){if(!VANTOQE_SESSION?.access_token||!VANTOQE_SESSION?.refresh_token)throw new Error('Sign in with your Vantoqe username and password before using Go Live.');if(Number(VANTOQE_SESSION.expires_at||0)>Date.now()/1000+90)return VANTOQE_SESSION.access_token;const r=await vantoqeAuth({action:'refresh',refresh_token:VANTOQE_SESSION.refresh_token});storeVantoqeSession(r);return VANTOQE_SESSION.access_token}
+let vantoqeMessageClientPromise=null,messageThreadChannel=null,messageInboxChannel=null,messageRecorder=null,messageRecorderStream=null,messageInboxLoadedFor=null,messageActiveConversationId=null,messageInboxLoading=false,messageThreadLoadingFor=null,messagePresenceTimer=null;
+async function vantoqeMessageClient(){
+ const token=await ensureVantoqeSession();
+ if(!vantoqeMessageClientPromise){vantoqeMessageClientPromise=import('https://esm.sh/@supabase/supabase-js@2.49.8').then(({createClient})=>createClient(VANTOQE_SUPABASE_URL,VANTOQE_STORAGE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})).catch(err=>{vantoqeMessageClientPromise=null;throw err})}
+ const client=await vantoqeMessageClientPromise;
+ const {error}=await client.auth.setSession({access_token:token,refresh_token:VANTOQE_SESSION.refresh_token});if(error)throw error;
+ return client;
+}
+function messageProfileRow(row){const p={h:row.username,n:row.display_name||row.username,sp:row.creative_categories||['Creator'],bio:row.bio||'',img:row.avatar_path?VANTOQE_SUPABASE_URL+'/storage/v1/object/public/vantoqe-avatars/'+row.avatar_path:null,id:row.id,online:false,show_activity:row.show_activity!==false,activity_visibility:row.activity_visibility||'Everyone',f:0,link:'',loc:'',me:false};messageProfiles.set(p.h,p);return p}
+async function loadMessageInbox(force=false){
+ const client=await vantoqeMessageClient(),uid=VANTOQE_SESSION.user.id;
+ if(!force&&messageInboxLoadedFor===uid)return;
+ const {data:mine,error:e1}=await client.from('conversation_members').select('conversation_id').eq('user_id',uid);if(e1)throw e1;
+ const ids=[...new Set((mine||[]).map(x=>x.conversation_id))];
+ if(!ids.length){S.threads=[];messageInboxLoadedFor=uid;return}
+ const [membersRes,msgRes,readsRes]=await Promise.all([
+  client.from('conversation_members').select('conversation_id,user_id').in('conversation_id',ids),
+  client.from('messages').select('id,conversation_id,sender_id,body,created_at,message_type,attachment_path,attachment_mime,read_at').in('conversation_id',ids).order('created_at',{ascending:true}),
+  client.from('message_reads').select('message_id,user_id').in('user_id',[uid])
+ ]);
+ if(membersRes.error)throw membersRes.error;if(msgRes.error)throw msgRes.error;if(readsRes.error)throw readsRes.error;
+ const peerIds=[...new Set((membersRes.data||[]).map(x=>x.user_id).filter(x=>x!==uid))];
+ if(peerIds.length){const {data:profiles,error}=await client.from('profiles').select('id,username,display_name,bio,creative_categories,avatar_path,show_activity,activity_visibility').in('id',peerIds);if(error)throw error;(profiles||[]).forEach(messageProfileRow);const {data:presence}=await client.from('user_presence').select('user_id,updated_at').in('user_id',peerIds);const onlineIds=new Set((presence||[]).filter(x=>Date.now()-new Date(x.updated_at).getTime()<60000).map(x=>x.user_id));const [peerFollowsViewer,viewerFollowsPeer]=await Promise.all([client.from('follows').select('follower_id,following_id').in('follower_id',peerIds).eq('following_id',uid),client.from('follows').select('follower_id,following_id').eq('follower_id',uid).in('following_id',peerIds)]);const peerFollowsSet=new Set((peerFollowsViewer.data||[]).map(x=>x.follower_id)),viewerFollowsSet=new Set((viewerFollowsPeer.data||[]).map(x=>x.following_id));messageProfiles.forEach(p=>{if(peerIds.includes(p.id)){const visibility=p.activity_visibility||'Everyone';const allowed=visibility==='Everyone'||(visibility==='People I follow'&&peerFollowsSet.has(p.id))||(visibility==='Mutual followers'&&peerFollowsSet.has(p.id)&&viewerFollowsSet.has(p.id));p.online=onlineIds.has(p.id)&&p.show_activity!==false&&allowed}})}
+ const allMessageIds=(msgRes.data||[]).map(x=>x.id);const allReads=allMessageIds.length?await client.from('message_reads').select('message_id,user_id').in('message_id',allMessageIds):{data:[],error:null};if(allReads.error)throw allReads.error;
+ const {data:reactionRows,error:reactionError}=allMessageIds.length?await client.from('message_reactions').select('message_id,user_id,emoji').in('message_id',allMessageIds):{data:[],error:null};if(reactionError)throw reactionError;
+ const reactionMap=new Map();(reactionRows||[]).forEach(r=>{if(!reactionMap.has(r.message_id))reactionMap.set(r.message_id,[]);reactionMap.get(r.message_id).push(r)});
+ const readSet=new Set((readsRes.data||[]).map(x=>x.message_id)),seenSet=new Set((allReads.data||[]).filter(x=>x.user_id!==uid).map(x=>x.message_id));
+ const byConv=new Map();(msgRes.data||[]).forEach(m=>{if(!byConv.has(m.conversation_id))byConv.set(m.conversation_id,[]);byConv.get(m.conversation_id).push(m)});
+ const grouped=(membersRes.data||[]).reduce((map,row)=>{if(row.user_id!==uid){if(!map.has(row.conversation_id))map.set(row.conversation_id,row.user_id)}return map},new Map());
+ S.threads=ids.map(cid=>{const peerId=grouped.get(cid),p=[...messageProfiles.values()].find(x=>x.id===peerId);if(!p)return null;const msgs=(byConv.get(cid)||[]).map(m=>({id:m.id,me:m.sender_id===uid,t:m.body,type:m.message_type,url:null,attachmentPath:m.attachment_path,attachmentMime:m.attachment_mime,ts:new Date(m.created_at).getTime(),timeLabel:new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),read:readSet.has(m.id),seen:seenSet.has(m.id),reactions:reactionMap.get(m.id)||[]}));return {h:p.h,peerId,conversationId:cid,msgs,unread:msgs.filter(m=>!m.me&&!m.read).length}}).filter(Boolean).sort((x,y)=>(y.msgs.at(-1)?.ts||0)-(x.msgs.at(-1)?.ts||0));
+ for(const thread of S.threads){for(const m of thread.msgs){if(m.attachmentPath){try{m.url=await signedMessageUrl(m.attachmentPath)}catch(_){m.url=null}}}}
+ messageInboxLoadedFor=uid;
+ if(messageInboxChannel)await client.removeChannel(messageInboxChannel);
+ messageInboxChannel=client.channel('vantoqe-message-inbox-'+uid).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},()=>{if(S.route.name==='messages'){messageInboxLoadedFor=null;loadMessageInbox(true).then(()=>{if(S.route.name==='messages')render()}).catch(()=>{})}}).subscribe();
+}
+async function openMessageThread(h){
+ await loadMessageInbox(true);const th=S.threads.find(x=>x.h===h);if(!th)throw new Error('This conversation could not be opened.');
+ const client=await vantoqeMessageClient(),uid=VANTOQE_SESSION.user.id;
+ const incoming=th.msgs.filter(m=>!m.me&&!m.read).map(m=>({message_id:m.id,user_id:uid}));
+ if(incoming.length){const {error}=await client.from('message_reads').upsert(incoming,{onConflict:'message_id,user_id',ignoreDuplicates:true});if(error)throw error;th.msgs.forEach(m=>{if(!m.me)m.read=true});th.unread=0}
+ if(messageThreadChannel){await client.removeChannel(messageThreadChannel);messageThreadChannel=null}
+ messageActiveConversationId=h;
+ messageThreadChannel=client.channel('vantoqe-messages-'+th.conversationId).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+th.conversationId},async payload=>{
+  const row=payload.new;if(th.msgs.some(m=>m.id===row.id))return;
+  const item={id:row.id,me:row.sender_id===uid,t:row.body,type:row.message_type,url:row.attachment_path?await signedMessageUrl(row.attachment_path):null,attachmentPath:row.attachment_path,attachmentMime:row.attachment_mime,ts:new Date(row.created_at).getTime(),timeLabel:new Date(row.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),read:false,seen:false};th.msgs.push(item);
+  if(!item.me){const {error}=await client.from('message_reads').upsert({message_id:item.id,user_id:uid},{onConflict:'message_id,user_id',ignoreDuplicates:true});if(!error)item.read=true}
+  render();
+ }).on('postgres_changes',{event:'INSERT',schema:'public',table:'message_reads'},payload=>{const row=payload.new,m=th.msgs.find(x=>x.id===row.message_id);if(m?.me&&row.user_id===th.peerId){m.seen=true;render()}}).on('postgres_changes',{event:'INSERT',schema:'public',table:'message_reactions'},payload=>{const row=payload.new,m=th.msgs.find(x=>x.id===row.message_id);if(m){m.reactions=m.reactions||[];m.reactions=m.reactions.filter(x=>x.user_id!==row.user_id);m.reactions.push(row);render()}}).subscribe();
+}
+async function createOrFindMessageThread(handle){
+ const client=await vantoqeMessageClient(),uid=VANTOQE_SESSION.user.id;
+ let peer=messageProfiles.get(handle);
+ if(!peer){const {data,error}=await client.from('profiles').select('id,username,display_name,bio,creative_categories,avatar_path').eq('username',handle).maybeSingle();if(error)throw error;if(!data)throw new Error('That creator profile could not be found.');peer=messageProfileRow(data)}
+ const directKey=[uid,peer.id].sort().join(':');let {data:conv,error:ce}=await client.from('conversations').select('id').eq('direct_key',directKey).maybeSingle();if(ce)throw ce;
+ if(!conv){const {data,error}=await client.from('conversations').insert({direct_key:directKey,created_by:uid}).select('id').single();if(error)throw error;conv=data}
+ const {data:members,error:me}=await client.from('conversation_members').select('user_id').eq('conversation_id',conv.id);if(me)throw me;
+ const existing=new Set((members||[]).map(x=>x.user_id));const missing=[uid,peer.id].filter(id=>!existing.has(id)).map(user_id=>({conversation_id:conv.id,user_id}));
+ if(missing.length){const {error}=await client.from('conversation_members').insert(missing);if(error)throw error}
+ messageInboxLoadedFor=null;await loadMessageInbox(true);return peer;
+}
+async function sendPersistentMessage(handle,body,type='text',attachmentPath=null,mime=null,duration=null){
+ const th=S.threads.find(x=>x.h===handle);if(!th)throw new Error('Open a conversation before sending a message.');const client=await vantoqeMessageClient(),uid=VANTOQE_SESSION.user.id;
+ const {data,error}=await client.from('messages').insert({conversation_id:th.conversationId,sender_id:uid,body:body||type, message_type:type,attachment_path:attachmentPath,attachment_mime:mime,duration_seconds:duration,client_nonce:crypto.randomUUID()}).select('id,created_at').single();if(error)throw error;
+ const now=new Date(data.created_at).getTime(),url=attachmentPath?await signedMessageUrl(attachmentPath):null;if(!th.msgs.some(m=>m.id===data.id))th.msgs.push({id:data.id,me:true,t:body||'',type,url,attachmentPath,attachmentMime:mime,ts:now,timeLabel:new Date(now).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),read:false,seen:false,reactions:[]});render();
+}
+async function uploadMessageFile(handle,file,type){
+ if(!file)return;if(file.size>15*1024*1024){toast('Choose a file smaller than 15 MB.');return}
+ const th=S.threads.find(x=>x.h===handle);if(!th)return;const client=await vantoqeMessageClient(),uid=VANTOQE_SESSION.user.id,ext=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'');const path=th.conversationId+'/'+uid+'/'+crypto.randomUUID()+'.'+ext;
+ const {error}=await client.storage.from('vantoqe-messages').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});if(error)throw error;
+ await sendPersistentMessage(handle,type==='audio'?'Voice message':type==='image'?'Photo':'Attachment',type,path,file.type||null,type==='audio'?null:null);
+}
+async function signedMessageUrl(path){if(!path)return null;const client=await vantoqeMessageClient();const {data,error}=await client.storage.from('vantoqe-messages').createSignedUrl(path,3600);if(error)throw error;return data.signedUrl}
+async function touchMessagePresence(){try{const client=await vantoqeMessageClient(),uid=VANTOQE_SESSION.user.id;const {data:profile,error}=await client.from('profiles').select('show_activity,activity_visibility').eq('id',uid).maybeSingle();if(error)throw error;if(profile?.show_activity===false||profile?.activity_visibility==='No one'){await client.from('user_presence').delete().eq('user_id',uid);return}const {error:upsertError}=await client.from('user_presence').upsert({user_id:uid,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(upsertError)throw upsertError}catch(err){console.warn('Vantoqe messaging presence could not be updated',err)}}
+function startMessagePresence(){if(!VANTOQE_SESSION?.user?.id)return;touchMessagePresence();if(!messagePresenceTimer)messagePresenceTimer=setInterval(touchMessagePresence,25000)}
+async function stopMessagePresence(){if(messagePresenceTimer){clearInterval(messagePresenceTimer);messagePresenceTimer=null}if(VANTOQE_SESSION?.user?.id){try{const client=await vantoqeMessageClient();await client.from('user_presence').delete().eq('user_id',VANTOQE_SESSION.user.id)}catch(_){}}}
+
 async function vantoqeLiveApi(action,extra={}){const token=await ensureVantoqeSession();const r=await fetch(VANTOQE_LIVE_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({action,...extra})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'The live service could not complete that request.');return d}
 async function vantoqeLiveGuestApi(action,extra={}){const r=await fetch(VANTOQE_LIVE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extra})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Public live viewing is unavailable right now.');return d}
 function liveKitClient(){if(!liveClientPromise)liveClientPromise=import('https://esm.sh/livekit-client@2.15.6').catch(()=>{liveClientPromise=null;throw new Error('Live video tools could not load. Check your internet connection and try again.')});return liveClientPromise}
@@ -1759,19 +1866,20 @@ const ACT={
   const t=S.threads.find(x=>x.h===d.h),m=t&&t.msgs.find(x=>x.id===d.id);if(!m)return;
   openModal(`<h2>Your message</h2><div class="gap mt"><div class="field"><label for="m-text">Message</label><textarea id="m-text" maxlength="500">${esc(m.t)}</textarea></div><p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveMsg" data-id="${m.id}" data-h="${d.h}">Save changes</button><button class="btn ghost block" data-act="askDel" data-kind="message" data-id="${m.id}" data-pid="${d.h}" style="color:var(--err)">${ic('trash',18)}Delete message</button></div>`);
  },
- saveMsg(d){
+ async saveMsg(d){
   const v=$('#m-text').value.trim();if(!v){$('#err').textContent='A message can’t be empty. Delete it instead.';return}
-  const t=S.threads.find(x=>x.h===d.h),m=t.msgs.find(x=>x.id===d.id);
-  if(m.t!==v){m.t=v;m.edited=1;const a=acctOf(d.h);if(a){const th=a.data.threads.find(x=>x.h===ME.h),mm=th&&th.msgs.find(x=>x.id===d.id);if(mm){mm.t=v;mm.edited=1}}}
-  closeModal();toast('Message updated');render();
+  const t=S.threads.find(x=>x.h===d.h),m=t?.msgs.find(x=>x.id===d.id);if(!m)return;
+  try{const client=await vantoqeMessageClient();const {error}=await client.from('messages').update({body:v}).eq('id',d.id);if(error)throw error;m.t=v;m.edited=1;closeModal();toast('Message updated');render()}catch(err){toast(err.message||'Message could not be updated.')}
+ }
  },
  askDel(d){
   const T={post:['Delete this post?','It will be removed from the feed and your portfolio. This can’t be undone.'],comment:['Delete this comment?','This can’t be undone.'],call:['Delete this call?','It will no longer appear in Open calls.'],entry:['Delete your entry?','It will be removed from the challenge along with its votes.'],collab:['Remove this collaboration?','It will disappear from your profile.'],message:['Delete this message?','It will be removed for everyone in the conversation.'],turn:['Delete your turn?','The piece closes up around the gap. You can add a new turn later if it’s open.']}[d.kind];
   if(!T)return ACT.doDel(d);
   openModal(`<h2>${T[0]}</h2><p class="sub" style="margin-bottom:18px">${T[1]}</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="doDel" data-kind="${esc(d.kind)}" data-id="${esc(d.id||'')}" data-pid="${esc(d.pid||'')}">Delete</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`);
  },
- doDel(d){
+ async doDel(d){
   const k=d.kind,id=d.id,pid=d.pid;
+  if(k==='message'){try{const client=await vantoqeMessageClient();const {error}=await client.from('messages').delete().eq('id',id);if(error)throw error;const thread=S.threads.find(x=>x.h===pid);if(thread)thread.msgs=thread.msgs.filter(m=>m.id!==id);closeModal();toast('Message deleted');render()}catch(err){toast(err.message||'Message could not be deleted.')}return}
   if(k==='turn'){const r=RL(pid);if(r){const i=r.turns.findIndex(t=>t.id===id),t0=r.turns[i];if(i>=0&&(t0.by===ME.h||isOwner('relay',r))){if(!r.by)r.by=pOwner('relay',r);const rb=t0.by;r.turns.splice(i,1);if(r.done&&r.turns.length<r.max)r.done=false;if(i>=r.turns.length||!r.turns.length)r.passTo=null;if(rb!==ME.h)notifyAcct(rb,`${ME.n} removed your turn from “${r.title}”.`,{name:'relay',id:r.id});if(!r.turns.length){S.relays=S.relays.filter(x=>x.id!==pid);Object.assign(S,{route:{name:'calls'},stack:[],callsTab:'relays'})}else if(rb===ME.h&&!r.turns.some(t=>t.by===ME.h))S.badges=S.badges.filter(b=>b.ch!==pid)}}closeModal();toast('Deleted');render();return}
   if(k==='post'){S.posts=S.posts.filter(x=>x.id!==id);S.saved.delete(id);S.liked.delete(id);S.openC.delete(id)}
   else if(k==='comment'){const q=S.posts.find(x=>x.id===pid);if(q)q.cm=q.cm.filter(m=>m.id!==id)}
@@ -1785,14 +1893,26 @@ const ACT={
  },
  goNote(d){const n=S.notes.find(x=>x.id===d.id);if(n&&n.go)go(Object.assign({},n.go),true)},
  thread(d){go({name:'thread',id:d.id},true)},
- startThread(d){if(!S.threads.some(t=>t.h===d.id))S.threads.unshift({h:d.id,msgs:[]});go({name:'thread',id:d.id},true)},
- findMsg(){
-  openModal(`<h2>Find someone</h2><p class="sub" style="margin-bottom:14px">Pick a creator to message.</p><div class="gap">${PPL.map(p=>`<button class="card th" style="margin:0" data-act="pickPerson" data-id="${p.h}">${avatar(p,44)}<span class="wt"><b>${nm(p)}</b><span class="hd">${esc(p.sp.join(', '))}</span></span></button>`).join('')}</div>`);
+ async startThread(d){try{await createOrFindMessageThread(d.id);go({name:'thread',id:d.id},true)}catch(err){toast(err.message||'Could not open this conversation.')}},
+ async findMsg(){
+  openModal(`<h2>New message</h2><p class="sub">Choose a Vantoqe creator to start a private conversation.</p><div id="message-people-list" class="gap mt"><p class="sub">Loading creators…</p></div>`);
+  try{const client=await vantoqeMessageClient(),uid=VANTOQE_SESSION.user.id;const {data,error}=await client.from('profiles').select('id,username,display_name,bio,creative_categories,avatar_path,show_activity,activity_visibility').neq('id',uid).order('username').limit(60);if(error)throw error;(data||[]).forEach(messageProfileRow);const list=$('#message-people-list');if(list)list.innerHTML=(data||[]).map(row=>{const p=messageProfiles.get(row.username);return `<button class="message-conversation" data-act="pickPerson" data-id="${esc(p.h)}">${avatar(p,44)}<span class="message-conversation-copy"><strong>${esc(p.n)}</strong><span>@${esc(p.h)}</span></span></button>`}).join('')||'<p class="sub">No creators are available yet.</p>'}catch(err){const list=$('#message-people-list');if(list)list.innerHTML=`<p class="err">${esc(err.message||'Could not load creators.')}</p>`}
  },
  pickPerson(d){closeModal();ACT.startThread(d)},
- sendMsg(d){
-  const i=$('#msg'),t=i.value.trim();if(!t)return;
-  const mid='m'+Date.now()+Math.random().toString(36).slice(2,6);S.threads.find(x=>x.h===d.id).msgs.push({id:mid,me:1,t});deliver(d.id,t,mid);render();const n=$('#msg');if(n)n.focus();window.scrollTo(0,document.body.scrollHeight);
+ async sendMsg(d){
+  const i=$('#msg'),t=i?.value.trim();if(!t)return;const button=$('[data-act="sendMsg"]');if(button)button.disabled=true;
+  try{await sendPersistentMessage(d.id,t,'text');const n=$('#msg');if(n)n.focus({preventScroll:true})}catch(err){toast(err.message||'Message could not be sent.')}finally{if(button)button.disabled=false}
+ },
+ msgPhoto(d){const input=$('#message-photo-input');if(input){input.accept='image/*';input.removeAttribute('capture');input.click()}},
+ msgCamera(d){const input=$('#message-photo-input');if(input){input.accept='image/*';input.setAttribute('capture','environment');input.click()}},
+ msgLink(d){openModal(`<h2>Share a link</h2><p class="sub">Paste a website or portfolio link to share in this conversation.</p><div class="field mt"><label for="message-link-url">Link</label><input id="message-link-url" type="url" placeholder="https://example.com"></div><button class="btn block mt" data-act="sendMsgLink" data-id="${esc(d.id)}">Send link</button>`)},
+ async async sendMsgLink(d){const input=$('#message-link-url'),url=(input?.value||'').trim();if(!(url.startsWith('https://')||url.startsWith('http://'))){toast('Enter a valid link beginning with https:// or http://.');return}try{await sendPersistentMessage(d.id,url,'text');closeModal()}catch(err){toast(err.message||'Link could not be sent.')}},
+ async reactMessage(d){try{const client=await vantoqeMessageClient(),uid=VANTOQE_SESSION.user.id;const {error}=await client.from('message_reactions').upsert({message_id:d.id,user_id:uid,emoji:d.emoji},{onConflict:'message_id,user_id'});if(error)throw error;const thread=S.threads.find(x=>x.h===d.h),m=thread?.msgs.find(x=>x.id===d.id);if(m){m.reactions=m.reactions||[];m.reactions=m.reactions.filter(r=>r.user_id!==uid);m.reactions.push({user_id:uid,emoji:d.emoji})}closeModal();render()}catch(err){toast(err.message||'Reaction could not be saved.')}},
+ msgCall(d){const p=person(d.id);openModal(`<h2>Video call</h2><p class="sub">${p?.online?'This creator is showing as active.':'Video calls are available only when both people are online.'} The call screen is not connected to a signalling service yet, so no call will be started.</p><button class="btn block mt" data-act="closeModal">Close</button>`)},
+ async msgVoice(d){
+  if(messageRecorder&&messageRecorder.state==='recording'){messageRecorder.stop();return}
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('Voice recording is not supported on this device.');return}
+  try{messageRecorderStream=await navigator.mediaDevices.getUserMedia({audio:true});messageRecorder=new MediaRecorder(messageRecorderStream);const chunks=[];messageRecorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};messageRecorder.onstop=async()=>{const blob=new Blob(chunks,{type:messageRecorder?.mimeType||'audio/webm'});messageRecorderStream?.getTracks().forEach(t=>t.stop());messageRecorderStream=null;messageRecorder=null;if(blob.size>15*1024*1024){toast('Voice note is too large to send.');return}const ext=blob.type.includes('mp4')?'m4a':'webm';const file=new File([blob],'voice-note-'+Date.now()+'.'+ext,{type:blob.type});try{await uploadMessageFile(d.id,file,'audio')}catch(err){toast(err.message||'Voice note could not be sent.')}};messageRecorder.start();toast('Recording voice note. Tap Voice note again to finish and send.')}catch(err){toast('Allow microphone access to record a voice note.')}
  },
  invite(d){
   if(S.invites.some(x=>x.to===d.id))return toast('You already sent a request to '+person(d.id).n+'.');
@@ -1877,14 +1997,16 @@ const ACT={
    storeVantoqeSession(result);S.accounts.push(a);activate(a);loadCloudShorts();toast('Welcome to Vantoqe, '+n.split(' ')[0]);
   }catch(err){e.textContent=err.message||'Account creation failed. Please try again.'}finally{if(b)b.disabled=false}
  },
- logout(){
+ async logout(){
   saveSession();const a=S.accounts.find(x=>x.id===S.activeId);if(a)a.loggedIn=false;
-  clearVantoqeSession();if(liveRoom)endLiveSession(true);
+  await stopMessagePresence();clearVantoqeSession();if(liveRoom)endLiveSession(true);
   S.activeId=null;enterGuest();rebuildShadows();closeModal();S.auth=null;render();window.scrollTo(0,0);toast('Logged out');
  },
  toggleAdmin(){S.admin=!S.admin;toast(S.admin?'Admin view on':'Admin view off');render()},
  closeModal
 };
+window.addEventListener('pagehide',()=>{stopMessagePresence()});
+document.addEventListener('change',async e=>{const input=e.target;if(input?.id!=='message-photo-input'||!input.files?.[0])return;const handle=S.route.name==='thread'?S.route.id:null;if(!handle)return;try{await uploadMessageFile(handle,input.files[0],'image')}catch(err){toast(err.message||'Photo could not be sent.')}finally{input.value=''}},true);
 document.addEventListener('click',e=>{if(LP.fired){LP.fired=false;e.preventDefault();e.stopPropagation();return}const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,f=ACT[a];if(!f)return;e.preventDefault();if(b.dataset.close)closeModal();if(a==='closeModal'&&liveRoom){endLiveSession(true);return}if(!S.activeId&&GATE[a]){promptJoin(GATE[a]);return}f(b.dataset,b)},true);
 document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;$('#results').innerHTML=exploreResults()}});
 document.addEventListener('keydown',e=>{
