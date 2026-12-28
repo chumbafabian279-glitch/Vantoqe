@@ -114,7 +114,7 @@ const CATART={'Photography':'sun','Digital art':'waves','Painting & drawing':'ar
 const S={
   route:{name:'home'},stack:[],
   filter:'All work',filterOpen:false,liked:new Set(),saved:new Set(),openC:new Set(),
-  following:new Set(),q:'',cat:'All',callsTab:'open',pay:'All',chTab:'entries',
+  following:new Set(),followStats:{},followPending:new Set(),q:'',cat:'All',callsTab:'open',pay:'All',chTab:'entries',
   admin:false,myVotes:new Set(),badges:[],collabs:[],responded:new Set(),file:null,fileUrl:null,pfCat:'All',
   posts:[],
   chs:[],
@@ -250,6 +250,12 @@ function go(route,push){
   S.route=route;S.pfCat='All';S.chTab='entries';
   render();window.scrollTo(0,0);
   if(VANTOQE_MESSAGE_SYNC){clearInterval(VANTOQE_MESSAGE_SYNC);VANTOQE_MESSAGE_SYNC=null;}
+  if(VANTOQE_FOLLOW_SYNC){clearInterval(VANTOQE_FOLLOW_SYNC);VANTOQE_FOLLOW_SYNC=null;}
+  if(route.name==='profile'||route.name==='creator'){
+   const handle=route.name==='profile'?ME.h:route.id;
+   syncVantoqeFollowStats(handle).then(()=>{if((S.route.name==='profile'&&handle===ME.h)||(S.route.name==='creator'&&S.route.id===handle))render()}).catch(()=>{});
+   VANTOQE_FOLLOW_SYNC=setInterval(()=>{const current=S.route.name==='profile'?ME.h:S.route.name==='creator'?S.route.id:null;if(current)syncVantoqeFollowStats(current).then(()=>{if((S.route.name==='profile'&&current===ME.h)||(S.route.name==='creator'&&S.route.id===current))render()}).catch(()=>{});},7000);
+  }
   if(route.name==='messages'||route.name==='thread'){
    syncVantoqeMessages().then(()=>{if((S.route.name==='messages'||S.route.name==='thread')&&!['msg','msg-search'].includes(document.activeElement?.id))render()}).catch(()=>{});
    VANTOQE_MESSAGE_SYNC=setInterval(()=>{if(S.route.name==='messages'||S.route.name==='thread')syncVantoqeMessages().then(()=>{if(!['msg','msg-search'].includes(document.activeElement?.id))render()}).catch(()=>{});},6000);
@@ -402,10 +408,10 @@ function score(p,q){
   return s+(p.isNew?1.5:0);
 }
 function pCard(p){
-  const f=S.following.has(p.h);
+  const f=S.following.has(p.h),pending=S.followPending.has(p.h),followers=S.followStats[p.h]?.followers??p.f;
   return `<div class="card pcard"><button class="who" data-act="creator" data-id="${p.h}" style="display:block;width:100%">${avatar(p,64)}<div style="margin-top:14px"><b style="font-size:19px">${nm(p)}</b><div class="hd"><span class="hl">@${p.h}</span> · ${esc(p.sp.join(', '))}</div></div></button>
   <p class="bio">${esc(p.bio)}</p>
-  <div class="row between"><span class="mono sub">${fol(p.f+(f?1:0))} followers</span><button class="btn sm ${f?'following':''}" data-act="follow" data-id="${p.h}">${f?'Following':'Follow'}</button></div></div>`;
+  <div class="row between"><span class="mono sub">${fol(followers)} followers</span><button class="btn sm ${f?'following':''}" data-act="follow" data-id="${p.h}">${f?'Following':pending?'Requested':'Follow'}</button></div></div>`;
 }
 function exploreResults(){
   const q=S.q.trim();
@@ -857,15 +863,15 @@ function vProfile(p){
   if(p&&!p.me&&creatorHasBlockedViewer(p.h))return `<button class="back" data-act="back">${ic('back',20)}Back</button><div class="empty mt"><div class="ico">${ic('lock',28)}</div><h3>This profile isn’t available.</h3><p>You can’t view this creator’s profile or posts.</p></div>`;
   const works=S.posts.filter(x=>x.by===p.h&&!postHiddenByBlock(x)),cats=[...new Set(works.map(w=>w.cat))];
   const shown=works.filter(w=>S.pfCat==='All'||w.cat===S.pfCat).sort((a,b)=>(b.feat?1:0)-(a.feat?1:0));
-  const f=S.following.has(p.h);
+  const f=S.following.has(p.h),pending=S.followPending.has(p.h),stats=S.followStats[p.h];
   return `${p.me?`<div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="ibtn" data-act="settings" aria-label="Settings" style="width:46px;height:46px;background:var(--card);border:1px solid var(--line);color:var(--ink)">${ic('settings',24)}</button></div>`:`<button class="back" data-act="back">${ic('back',20)}Explore</button>`}
   <div class="card pf mt">${p.me?`<button class="avbtn" data-act="editProfile" aria-label="Change profile photo">${avatar(p,96)}<span class="pen">${ic('pencil',14)}</span></button>`:avatar(p,96)}
    <h2>${nm(p)}</h2><p class="hd mono" style="margin-top:6px;white-space:normal">@${p.h} · ${p.me?'Creator':esc(p.sp.join(', '))}${p.loc?' · '+esc(p.loc):''}</p>
    <p class="mt" style="color:var(--mut);font-size:18px">${esc(p.bio)}</p>
    ${p.link?`<p class="mt"><b>${esc(p.link)}</b></p>`:''}
-   <div class="stats"><button data-act="people" data-id="${p.h}" data-kind="followers" aria-label="See followers"><b>${fol(p.f+(f?1:0))}</b> followers</button><button data-act="people" data-id="${p.h}" data-kind="following" aria-label="See who they follow"><b>${followingOf(p.h).length}</b> following</button></div>
+   <div class="stats"><button data-act="people" data-id="${p.h}" data-kind="followers" aria-label="See followers"><b>${fol(stats?.followers??p.f+(f?1:0))}</b> followers</button><button data-act="people" data-id="${p.h}" data-kind="following" aria-label="See who they follow"><b>${stats?.following??followingOf(p.h).length}</b> following</button></div>
    <div class="row wrap" style="gap:8px">${p.me?`<button class="btn ghost" data-act="editProfile">Edit profile</button><button class="btn ghost" data-act="share" data-id="${p.h}">${ic('share',18)}Share portfolio</button>`
-    :`<button class="btn ${f?'following':''}" data-act="follow" data-id="${p.h}">${f?'Following':'Follow'}</button><button class="btn ghost" data-act="startThread" data-id="${p.h}">Message</button>${S.invites.some(i=>i.to===p.h)?'<button class="btn ghost" disabled>Request sent</button>':`<button class="btn ghost" data-act="invite" data-id="${p.h}">Collaborate</button>`}<button class="btn ghost" data-act="share" data-id="${p.h}" aria-label="Share portfolio">${ic('share',18)}</button>`}</div></div>
+    :`<button class="btn ${f?'following':''}" data-act="follow" data-id="${p.h}">${f?'Following':pending?'Requested':'Follow'}</button><button class="btn ghost" data-act="startThread" data-id="${p.h}">Message</button>${S.invites.some(i=>i.to===p.h)?'<button class="btn ghost" disabled>Request sent</button>':`<button class="btn ghost" data-act="invite" data-id="${p.h}">Collaborate</button>`}<button class="btn ghost" data-act="share" data-id="${p.h}" aria-label="Share portfolio">${ic('share',18)}</button>`}</div></div>
   <p class="mono mt2" style="color:var(--coral)">Selected work</p><h2 class="h1" style="margin:4px 0 8px;font-size:40px">Portfolio</h2>
   ${cats.length>1?`<div class="chips mt">${['All',...cats].map(c=>`<button class="chip" data-act="pfCat" data-id="${esc(c)}" aria-pressed="${S.pfCat===c}">${esc(c)}</button>`).join('')}</div>`:''}
   <div class="mt">${shown.length?`<div class="grid2">${shown.map(w=>`<button class="work" data-act="viewWork" data-id="${w.id}" data-lp="work" data-copy="${esc((w.title||'')+(w.cap?'. '+w.cap:''))}"${S.activeId&&w.by===ME.h?' data-lp-own="1"':''}><span class="wmd">${media(w)}</span><span>${w.feat?'★ ':''}${esc(w.title||'Untitled')}</span></button>`).join('')}</div>`:`<div class="empty"><div class="ico">${ic('image',30)}</div><h3>${p.me?'Your portfolio starts with one piece.':'Nothing here yet.'}</h3><p>${p.me?'Post your first photograph, painting, or piece of writing. You can feature the best ones.':'Check back soon.'}</p>${p.me?'<button class="btn" data-act="compose">Post your work</button>':''}</div>`}</div>
@@ -891,10 +897,10 @@ const catOpts=(sel)=>CATS.map(c=>`<option ${c===sel?'selected':''}>${esc(c)}</op
 
 function peopleModal(h,kind){
   const owner=person(h),isF=kind==='followers',list=isF?followersOf(h):followingOf(h);
-  const more=isF&&!owner.me?Math.max(0,owner.f+(S.following.has(h)?1:0)-list.length):0;
+  const more=isF&&!owner.me?Math.max(0,(S.followStats[h]?.followers??owner.f+(S.following.has(h)?1:0))-list.length):0;
   const m=$('#modal .sheet');
   const html=`<h2>${isF?'Followers':'Following'}</h2><p class="sub" style="margin-bottom:14px">${isF?'People who follow':'People followed by'} ${esc(owner.n)}</p>
-  ${list.length?`<div class="gap" style="gap:8px">${list.map(p=>`<div class="row" style="gap:10px"><button class="who" style="flex:1" data-act="openPerson" data-id="${p.h}">${avatar(p,46)}<span class="wt"><b>${nm(p)}</b><span class="hd"><span class="hl">@${p.h}</span></span></span></button>${p.me?'<span class="sub">You</span>':`<button class="btn sm ${S.following.has(p.h)?'following':''}" data-act="pfollow" data-id="${p.h}" data-h="${h}" data-kind="${kind}">${S.following.has(p.h)?'Following':'Follow'}</button>`}</div>`).join('')}</div>${more?`<p class="sub mt">and ${fol(more)} more</p>`:''}`:`<div class="empty"><h3 style="font-size:24px">${isF?'No followers yet.':'Not following anyone yet.'}</h3><p>${isF?'Share your portfolio and post your work to be found.':'Find creators in Explore.'}</p></div>`}`;
+  ${list.length?`<div class="gap" style="gap:8px">${list.map(p=>`<div class="row" style="gap:10px"><button class="who" style="flex:1" data-act="openPerson" data-id="${p.h}">${avatar(p,46)}<span class="wt"><b>${nm(p)}</b><span class="hd"><span class="hl">@${p.h}</span></span></span></button>${p.me?'<span class="sub">You</span>':`<button class="btn sm ${S.following.has(p.h)?'following':''}" data-act="pfollow" data-id="${p.h}" data-h="${h}" data-kind="${kind}">${S.following.has(p.h)?'Following':S.followPending.has(p.h)?'Requested':'Follow'}</button>`}</div>`).join('')}</div>${more?`<p class="sub mt">and ${fol(more)} more</p>`:''}`:`<div class="empty"><h3 style="font-size:24px">${isF?'No followers yet.':'Not following anyone yet.'}</h3><p>${isF?'Share your portfolio and post your work to be found.':'Find creators in Explore.'}</p></div>`}`;
   if(m&&$('#modal').classList.contains('on'))m.innerHTML=`<button class="ibtn x" data-act="closeModal" aria-label="Close">${ic('x',22)}</button>`+html;else openModal(html);
 }
 function creationMenu(){
@@ -948,7 +954,7 @@ const VANTOQE_SHOTS_BUCKET='vantoqe-shorts';
 const VANTOQE_AUTH_URL=VANTOQE_SUPABASE_URL+'/functions/v1/vantoqe-auth';
 const VANTOQE_LIVE_URL=VANTOQE_SUPABASE_URL+'/functions/v1/vantoqe-live';
 const VANTOQE_SESSION_KEY='vantoqe-auth-session-v1';
-let VANTOQE_SESSION=null,liveRoom=null,liveStreamId=null,liveRole=null,liveClientPromise=null,liveVideoTrack=null,liveFacingMode='user',liveInteractionTimer=null,liveHomeStreams=[],liveHomeBusy=false;const liveSeenReactionIds=new Set();
+let VANTOQE_SESSION=null,VANTOQE_FOLLOW_SYNC=null,liveRoom=null,liveStreamId=null,liveRole=null,liveClientPromise=null,liveVideoTrack=null,liveFacingMode='user',liveInteractionTimer=null,liveHomeStreams=[],liveHomeBusy=false;const liveSeenReactionIds=new Set();
 try{VANTOQE_SESSION=JSON.parse(localStorage.getItem(VANTOQE_SESSION_KEY)||'null')}catch(_){VANTOQE_SESSION=null}
 function storeVantoqeSession(r){VANTOQE_SESSION={access_token:r.session.access_token,refresh_token:r.session.refresh_token,expires_at:r.session.expires_at||Math.floor(Date.now()/1000)+3600,user:r.user};try{localStorage.setItem(VANTOQE_SESSION_KEY,JSON.stringify(VANTOQE_SESSION))}catch(_){}}
 function clearVantoqeSession(){VANTOQE_SESSION=null;try{localStorage.removeItem(VANTOQE_SESSION_KEY)}catch(_){}}
@@ -966,13 +972,57 @@ async function vantoqeMessageRequest(path,method='GET',body=null){
  if(!response.ok)throw new Error(data?.message||data?.hint||'Message service could not complete the request.');
  return data;
 }
+async function syncVantoqeFollowStats(username){
+ if(!VANTOQE_SESSION?.user?.id||!username)return null;
+ const myId=VANTOQE_SESSION.user.id;
+ const profiles=await vantoqeMessageRequest('profiles?username=eq.'+encodeURIComponent(username)+'&select=id,username,display_name,bio,website,creative_categories,avatar_path,account_visibility&limit=1');
+ const profile=profiles?.[0];if(!profile)return null;cacheMessageProfile(profile);
+ const [followers,following,relation,pending]=await Promise.all([
+  vantoqeMessageRequest('follows?following_id=eq.'+encodeURIComponent(profile.id)+'&select=follower_id'),
+  vantoqeMessageRequest('follows?follower_id=eq.'+encodeURIComponent(profile.id)+'&select=following_id'),
+  profile.id===myId?Promise.resolve([{follower_id:myId}]):vantoqeMessageRequest('follows?follower_id=eq.'+encodeURIComponent(myId)+'&following_id=eq.'+encodeURIComponent(profile.id)+'&select=follower_id'),
+  profile.id===myId?Promise.resolve([]):vantoqeMessageRequest('follow_requests?requester_id=eq.'+encodeURIComponent(myId)+'&target_id=eq.'+encodeURIComponent(profile.id)+'&status=eq.pending&select=requester_id')
+ ]);
+ S.followStats[username]={followers:(followers||[]).length,following:(following||[]).length};
+ if(username===ME.h)ME.f=(followers||[]).length;
+ if(profile.id!==myId){if(relation?.length)S.following.add(username);else S.following.delete(username);if(pending?.length)S.followPending.add(username);else S.followPending.delete(username)}
+ return S.followStats[username];
+}
+async function toggleVantoqeFollow(username){
+ if(!VANTOQE_SESSION?.user?.id)throw new Error('Sign in again to follow creators.');
+ const myId=VANTOQE_SESSION.user.id;
+ const rows=await vantoqeMessageRequest('profiles?username=eq.'+encodeURIComponent(username)+'&select=id,username,display_name,bio,website,creative_categories,avatar_path,account_visibility&limit=1');
+ const target=rows?.[0];if(!target)throw new Error('This creator account could not be found.');
+ if(target.id===myId)throw new Error('You cannot follow your own account.');
+ cacheMessageProfile(target);
+ if(target.account_visibility==='Private'){
+  const pending=await vantoqeMessageRequest('follow_requests?requester_id=eq.'+encodeURIComponent(myId)+'&target_id=eq.'+encodeURIComponent(target.id)+'&status=eq.pending&select=requester_id');
+  if(pending?.length){await vantoqeMessageRequest('follow_requests?requester_id=eq.'+encodeURIComponent(myId)+'&target_id=eq.'+encodeURIComponent(target.id),'DELETE');S.followPending.delete(username);return 'cancelled'}
+  await vantoqeMessageRequest('follow_requests','POST',{requester_id:myId,target_id:target.id,status:'pending'});
+  S.followPending.add(username);return 'requested';
+ }
+ const existing=await vantoqeMessageRequest('follows?follower_id=eq.'+encodeURIComponent(myId)+'&following_id=eq.'+encodeURIComponent(target.id)+'&select=follower_id');
+ const wasFollowing=!!existing?.length;
+ const targetStats=S.followStats[username]||{followers:target.f||0,following:0};
+ const ownStats=S.followStats[ME.h]||{followers:ME.f||0,following:0};
+ if(wasFollowing){
+  S.following.delete(username);S.followStats[username]={...targetStats,followers:Math.max(0,targetStats.followers-1)};S.followStats[ME.h]={...ownStats,following:Math.max(0,ownStats.following-1)};render();
+  try{await vantoqeMessageRequest('follows?follower_id=eq.'+encodeURIComponent(myId)+'&following_id=eq.'+encodeURIComponent(target.id),'DELETE')}
+  catch(error){S.following.add(username);S.followStats[username].followers++;S.followStats[ME.h].following++;render();throw error}
+  return 'unfollowed';
+ }
+ S.following.add(username);S.followPending.delete(username);S.followStats[username]={...targetStats,followers:targetStats.followers+1};S.followStats[ME.h]={...ownStats,following:ownStats.following+1};render();
+ try{await vantoqeMessageRequest('follows','POST',{follower_id:myId,following_id:target.id})}
+ catch(error){S.following.delete(username);S.followStats[username].followers=Math.max(0,S.followStats[username].followers-1);S.followStats[ME.h].following=Math.max(0,S.followStats[ME.h].following-1);render();throw error}
+ return 'followed';
+}
 async function loadMessageCreators(){
  const rows=await vantoqeMessageRequest('profiles?select=id,username,display_name,bio,website,creative_categories,avatar_path&order=created_at.desc&limit=100');
  (rows||[]).forEach(cacheMessageProfile);return rows||[];
 }
 function cacheMessageProfile(p){
  if(!p?.username)return;
- const entry={h:p.username,n:p.display_name||p.username,bio:p.bio||'',sp:Array.isArray(p.creative_categories)&&p.creative_categories.length?p.creative_categories:['Creator'],link:p.website||'',img:null,f:0,acct:1};
+ const entry={id:p.id,h:p.username,n:p.display_name||p.username,bio:p.bio||'',sp:Array.isArray(p.creative_categories)&&p.creative_categories.length?p.creative_categories:['Creator'],link:p.website||'',img:null,f:0,acct:1,accountVisibility:p.account_visibility||'Public'};
  const at=PPL.findIndex(x=>x.h===entry.h);if(at>=0)PPL[at]=Object.assign(PPL[at],entry);else PPL.unshift(entry);
 }
 async function syncVantoqeMessages(){
@@ -1317,7 +1367,7 @@ const ACT={
  tab(d){if(d.sub)S.callsTab=d.sub;go({name:d.id})},
  back(){if(S.stack.length){const r=S.stack.pop();S.route=r;render();window.scrollTo(0,0)}else go({name:'home'})},
  creator(d){if(!person(d.id)){toast('This account is no longer available.');return}go(d.id===ME.h?{name:'profile'}:{name:'creator',id:d.id},true)},
- follow(d){const on=!S.following.has(d.id);on?S.following.add(d.id):S.following.delete(d.id);if(on)notifyAcct(d.id,`${ME.n} started following you.`);toast(on?'Following '+person(d.id).n:'Unfollowed');render()},
+ async follow(d){try{const result=await toggleVantoqeFollow(d.id);toast(result==='followed'?'Following '+(person(d.id)?.n||d.id):result==='unfollowed'?'Unfollowed':result==='requested'?'Follow request sent':'Follow request cancelled');if(result==='followed')notifyAcct(d.id,`${ME.n} started following you.`);await syncVantoqeFollowStats(d.id);await syncVantoqeFollowStats(ME.h);render()}catch(error){toast(error.message||'Follow could not be updated.')}},
  like(d){const on=!S.liked.has(d.id);on?S.liked.add(d.id):S.liked.delete(d.id);if(on){const q=S.posts.find(x=>x.id===d.id);if(q&&q.by!==ME.h)notifyAcct(q.by,`${ME.n} liked “${q.title||'your post'}”.`)}render()},
  save(d){S.saved.has(d.id)?(S.saved.delete(d.id),toast('Removed from saved')):(S.saved.add(d.id),toast('Saved'));render()},
  toggleC(d){postCommentsModal(d.id)},
@@ -1373,7 +1423,7 @@ const ACT={
  svMute(){SV.muted=!SV.muted;document.querySelectorAll('#shorts video').forEach(v=>v.muted=SV.muted);refreshAllShorts()},
  svLike(d){const on=!S.liked.has(d.id);on?S.liked.add(d.id):S.liked.delete(d.id);const s=S.shorts.find(x=>x.id===d.id);if(on&&s&&s.by!==ME.h)notifyAcct(s.by,`${ME.n} liked your short.`);refreshShort(d.id)},
  svSave(d){const on=!S.saved.has(d.id);on?S.saved.add(d.id):S.saved.delete(d.id);toast(on?'Saved':'Removed from saved');refreshShort(d.id)},
- svFollow(d){const on=!S.following.has(d.id);on?S.following.add(d.id):S.following.delete(d.id);if(on)notifyAcct(d.id,`${ME.n} started following you.`);document.querySelectorAll(`#shorts .svfol[data-id="${d.id}"]`).forEach(b=>b.textContent=on?'Following':'Follow')},
+ async svFollow(d){try{const result=await toggleVantoqeFollow(d.id);if(result==='followed')notifyAcct(d.id,`${ME.n} started following you.`);document.querySelectorAll(`#shorts .svfol[data-id="${d.id}"]`).forEach(b=>b.textContent=result==='followed'?'Following':result==='requested'?'Requested':'Follow');await syncVantoqeFollowStats(d.id);await syncVantoqeFollowStats(ME.h);render()}catch(error){toast(error.message||'Follow could not be updated.')}},
  svShare(d){const s=S.shorts.find(x=>x.id===d.id);if(s)shareShort(s)},
  svCreator(d){closeModal();closeShorts();ACT.creator(d)},
  svComments(d){shortCommentsModal(d.id)},
@@ -1926,7 +1976,7 @@ const ACT={
   closeModal();toast('Saved');render();
  },
  people(d){peopleModal(d.id,d.kind)},
- pfollow(d){const on=!S.following.has(d.id);on?S.following.add(d.id):S.following.delete(d.id);if(on)notifyAcct(d.id,`${ME.n} started following you.`);peopleModal(d.h,d.kind);render()},
+ async pfollow(d){try{const result=await toggleVantoqeFollow(d.id);if(result==='followed')notifyAcct(d.id,`${ME.n} started following you.`);await syncVantoqeFollowStats(d.id);await syncVantoqeFollowStats(d.h);peopleModal(d.h,d.kind);render();toast(result==='followed'?'Following':result==='unfollowed'?'Unfollowed':result==='requested'?'Follow request sent':'Follow request cancelled')}catch(error){toast(error.message||'Follow could not be updated.')}},
  openPerson(d){closeModal();ACT.creator(d)},
  removePhoto(){S.rmPhoto=true;S.fileUrl=null;$('#prev').innerHTML=`<span class="av" style="width:84px;height:84px;background:linear-gradient(150deg,#B04BFF,#5B5BFF)">${ic('user',46)}</span>`;toast('Photo will be removed when you save')},
  pfCat(d){S.pfCat=d.id;render()},
