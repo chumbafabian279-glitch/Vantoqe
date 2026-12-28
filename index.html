@@ -2365,7 +2365,7 @@ async function loadOlderCloudMessages(conversationId,container){
  thread.loadingOlder=true;
  const oldHeight=container?.scrollHeight||0,oldTop=container?.scrollTop||0;
  try{
-  const r=await sb.from('messages').select('id,conversation_id,sender_id,body,message_type,attachment_path,attachment_mime,duration_seconds,created_at,read_at,delivered_at,pinned_at,client_nonce,collaboration_request_id').eq('conversation_id',conversationId).lt('created_at',thread.oldest).order('created_at',{ascending:false}).limit(50);
+  const r=await sb.from('messages').select('id,conversation_id,sender_id,body,message_type,attachment_path,attachment_mime,duration_seconds,created_at,read_at,delivered_at,pinned_at,client_nonce,collaboration_request_id').eq('moderation_hidden',false).eq('conversation_id',conversationId).lt('created_at',thread.oldest).order('created_at',{ascending:false}).limit(50);
   if(r.error)throw r.error;
   const rows=(r.data||[]).reverse();
   if(!rows.length){thread.hasMore=false;return}
@@ -3087,6 +3087,7 @@ sb?.auth.onAuthStateChange((event,session)=>{
  if(event==='SIGNED_IN'&&session?.user&&!cloudUser){setTimeout(()=>finishCloudSignIn(session.user),0)}
  if(event==='SIGNED_OUT'){stopCloudMessaging();cloudUser=null;cloudThreads=[];cloudPeople=[];setTimeout(async()=>{enterGuest();await loadPublicCloudContent();render()},0)}
 });
+setInterval(()=>{if(cloudUser&&S.route.name!=='accessRestricted')vantoqeCheckAccess()},45000);
 async function openLiveRoom(payload,isHost){
  liveHostUserId=isHost?cloudUser?.id:(liveHostUserId||payload.stream.host_id||null);liveHostFollowed=false;
  if(!isHost&&cloudUser&&liveHostUserId){const {data:followRow}=await sb.from('follows').select('following_id').eq('follower_id',cloudUser.id).eq('following_id',liveHostUserId).maybeSingle();liveHostFollowed=!!followRow;}
