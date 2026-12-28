@@ -990,7 +990,7 @@ const PAL=[['#F6E4B6','#E1503A','#3F2B63'],['#D9D0EA','#2336B8','#2A2142'],['#CF
 const CATART={'Photography':'sun','Digital art':'waves','Painting & drawing':'arch','Creative writing':'type','Graphic design':'grid','Other':'portrait'};
 
 const S={
-  route:{name:'home'},stack:[],privacy:{account:'Public',messages:'Everyone',profile:'Everyone',activity:true},followRequestsOut:new Set(),
+  route:{name:'home'},stack:[],privacy:{account:'Public',messages:'Everyone',profile:'Everyone',activity:true,activityVisibility:'Everyone'},followRequestsOut:new Set(),
   filter:'All work',filterOpen:false,liked:new Set(),saved:new Set(),openC:new Set(),mutedUsers:new Set(),notInterestedPosts:new Set(),
   following:new Set(),q:'',cat:'All',callsTab:'open',pay:'All',chTab:'entries',
   admin:false,myVotes:new Set(),badges:[],collabs:[],responded:new Set(),deletedCalls:new Set(),file:null,fileUrl:null,pfCat:'All',
@@ -1290,7 +1290,7 @@ function vPrivacyPreview(){
  const restricted=blocked||(!follower&&(p.account==='Private'||p.profile==='Followers only'));
  const works=S.posts.filter(x=>x.by===ME.h).slice(0,4);
  const tab=(key,label)=>`<button class="chip" data-act="privacyPreviewSet" data-id="${key}" aria-pressed="${aud===key}">${label}</button>`;
- return `<button class="back" data-act="back">${ic('back',20)}Privacy</button>
+ return `<button class="back" data-act="privacyPreviewBack">${ic('back',20)}Privacy</button>
  <h1 class="h1" style="margin-top:12px">Privacy Preview.</h1>
  <p class="sub">Preview your profile from another person's point of view. This does not change your account or block anyone.</p>
  <div class="seg mt" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">${tab('nonFollower','Non-follower')}${tab('follower','Follower')}${tab('blocked','Blocked')}</div>
@@ -3079,6 +3079,7 @@ const ACT={
  async toggleNotificationPreference(d){await saveCloudNotificationPreference(d.id,d.value==='true')},
  privacyPage(){go({name:'privacy'},true)},
  privacyPreview(){S.privacyPreviewAudience='nonFollower';go({name:'privacyPreview'},true)},
+ privacyPreviewBack(){go({name:'privacy'},false)},
  privacyPreviewSet(d){if(!['nonFollower','follower','blocked'].includes(d.id))return;S.privacyPreviewAudience=d.id;render()},
  async privacySet(d){const key=d.key;if(!['account','messages','profile','activity','activityVisibility'].includes(key))return;S.privacy=S.privacy||{account:'Public',messages:'Everyone',profile:'Everyone',activity:true,activityVisibility:'Everyone'};const previous=S.privacy[key];S.privacy[key]=key==='activity'?d.id==='On':d.id;render();if(cloudUser&&sb){const cols={account:'account_visibility',messages:'message_visibility',profile:'profile_visibility',activity:'show_activity',activityVisibility:'activity_visibility'};const patch={[cols[key]]:S.privacy[key]};const saved=await sb.from('profiles').update(patch).eq('id',cloudUser.id);if(saved.error){S.privacy[key]=previous;render();toast('Privacy setting could not be saved. Please retry.');return}if(key==='activity'||key==='activityVisibility'){await writeCloudPresence();await refreshCloudPresence();cloudMessageProfiles.forEach((p,id)=>p.online=canShowActiveStatus(id)&&cloudOnline.has(id))}scheduleCloudSave();toast('Saved')}else{scheduleSave();toast('Saved')}},
  back(){returnHomeAndShuffle()},
