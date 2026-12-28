@@ -1998,7 +1998,7 @@ const ACT={
  },
  logout(){
   saveSession();const a=S.accounts.find(x=>x.id===S.activeId);if(a)a.loggedIn=false;
-  clearVantoqeSession();if(liveRoom)endLiveSession(true);
+  stopMessagePresence();clearVantoqeSession();if(liveRoom)endLiveSession(true);
   S.activeId=null;enterGuest();rebuildShadows();closeModal();S.auth=null;render();window.scrollTo(0,0);toast('Logged out');
  },
  toggleAdmin(){S.admin=!S.admin;toast(S.admin?'Admin view on':'Admin view off');render()},
