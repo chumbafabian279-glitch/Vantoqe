@@ -561,4 +561,4 @@ body.messaging-fullscreen{overflow:hidden;background:#09090d;color:#f5f4f8}
 .message-reaction{display:inline-flex;align-items:center;justify-content:center;min-width:25px;height:24px;padding:0 7px;border:1px solid #554273;border-radius:999px;background:#241a35;font-size:13px}
 .message-conversation[hidden]{display:none!important}
 .chat-person small{color:#9e8cbd}
-.chat-person:has(small):after{content:"";width:7px;height:7px;border-radius:50%;background:#777382;position:absolute;left:80px;top:50%;transform:translateY(8px)}
+.chat-person:after{display:none}
