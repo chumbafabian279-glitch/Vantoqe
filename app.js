@@ -982,7 +982,7 @@ async function vantoqeMessageClient(){
  const {error}=await client.auth.setSession({access_token:token,refresh_token:VANTOQE_SESSION.refresh_token});if(error)throw error;
  return client;
 }
-function messageProfileRow(row){const p={h:row.username,n:row.display_name||row.username,sp:row.creative_categories||['Creator'],bio:row.bio||'',img:row.avatar_path?VANTOQE_SUPABASE_URL+'/storage/v1/object/public/vantoqe-avatars/'+row.avatar_path:null,id:row.id,online:false,show_activity:row.show_activity!==false};messageProfiles.set(p.h,p);return p}
+function messageProfileRow(row){const p={h:row.username,n:row.display_name||row.username,sp:row.creative_categories||['Creator'],bio:row.bio||'',img:row.avatar_path?VANTOQE_SUPABASE_URL+'/storage/v1/object/public/vantoqe-avatars/'+row.avatar_path:null,id:row.id,online:false,show_activity:row.show_activity!==false,f:0,link:'',loc:'',me:false};messageProfiles.set(p.h,p);return p}
 async function loadMessageInbox(force=false){
  const client=await vantoqeMessageClient(),uid=VANTOQE_SESSION.user.id;
  if(!force&&messageInboxLoadedFor===uid)return;
@@ -1048,7 +1048,7 @@ async function uploadMessageFile(handle,file,type){
 async function signedMessageUrl(path){if(!path)return null;const client=await vantoqeMessageClient();const {data,error}=await client.storage.from('vantoqe-messages').createSignedUrl(path,3600);if(error)throw error;return data.signedUrl}
 async function touchMessagePresence(){try{const client=await vantoqeMessageClient(),uid=VANTOQE_SESSION.user.id;const {data:profile,error}=await client.from('profiles').select('show_activity').eq('id',uid).maybeSingle();if(error)throw error;if(profile?.show_activity===false){await client.from('user_presence').delete().eq('user_id',uid);return}const {error:upsertError}=await client.from('user_presence').upsert({user_id:uid,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(upsertError)throw upsertError}catch(err){console.warn('Vantoqe messaging presence could not be updated',err)}}
 function startMessagePresence(){if(!VANTOQE_SESSION?.user?.id)return;touchMessagePresence();if(!messagePresenceTimer)messagePresenceTimer=setInterval(touchMessagePresence,25000)}
-function stopMessagePresence(){if(messagePresenceTimer){clearInterval(messagePresenceTimer);messagePresenceTimer=null}if(VANTOQE_SESSION?.user?.id){vantoqeMessageClient().then(client=>client.from('user_presence').delete().eq('user_id',VANTOQE_SESSION.user.id)).catch(()=>{})}}
+async function stopMessagePresence(){if(messagePresenceTimer){clearInterval(messagePresenceTimer);messagePresenceTimer=null}if(VANTOQE_SESSION?.user?.id){try{const client=await vantoqeMessageClient();await client.from('user_presence').delete().eq('user_id',VANTOQE_SESSION.user.id)}catch(_){}}}
 
 async function vantoqeLiveApi(action,extra={}){const token=await ensureVantoqeSession();const r=await fetch(VANTOQE_LIVE_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({action,...extra})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'The live service could not complete that request.');return d}
 async function vantoqeLiveGuestApi(action,extra={}){const r=await fetch(VANTOQE_LIVE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extra})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Public live viewing is unavailable right now.');return d}
@@ -1996,9 +1996,9 @@ const ACT={
    storeVantoqeSession(result);S.accounts.push(a);activate(a);loadCloudShorts();toast('Welcome to Vantoqe, '+n.split(' ')[0]);
   }catch(err){e.textContent=err.message||'Account creation failed. Please try again.'}finally{if(b)b.disabled=false}
  },
- logout(){
+ async logout(){
   saveSession();const a=S.accounts.find(x=>x.id===S.activeId);if(a)a.loggedIn=false;
-  stopMessagePresence();clearVantoqeSession();if(liveRoom)endLiveSession(true);
+  await stopMessagePresence();clearVantoqeSession();if(liveRoom)endLiveSession(true);
   S.activeId=null;enterGuest();rebuildShadows();closeModal();S.auth=null;render();window.scrollTo(0,0);toast('Logged out');
  },
  toggleAdmin(){S.admin=!S.admin;toast(S.admin?'Admin view on':'Admin view off');render()},
