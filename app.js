@@ -68,7 +68,11 @@ send:'<path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/>',
 trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
 pencil:'<path d="M4 20l1-4L16.500 4.500a2 2 0 0 1 3 3L8 19z"/>',
 settings:'<path d="M12.200 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.700l-.4.250a2 2 0 0 1-2 0l-.150-.080a2 2 0 0 0-2.700.730l-.2.380a2 2 0 0 0 .730 2.700l.150.100a2 2 0 0 1 1 1.700v.5a2 2 0 0 1-1 1.750l-.150.090a2 2 0 0 0-.730 2.700l.2.380a2 2 0 0 0 2.700.730l.150-.080a2 2 0 0 1 2 0l.4.250a2 2 0 0 1 1 1.700V20a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.700l.4-.250a2 2 0 0 1 2 0l.150.080a2 2 0 0 0 2.700-.730l.2-.390a2 2 0 0 0-.730-2.700l-.150-.080a2 2 0 0 1-1-1.750v-.5a2 2 0 0 1 1-1.750l.150-.090a2 2 0 0 0 .730-2.700l-.2-.380a2 2 0 0 0-2.700-.730l-.150.080a2 2 0 0 1-2 0l-.4-.250a2 2 0 0 1-1-1.700V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
-chat:'<path d="M21 12a8 8 0 0 1-8 8H4l1.500-3.500A8 8 0 1 1 21 12z"/>'
+chat:'<path d="M21 12a8 8 0 0 1-8 8H4l1.500-3.500A8 8 0 1 1 21 12z"/>',
+video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/>',
+link:'<path d="M10 13a5 5 0 0 0 7.100 0l3-3A5 5 0 0 0 13 2.900l-1.700 1.700M14 11a5 5 0 0 0-7.100 0l-3 3A5 5 0 0 0 11 21.100l1.700-1.700"/>',
+mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
 };
 const ic=(n,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const badge=`<span class="verified" title="Verified creator">${ic('check',13)}</span>`;
@@ -223,8 +227,12 @@ function chrome(){
 }
 function render(){renderInner();scheduleSave();hideVantoqeLoader();if(S.activeId&&S.route.name==='home')refreshLiveHome(false)}
 function renderInner(){
-  if(S.auth){$('#top').style.display='none';$('#nav').style.display='none';$('#view').innerHTML=vAuth();return}
-  $('#top').style.display='';$('#nav').style.display='';
+  if(S.auth){$('#top').style.display='none';$('#nav').style.display='none';$('#app').classList.remove('messaging-fullscreen');document.body.classList.remove('messaging-fullscreen');$('#view').innerHTML=vAuth();return}
+  const isMessaging=['messages','thread'].includes(S.route.name);
+  $('#top').style.display=isMessaging?'none':'';
+  $('#nav').style.display=isMessaging?'none':'';
+  $('#app').classList.toggle('messaging-fullscreen',isMessaging);
+  document.body.classList.toggle('messaging-fullscreen',isMessaging);
   const r=S.route;let h='';
   if(r.name==='home')h=vHome();
   else if(r.name==='explore')h=vExplore();
@@ -241,7 +249,9 @@ function renderInner(){
   else if(r.name==='project')h=vProject(r.id);
   else if(r.name==='shared')h=vShared(r.id);
   if(r.name!=='shared')S.sh=null;
-  $('#view').innerHTML=h;chrome();if(r.name==='shared')shPending();
+  $('#view').innerHTML=h;$('#view').classList.toggle('messaging-view',isMessaging);chrome();if(r.name==='shared')shPending();
+  if(r.name==='messages'){const search=$('#message-search');if(search)search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();document.querySelectorAll('[data-conversation]').forEach(el=>{el.hidden=!!q&&!el.dataset.conversation.includes(q)})});}
+  if(r.name==='thread'){const feed=$('#message-feed');if(feed)feed.scrollTop=feed.scrollHeight;const composer=$('#msg');if(composer)composer.focus({preventScroll:true});}
 }
 function go(route,push){
   if(!S.activeId&&['activity','messages','thread','profile','settings','saved'].includes(route.name)){promptJoin('see your activity, messages and profile');return}
@@ -828,17 +838,35 @@ function vActivity(){
   ${S.notes.length?`<div class="achips" role="group" aria-label="Filter activity">${chips}</div>`:''}${body}${sent}`;
 }
 function vMessages(){
-  return `<h1 class="h1">Messages.</h1>
-  <button class="btn block" data-act="findMsg">${ic('chat',20)}Find someone to message</button>
-  <div class="row between mt2"><h2 class="sec">Your conversations</h2><span class="mono sub">${S.threads.length} ${S.threads.length===1?'thread':'threads'}</span></div>
-  <div class="mt">${S.threads.length?S.threads.map(t=>{const p=person(t.h),m=t.msgs[t.msgs.length-1];return `<button class="card th" data-act="thread" data-id="${t.h}">${avatar(p,48)}<span class="wt"><b>${nm(p)}</b><span class="hd">${m?esc((m.me?'You: ':'')+m.t):'Say hello'}</span></span></button>`}).join(''):`<div class="empty"><div class="ico">${ic('image',30)}</div><h3>No conversations yet.</h3><p>Visit a creator's profile and send the first note when you find work that speaks to you.</p><button class="btn" data-act="tab" data-id="explore">Meet creators</button></div>`}</div>`;
+  const threads=S.threads.slice().sort((a,b)=>{const am=a.msgs[a.msgs.length-1],bm=b.msgs[b.msgs.length-1];return (bm?.ts||0)-(am?.ts||0)});
+  const active=PPL.filter(p=>p.h!==ME.h).slice(0,12);
+  return `<section class="messages-shell">
+    <header class="message-inbox-head"><div><p class="message-kicker">VANTOQE / CONNECT</p><h1>Messages</h1><p class="message-subtitle">Your creative conversations, all in one place.</p></div><button class="message-new-button" data-act="findMsg" aria-label="New message">${ic('pencil',19)}<span>New</span></button></header>
+    <label class="message-search-wrap">${ic('search',19)}<input id="message-search" type="search" placeholder="Search conversations or creators" aria-label="Search conversations"></label>
+    <section class="message-active-section"><div class="message-section-title"><span>People to message</span><span>CREATORS</span></div><div class="message-active-row">${active.map(p=>`<button class="message-active-person" data-act="startThread" data-id="${p.h}">${avatar(p,58)}<span>@${esc(p.h)}</span></button>`).join('')}</div></section>
+    <section class="message-conversations"><div class="message-section-title"><span>Recent conversations</span><span>${threads.length} ${threads.length===1?'CHAT':'CHATS'}</span></div>
+    ${threads.length?threads.map(t=>{const p=person(t.h)||{h:t.h,n:t.h,sp:[]},m=t.msgs[t.msgs.length-1],preview=m?(m.type==='image'?'Photo':m.type==='audio'?'Voice message':m.type==='link'?'Shared a link':m.t||'Attachment'):'Start a conversation';return `<button class="message-conversation" data-conversation="${esc((p.n+' '+p.h+' '+preview).toLowerCase())}" data-act="thread" data-id="${t.h}">${avatar(p,54)}<span class="message-conversation-copy"><strong>${nm(p)}</strong><span>${esc(preview)}</span></span><span class="message-conversation-meta"><time>${m?.timeLabel||' '}</time>${t.unread?'<i class="message-unread-dot" aria-label="Unread"></i>':''}</span></button>`}).join(''):`<div class="message-empty"><div class="message-empty-icon">${ic('chat',27)}</div><h2>Your conversations start here.</h2><p>Find a creator and start a conversation about the work that inspires you.</p><button class="message-empty-cta" data-act="findMsg">Start a conversation</button></div>`}
+    </section>
+  </section>`;
+}
+function renderMessageItem(m,h){
+  const own=!!m.me;
+  const attrs=`data-lp="msg" data-id="${esc(m.id)}" data-h="${esc(h)}" data-copy="${esc(m.t||'')}" ${own?'data-lp-own="1"':''}`;
+  let body=m.type==='image'&&m.url?`<img class="message-image" src="${m.url}" alt="Shared photo">`:m.type==='audio'&&m.url?`<audio class="message-audio" controls preload="metadata" src="${m.url}"></audio>`:m.type==='link'&&m.url?`<a class="message-link-card" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${ic('link',16)}<span>${esc(m.url)}</span></a>`:esc(m.t||'');
+  return `<div class="message-line ${own?'mine':''}"><div class="message-bubble ${own?'mine':''}" ${attrs}>${body}${m.edited?' <small>· edited</small>':''}<span class="message-time">${esc(m.timeLabel||'')}</span></div></div>`;
 }
 function vThread(h){
-  const p=person(h),t=S.threads.find(x=>x.h===h);
-  return `<button class="back" data-act="back">${ic('back',20)}Messages</button>
-  <button class="who mt" data-act="creator" data-id="${p.h}" aria-label="View ${esc(p.n)}'s profile">${avatar(p,52)}<span class="wt"><span class="sec">${nm(p)}</span><span class="sub">@${p.h}</span></span></button>
-  <div class="chat">${t.msgs.map(m=>m.me?`<div class="bub me" data-lp="msg" data-id="${m.id}" data-h="${h}" data-copy="${esc(m.t)}" data-lp-own="1">${esc(m.t)}${m.edited?' <small style="opacity:.7">· edited</small>':''}</div>`:`<div class="bub" data-lp="msg" data-id="${m.id}" data-h="${h}" data-copy="${esc(m.t)}">${esc(m.t)}${m.edited?' <small style="opacity:.6">· edited</small>':''}</div>`).join('')}</div>
-  <div class="inline"><input id="msg" data-enter="sendMsg" data-id="${h}" placeholder="Write a note" aria-label="Write a message" maxlength="500"><button class="btn sm" data-act="sendMsg" data-id="${h}" aria-label="Send">${ic('send',18)}</button></div>`;
+  const p=person(h)||{h,n:h,sp:[]},t=S.threads.find(x=>x.h===h)||{h,msgs:[]};
+  return `<section class="chat-shell">
+    <header class="chat-topbar"><button class="chat-back" data-act="back" aria-label="Back to messages">${ic('back',22)}</button><button class="chat-person" data-act="creator" data-id="${esc(p.h)}">${avatar(p,44)}<span><strong>${nm(p)}</strong><small>@${esc(p.h)}</small></span></button><div class="chat-top-actions"><button class="chat-icon-button" data-act="msgCall" data-id="${esc(h)}" aria-label="Video call">${ic('video',21)}</button><button class="chat-icon-button" data-act="msgLink" data-id="${esc(h)}" aria-label="Share a link">${ic('link',21)}</button></div></header>
+    <div class="chat-context"><span>PRIVATE CONVERSATION</span><span>Messages are shown in chronological order</span></div>
+    <div class="chat-feed" id="message-feed">${t.msgs.map(m=>renderMessageItem(m,h)).join('')||`<div class="chat-first-message"><div class="chat-first-avatar">${avatar(p,68)}</div><h2>Start a conversation</h2><p>Say hello to @${esc(p.h)} or share something you are working on.</p></div>`}</div>
+    <div class="chat-composer-area">
+      <div class="chat-quick-actions"><button class="chat-tool-button" data-act="msgPhoto" data-id="${esc(h)}">${ic('image',18)}<span>Photo</span></button><button class="chat-tool-button" data-act="msgCamera" data-id="${esc(h)}">${ic('camera',18)}<span>Camera</span></button><button class="chat-tool-button" data-act="msgVoice" data-id="${esc(h)}">${ic('mic',18)}<span>Voice note</span></button></div>
+      <div class="chat-composer"><input id="message-photo-input" type="file" accept="image/*" capture="environment" hidden><input id="msg" data-enter="sendMsg" data-id="${esc(h)}" placeholder="Write a message…" aria-label="Write a message" maxlength="500"><button class="chat-send-button" data-act="sendMsg" data-id="${esc(h)}" aria-label="Send message">${ic('send',20)}</button></div>
+      <p class="chat-composer-hint">Long-press a message for reactions and options.</p>
+    </div>
+  </section>`;
 }
 
 /* profile / portfolio */
@@ -1791,9 +1819,16 @@ const ACT={
  },
  pickPerson(d){closeModal();ACT.startThread(d)},
  sendMsg(d){
-  const i=$('#msg'),t=i.value.trim();if(!t)return;
-  const mid='m'+Date.now()+Math.random().toString(36).slice(2,6);S.threads.find(x=>x.h===d.id).msgs.push({id:mid,me:1,t});deliver(d.id,t,mid);render();const n=$('#msg');if(n)n.focus();window.scrollTo(0,document.body.scrollHeight);
+  const i=$('#msg'),t=i?.value.trim();if(!t)return;
+  const thread=S.threads.find(x=>x.h===d.id);if(!thread)return;
+  const mid='m'+Date.now()+Math.random().toString(36).slice(2,6),now=Date.now();thread.msgs.push({id:mid,me:1,t,ts:now,timeLabel:new Date(now).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});deliver(d.id,t,mid);render();const n=$('#msg');if(n)n.focus({preventScroll:true});
  },
+ msgPhoto(d){$('#message-photo-input')?.click()},
+ msgCamera(d){$('#message-photo-input')?.click()},
+ msgLink(d){openModal(`<h2>Share a link</h2><p class="sub">Paste a website or portfolio link to share in this conversation.</p><div class="field mt"><label for="message-link-url">Link</label><input id="message-link-url" type="url" placeholder="https://example.com"></div><button class="btn block mt" data-act="sendMsgLink" data-id="${esc(d.id)}">Send link</button>`)},
+ sendMsgLink(d){const input=$('#message-link-url'),url=(input?.value||'').trim();if(!/^https?:\\/\\//i.test(url)){toast('Enter a valid link beginning with https:// or http://.');return}const th=S.threads.find(x=>x.h===d.id);if(!th)return;const now=Date.now();th.msgs.push({id:'m'+now,me:1,type:'link',url,t:url,ts:now,timeLabel:new Date(now).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});deliver(d.id,url,'m'+now);closeModal();render()},
+ msgCall(d){openModal(`<h2>Video call</h2><p class="sub">Video calling is not connected in this build yet. It needs authenticated user sessions and live call signalling. The video button is in place, but it will not start a call or pretend someone is online.</p><button class="btn block mt" data-act="closeModal">Close</button>`)},
+ msgVoice(){toast('Voice recording is not connected to the messaging service yet.')},
  invite(d){
   if(S.invites.some(x=>x.to===d.id))return toast('You already sent a request to '+person(d.id).n+'.');
   const inv={id:'i'+Date.now(),to:d.id};S.invites.push(inv);
