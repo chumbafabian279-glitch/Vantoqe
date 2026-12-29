@@ -612,129 +612,9 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 
 </style>
 
-<style id="vantoqe-messaging-redesign">
-:root{--msg-purple:#8655e9;--msg-purple-soft:rgba(134,85,233,.18)}
-.messages-home{width:100%;max-width:760px;margin:0 auto;padding:14px 0 30px;color:#fff}
-.messages-heading{display:flex;align-items:center;gap:12px;min-height:54px;margin:0 0 18px}
-.messages-heading h1{font-size:clamp(30px,6vw,38px);line-height:1.1;font-weight:800;letter-spacing:-1.2px;margin:0;color:#fff;flex:1}
-.msg-compose-new,.msg-back,.chat-info{width:46px;height:46px;min-width:46px;border-radius:50%;display:grid;place-items:center;color:#fff;background:#17171b;border:1px solid #303036}
-.msg-compose-new{color:#c3a5ff;border-color:#4d3674}
-.msg-search{height:48px;border-radius:16px;background:#151519;border:1px solid #29292f;display:flex;align-items:center;gap:11px;padding:0 15px;margin-bottom:17px;color:#9b9ba6}
-.msg-search input{border:0!important;outline:0!important;background:transparent!important;color:#fff!important;box-shadow:none!important;min-width:0;width:100%;font-size:15px;padding:0!important}
-.msg-search input::placeholder{color:#85858f}
-.msg-list{display:flex;flex-direction:column}
-.msg-conversation{width:100%;display:flex;align-items:center;gap:13px;min-height:78px;padding:11px 4px;text-align:left;border-bottom:1px solid #25252a;color:#fff;background:transparent}
-.msg-avatar{position:relative;flex:0 0 52px;width:52px;height:52px}
-.msg-avatar .av,.chat-peer-avatar .av{display:block;width:100%!important;height:100%!important;border-radius:50%;overflow:hidden}
-/* Centre the default head-and-shoulders silhouette inside the circular message avatar. */
-.msg-avatar .av:not(.msg-profile-image),.chat-peer-avatar .av:not(.msg-profile-image){display:grid!important;place-items:center!important}
-.msg-avatar .av:not(.msg-profile-image) svg,.chat-peer-avatar .av:not(.msg-profile-image) svg{display:block!important;margin:auto!important;flex:none}
-.msg-online{position:absolute;right:0;bottom:1px;width:12px;height:12px;border-radius:50%;background:#39d98a;border:2px solid #08080a}
-.msg-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
-.msg-name{font-size:15px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.msg-preview{font-size:13px;color:#9b9ba5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.msg-meta{display:flex;align-items:flex-end;flex-direction:column;gap:10px;align-self:stretch;padding:6px 1px 5px 0;min-width:44px;color:#888892;font-size:11px}
-.msg-unread{width:9px;height:9px;border-radius:50%;background:var(--msg-purple);box-shadow:0 0 0 3px var(--msg-purple-soft)}
-.msg-empty{display:flex;align-items:center;flex-direction:column;gap:10px;text-align:center;padding:70px 20px;color:#a2a2ac}
-.msg-empty b{color:#fff;font-size:18px}.msg-empty-icon{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:#18151f;color:#bd9cff}
-.msg-empty .btn{margin-top:8px;background:var(--msg-purple);color:#fff;border-radius:14px}
-.new-message-page .messages-heading{margin-bottom:18px}
-.chat-page{position:relative;width:100%;max-width:760px;height:calc(100dvh - 152px);min-height:420px;margin:0 auto;background:#050506;color:#fff;display:flex;flex-direction:column;overflow:hidden}
-.chat-header{height:66px;min-height:66px;display:flex;align-items:center;gap:11px;border-bottom:1px solid #26262b;padding:6px 0}
-.chat-peer-avatar{position:relative;width:42px;height:42px;flex:0 0 42px}
-.chat-peer-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
-.chat-peer-copy b{font-size:15px;color:#fff}.chat-peer-copy small{font-size:12px;color:#9999a4}
-.chat-info{width:42px;height:42px;min-width:42px;color:#c2a4ff}
-.chat{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 4px 18px;display:flex;flex-direction:column;gap:9px}
-.chat-first{margin:auto;color:#888894;font-size:14px;text-align:center;padding:24px}
-.msg-line{width:100%;display:flex}.msg-line.incoming{justify-content:flex-start}.msg-line.outgoing{justify-content:flex-end}
-.msg-bubble{max-width:min(78%,520px);padding:10px 12px 7px;border-radius:18px;background:#202025;color:#f5f5f7;overflow:hidden;overflow-wrap:anywhere}
-.msg-line.incoming .msg-bubble{border-bottom-left-radius:6px}
-.msg-line.outgoing .msg-bubble{background:linear-gradient(145deg,#7040c8,#5632a6);border-bottom-right-radius:6px}
-.msg-text{font-size:15px;line-height:1.45;white-space:pre-wrap}
-.msg-stamp{display:flex;justify-content:flex-end;gap:7px;margin-top:5px;font-size:10px;color:rgba(255,255,255,.62);align-items:center}
-.msg-delivery{font-size:13px;font-weight:750;line-height:1;color:#e9e5f2}
-.msg-sending{font-size:10px;color:rgba(255,255,255,.68);font-weight:500}
-.msg-seen{color:#e3d3ff;font-weight:650}
-.msg-reactions{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
-.msg-reactions span{border-radius:20px;background:rgba(255,255,255,.13);padding:3px 7px;font-size:12px}
-.msg-reactions small{font-size:10px;color:#ddd}
-.msg-pinned{font-size:10px;color:#e2d3ff;margin-top:4px}
-.msg-context{padding:8px 0 4px}
-.msg-context-preview{background:#09090d;border-radius:15px;padding:15px;margin-bottom:12px;color:#fff;max-height:110px;overflow:auto}
-.msg-context-reactions{display:flex;justify-content:space-between;gap:5px;padding:9px 5px 14px;border-bottom:1px solid #444}
-.msg-context-reactions button{font-size:23px;background:#34313e;border-radius:50%;width:42px;height:42px}
-.msg-context-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:12px}
-.msg-context-actions button{min-height:48px;border-radius:12px;background:#282532;color:#fff;text-align:left;padding:10px;font-size:14px}
-.msg-context-actions button:disabled{opacity:.4}
-.msg-context-actions .danger{color:#ff8a8a}
-.msg-media-open{display:block;padding:0;max-width:100%;border-radius:12px;overflow:hidden}
-.message-photo{display:block;max-width:min(100%,280px);max-height:340px;object-fit:cover;border-radius:12px}
-.message-video{display:block;width:min(100%,300px);max-height:360px;border-radius:12px;background:#000}
-.message-audio{display:block;width:min(100%,270px);height:38px}
-.msg-collab{min-width:210px}.msg-collab p{font-size:13px;line-height:1.4;margin:7px 0 10px;color:#e2dbea}
-.msg-collab-actions{display:flex;gap:8px}.msg-collab-actions button{border:1px solid #9b7ce0;border-radius:10px;padding:8px 12px;color:#fff;background:#58369a;font-weight:700}
-.msg-collab-actions button+button{background:#29242f;border-color:#50465c}
-.chat-compose{display:flex;align-items:flex-end;gap:8px;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:#050506;border-top:1px solid #25252a}
-.chat-compose textarea{flex:1;min-width:0;max-height:120px;min-height:42px;resize:none;border:1px solid #33333a!important;border-radius:20px!important;background:#17171c!important;color:#fff!important;padding:11px 14px!important;line-height:1.35;box-shadow:none!important}
-.chat-tool,.chat-send{width:43px;height:43px;min-width:43px;border-radius:50%;display:grid;place-items:center;color:#bda0ff;background:#19161f;border:1px solid #30263f}
-.chat-send{background:var(--msg-purple);color:#fff;border-color:var(--msg-purple)}
-.chat-tool.recording{background:#633bba;color:#fff}
-.msg-recording-state{display:flex;align-items:center;justify-content:center;gap:12px;flex:1;min-width:0;color:#d9d0e9;font-size:13px}.msg-recording-state span{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.msg-recording-state i{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#e35c72;box-shadow:0 0 0 4px rgba(227,92,114,.13);animation:msg-record-pulse 1s infinite}.msg-recording-state b{font-variant-numeric:tabular-nums;color:#fff;font-size:14px}@keyframes msg-record-pulse{50%{opacity:.35;transform:scale(.8)}}
-.message-lightbox{position:relative;display:grid;place-items:center;min-height:55vh;background:#050506}
-.message-lightbox img{max-width:92vw;max-height:80vh;object-fit:contain}
-.message-lightbox .modal-close{position:absolute;right:12px;top:12px;color:#fff;font-size:30px}
-body:has(.chat-page) #view{overflow:hidden}
-@media(min-width:700px){.messages-home,.chat-page{padding-left:20px;padding-right:20px}.chat-page{height:calc(100dvh - 150px)}.msg-conversation{min-height:82px}}
-@media(max-width:600px){.messages-home{padding:10px 0 24px}.chat-page{height:calc(100dvh - 148px);min-height:360px}.msg-bubble{max-width:84%}.chat-compose{gap:6px}.chat-tool,.chat-send{width:40px;height:40px;min-width:40px}.msg-avatar{width:49px;height:49px;flex-basis:49px}}
-</style>
 
-<style id="vantoqe-messaging-repair">
-/* Keep the messaging surface dark from the page canvas through each screen. */
-body:has(.messages-home),body:has(.chat-page){background:#050506!important;color:#f5f5f7}
-body:has(.messages-home) #app,body:has(.chat-page) #app,
-body:has(.messages-home) #view,body:has(.chat-page) #view{background:#050506;color:#f5f5f7}
-.messages-home{background:#050506;color:#f5f5f7;min-height:calc(100dvh - 62px);padding:14px 0 110px}
-.messages-heading h1{color:#fff!important}
-.msg-compose-new{background:#211a2d;color:#d4c0ff;border:1px solid #5c4385;box-shadow:0 4px 14px rgba(0,0,0,.22)}
-.msg-compose-new svg{display:block;width:22px;height:22px}
-.msg-compose-new:active{transform:scale(.96)}
-.msg-avatar-image{display:block;overflow:hidden;border-radius:50%;background:#25212e}
-.msg-avatar-image img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
-.msg-avatar-image.msg-avatar-failed{display:grid;place-items:center;background:linear-gradient(145deg,#7040c8,#30204c)}
-.msg-avatar-image.msg-avatar-failed:after{content:"";display:block;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 17px 0 5px #fff;transform:translateY(-6px)}
-.msg-name{color:#fff}
-.msg-preview{color:#a6a6b0}
-.msg-meta{color:#9696a1}
-.msg-conversation:focus-visible,.msg-compose-new:focus-visible,.msg-back:focus-visible{outline:2px solid #a783ff;outline-offset:3px}
-#app:has(.chat-page){padding-bottom:0}
-body:has(.chat-page) #view{height:calc(100dvh - 64px);min-height:0;overflow:hidden;background:#050506}
-.chat-page{width:100%;max-width:760px;height:calc(100dvh - 146px);min-height:0;max-height:calc(100dvh - 146px);margin:0 auto;padding:0 14px;box-sizing:border-box;background:#050506;color:#fff;overflow:hidden}
-.chat-header{flex:0 0 66px;padding:6px 0}
-.chat-peer-copy b{color:#fff}
-.chat-peer-copy small{color:#a4a4ae}
-.chat{flex:1 1 auto;min-height:0;max-height:none;margin:0;padding:16px 2px 14px;overflow-y:auto;overscroll-behavior:contain}
-.msg-line{min-width:0}
-.msg-bubble{max-width:min(78%,520px);min-width:0}
-.chat-compose{position:relative;bottom:auto;flex:0 0 auto;margin:0;z-index:3;gap:8px;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:#050506;border-top:1px solid #25252a}
-.chat-compose textarea{width:100%;max-width:100%;min-width:0;box-sizing:border-box;color:#fff!important}
-.chat-tool{color:#c6aaff;background:#19161f;border:1px solid #3b3348}
-.chat-send{background:#7040c8;color:#fff;border:1px solid #8056d4}
-.chat-send svg{display:block}
-.chat-first{margin:auto}
-@media(max-width:600px){
- .messages-home{padding:10px 0 calc(100px + env(safe-area-inset-bottom))}
- .chat-page{height:calc(100dvh - 142px);max-height:calc(100dvh - 142px);padding:0 10px}
- .chat{padding:14px 1px 12px}
- .msg-bubble{max-width:84%}
- .chat-compose{gap:6px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
- .chat-tool,.chat-send{width:40px;height:40px;min-width:40px;flex:0 0 40px}
- .chat-compose textarea{font-size:16px}
-}
-html.vantoqe-keyboard-open body:has(.chat-page) #nav{display:none!important}
-html.vantoqe-keyboard-open body:has(.chat-page) #view{height:calc(var(--vantoqe-vv-height) - 64px)}
-html.vantoqe-keyboard-open body:has(.chat-page) .chat-page{height:calc(var(--vantoqe-vv-height) - 64px);max-height:calc(var(--vantoqe-vv-height) - 64px)}
-</style>
+
+
 
 
 
@@ -765,90 +645,8 @@ html.vantoqe-keyboard-open body:has(.chat-page) .chat-page{height:calc(var(--van
 .post-camera-choice{background:var(--ink);color:var(--bg)}
 .post-hidden-file{display:none!important}
 </style>
-<style id="vantoqe-messaging-fullscreen-v2">
-body.messaging-fullscreen{overflow:hidden!important;background:#08080c!important;color:#f5f4f8!important}
-#app.messaging-fullscreen{width:100%!important;max-width:none!important;height:100dvh!important;min-height:100dvh!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#08080c!important}
-#app.messaging-fullscreen #view.messaging-view{height:100%!important;min-height:0!important;max-height:100%!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#08080c!important}
-#nav[style*="display: none"],#top[style*="display: none"]{display:none!important}
-.messages-home.messages-fullscreen,.chat-page.chat-fullscreen{width:100%!important;max-width:none!important;height:100%!important;min-height:0!important;max-height:100%!important;margin:0!important;box-sizing:border-box!important;padding:calc(22px + env(safe-area-inset-top)) clamp(18px,4vw,38px) calc(18px + env(safe-area-inset-bottom))!important;background:#08080c!important;color:#f5f4f8!important;overflow:hidden!important}
-.messages-home.messages-fullscreen{display:flex!important;flex-direction:column!important}
-.messages-fullscreen .messages-heading{align-items:center!important;min-height:76px!important;margin:0 0 20px!important}
-.messages-heading-copy{flex:1;min-width:0}.messages-heading-copy h1{margin:4px 0 0!important;font-size:clamp(34px,8vw,43px)!important;letter-spacing:-.055em!important}.messages-heading-copy p{margin:7px 0 0;color:#9692a0;font-size:13px}.message-eyebrow{font:700 10px var(--mono);letter-spacing:.17em;color:#a78bfa}
-.messages-fullscreen .msg-search{flex:none!important;height:54px!important;margin:0!important;border-radius:17px!important;background:#14131a!important;border-color:#2b2834!important}
-.message-active-section{padding:23px 0 19px;border-bottom:1px solid #282530;flex:none}.message-section-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;color:#f3f0fa;font-size:14px}.message-section-title small{font:700 9px var(--mono);letter-spacing:.12em;color:#85808f}.message-active-row{display:flex;gap:18px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}.message-active-row::-webkit-scrollbar{display:none}.message-active-person{display:flex;flex:0 0 66px;flex-direction:column;align-items:center;gap:8px;background:none;color:#c2bdcc;font-size:10px}.message-active-person .av,.message-active-person .msg-avatar{width:58px;height:58px;flex:0 0 58px;border:2px solid #8b5cf6;border-radius:50%;box-shadow:0 0 0 3px #8b5cf61c}.message-active-person>span:last-child{max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.message-conversation-section{display:flex;flex:1;min-height:0;flex-direction:column;padding-top:21px}.message-conversation-section .message-section-title{flex:none}.messages-fullscreen .msg-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:12px}.messages-fullscreen .msg-conversation{min-height:78px;padding:12px 4px;border-color:#24212d;background:transparent}.messages-fullscreen .msg-name{font-size:14px}.messages-fullscreen .msg-preview{font-size:12px;color:#9692a0}.messages-fullscreen .msg-meta{font-size:10px;color:#8b8795}.messages-fullscreen .msg-unread{background:#a78bfa}
-.chat-page.chat-fullscreen{display:flex!important;flex-direction:column!important;padding-top:calc(12px + env(safe-area-inset-top))!important;padding-bottom:calc(12px + env(safe-area-inset-bottom))!important}
-.chat-fullscreen .chat-header{height:66px;min-height:66px;flex:none;padding:4px 0 14px;border-color:#282530}.chat-header-actions{display:flex;gap:8px}.chat-header .chat-info{flex:none}.chat-call-button{color:#d5c2ff!important}.chat-call-button:disabled{opacity:.32;cursor:not-allowed}.chat-fullscreen .chat{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 3px 22px}.chat-fullscreen .chat-compose{flex:none;padding:11px 0 calc(4px + env(safe-area-inset-bottom));border-top:1px solid #282530;background:#08080c;gap:8px}.chat-fullscreen .chat-tool{width:42px;height:42px;min-width:42px;display:grid;place-items:center;border-radius:14px;background:#17151f;border:1px solid #302b3b;color:#c9b5f5}.chat-fullscreen .chat-compose textarea{min-width:0;min-height:42px;max-height:110px;flex:1;background:#17151f;border:1px solid #302b3b;border-radius:15px;color:#fff;padding:11px 12px}.chat-fullscreen .chat-send{width:43px;height:43px;min-width:43px;border-radius:14px;background:#8959e8;color:#fff}.chat-fullscreen .chat-peer-copy small{color:#a49eaf}.chat-fullscreen .msg-link{display:block;color:#d7c4ff;overflow-wrap:anywhere;text-decoration:underline}.messages-fullscreen .msg-empty{margin:auto;text-align:center}.messages-fullscreen .msg-empty .btn{margin-top:15px}
-@media(max-width:560px){.chat-fullscreen .chat-compose{gap:6px}.chat-fullscreen .chat-tool,.chat-fullscreen .chat-send{width:38px;height:38px;min-width:38px}.messages-fullscreen .message-active-row{gap:14px}}
-</style>
-<style id="vantoqe-messaging-fullscreen-final">
-/* One authoritative layout for the inbox, new-message list, and conversation. */
-body:has(.messages-home),body:has(.chat-page){margin:0!important;overflow:hidden!important;background:#050506!important;color:#f5f5f7!important}
-body:has(.messages-home) #top,body:has(.chat-page) #top,
-body:has(.messages-home) #nav,body:has(.chat-page) #nav{display:none!important}
-body:has(.messages-home) #app,body:has(.chat-page) #app{width:100%!important;max-width:none!important;height:100dvh!important;margin:0!important;padding:0!important;background:#050506!important}
-body:has(.messages-home) #view,body:has(.chat-page) #view{position:fixed!important;inset:0!important;width:100%!important;height:100vh!important;height:100dvh!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;z-index:100!important;background:#050506!important}
-.messages-home{position:relative!important;width:100%!important;max-width:none!important;min-height:100dvh!important;height:100%!important;margin:0!important;padding:calc(14px + env(safe-area-inset-top,0px)) 18px calc(20px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box!important;overflow-y:auto!important;overscroll-behavior:contain!important;background:#050506!important;color:#f5f5f7!important}
-.messages-heading{min-height:62px!important;margin:0 0 20px!important}
-.messages-heading h1{font-size:clamp(32px,6vw,40px)!important;font-weight:800!important;color:#fff!important}
-.messages-heading-copy{flex:1;min-width:0}
-.messages-heading-copy p{margin-top:5px;color:#9b9ba5;font-size:14px}
-.message-eyebrow{color:#b89aff;font-size:10px;font-weight:800;letter-spacing:1.8px}
-.msg-compose-new{width:50px!important;height:50px!important;min-width:50px!important;background:#783de0!important;border:0!important;color:#fff!important}
-.msg-search{height:54px!important;border-radius:18px!important;background:#17171d!important;border:1px solid #303038!important;padding:0 16px!important;margin-bottom:22px!important}
-.msg-search input{font-size:16px!important;color:#fff!important}
-.message-active-section,.message-conversation-section{margin-top:22px}
-.message-section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 13px;color:#fff}
-.message-section-title b{font-size:16px;font-weight:750}
-.message-section-title small{color:#898994;font-size:10px;font-weight:700;letter-spacing:1px}
-.message-active-row{display:flex;gap:18px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
-.message-active-row::-webkit-scrollbar{display:none}
-.message-active-person{display:flex;flex:0 0 68px;flex-direction:column;align-items:center;gap:7px;color:#d5d5dc;font-size:11px}
-.message-active-person>span:last-child{max-width:68px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.msg-conversation{min-height:88px!important;padding:12px 2px!important;gap:14px!important;border-bottom:1px solid #29292f!important}
-.msg-avatar{width:58px!important;height:58px!important;flex-basis:58px!important}
-.msg-name{font-size:16px!important;font-weight:750!important;color:#fff!important}
-.msg-preview{font-size:14px!important;color:#a6a6b0!important}
-.msg-meta{font-size:12px!important;color:#92929d!important}
-.msg-unread{width:10px!important;height:10px!important;background:#9a70f2!important}
-.msg-empty{padding:64px 20px!important}
-.chat-page{position:absolute!important;inset:0!important;width:100%!important;max-width:none!important;height:100%!important;max-height:100%!important;min-height:0!important;margin:0!important;padding:env(safe-area-inset-top,0px) 16px env(safe-area-inset-bottom,0px)!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;background:#050506!important;color:#fff!important}
-.chat-header{height:72px!important;min-height:72px!important;flex:0 0 72px!important;padding:8px 0!important;gap:12px!important;border-bottom:1px solid #29292f!important}
-.chat-peer-avatar{width:50px!important;height:50px!important;flex-basis:50px!important}
-.chat-peer-copy b{font-size:17px!important;font-weight:750!important;color:#fff!important}
-.chat-peer-copy small{font-size:13px!important;color:#a4a4ae!important}
-.chat{flex:1 1 auto!important;min-height:0!important;max-height:none!important;width:100%!important;margin:0!important;padding:20px 2px 16px!important;box-sizing:border-box!important;overflow-y:auto!important;overscroll-behavior:contain!important;gap:13px!important}
-.msg-line{min-width:0}
-.msg-bubble{max-width:min(82%,520px)!important;min-width:0;padding:12px 14px 8px!important;border-radius:20px!important}
-.msg-line.incoming .msg-bubble{background:#24242b!important;border-bottom-left-radius:7px!important}
-.msg-line.outgoing .msg-bubble{background:linear-gradient(135deg,#783de0,#6331c6)!important;color:#fff!important;border-bottom-right-radius:7px!important}
-.msg-stamp{color:rgba(255,255,255,.72)!important;font-size:11px!important}
-.chat-compose{position:relative!important;bottom:auto!important;flex:0 0 auto!important;margin:0!important;padding:11px 0 calc(10px + env(safe-area-inset-bottom,0px))!important;gap:8px!important;background:#050506!important;border-top:1px solid #29292f!important}
-.chat-compose textarea#msg{display:block!important;flex:1 1 auto!important;min-width:0!important;width:100%!important;min-height:46px!important;max-height:112px!important;resize:none!important;box-sizing:border-box!important;border:1px solid #393940!important;border-radius:24px!important;padding:12px 16px!important;background:#19191f!important;color:#fff!important;font-size:16px!important;line-height:1.35!important;box-shadow:none!important}
-.chat-compose textarea#msg::placeholder{color:#92929d!important}
-.chat-tool{width:46px!important;height:46px!important;min-width:46px!important;border-radius:50%!important;background:#19171f!important;border:1px solid #393044!important;color:#c9adff!important}
-.chat-send{width:48px!important;height:48px!important;min-width:48px!important;border-radius:50%!important;background:#783de0!important;color:#fff!important}
-.chat-send svg{display:block!important}
-@media(min-width:700px){
- .messages-home{padding-left:clamp(24px,5vw,72px)!important;padding-right:clamp(24px,5vw,72px)!important}
- .chat-page{padding-left:clamp(24px,5vw,72px)!important;padding-right:clamp(24px,5vw,72px)!important}
- .chat{max-width:1100px;margin-left:auto!important;margin-right:auto!important}
- .chat-compose{width:100%;max-width:1100px;margin-left:auto!important;margin-right:auto!important}
-}
-@media(max-width:600px){
- .messages-home{padding:calc(12px + env(safe-area-inset-top,0px)) 14px calc(18px + env(safe-area-inset-bottom,0px))!important}
- .msg-conversation{min-height:84px!important}
- .msg-avatar{width:54px!important;height:54px!important;flex-basis:54px!important}
- .chat-page{padding-left:12px!important;padding-right:12px!important}
- .chat{padding:16px 1px 12px!important}
- .msg-bubble{max-width:84%!important}
- .chat-compose{gap:6px!important}
- .chat-tool{width:42px!important;height:42px!important;min-width:42px!important}
- .chat-send{width:46px!important;height:46px!important;min-width:46px!important}
-}
-html.vantoqe-keyboard-open body:has(.messages-home) #view,
-html.vantoqe-keyboard-open body:has(.chat-page) #view{height:var(--vantoqe-vv-height)!important}
-html.vantoqe-keyboard-open body:has(.chat-page) .chat-page{height:100%!important;max-height:100%!important}
-</style>
+
+
 </head>
 <body>
 <div id="app-loader" role="status" aria-label="Loading Vantoqe"><div class="loader-mark"><img id="app-loader-icon" alt="Vantoqe"><span class="loader-orbit" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
@@ -914,7 +712,7 @@ async function vantoqeProfileId(handle){if(!sb||!handle)return null;if(handle===
 function vantoqeSafetyModal(title,body,buttons){openModal('<h2>'+title+'</h2><p class="sub mt">'+body+'</p><div class="gap mt">'+buttons+'</div>');}
 function vantoqeReportModal(type,id,ownerId){if(!cloudUser||!sb)return toast('Sign in to report content.');const reasons=['Harassment or bullying','Hate or discrimination','Impersonation','Spam','Scam or fraud','Inappropriate content','Threats or dangerous content','Other'];openModal('<h2>Report '+(type==='account'?'account':'content')+'</h2><p class="sub">Your report is private. The account owner is the only person who reviews reports.</p><div class="field mt"><label for="v-report-reason">Reason</label><select id="v-report-reason">'+reasons.map(x=>'<option>'+x+'</option>').join('')+'</select></div><div class="field mt"><label for="v-report-details">Additional details (optional)</label><textarea id="v-report-details" maxlength="1000" placeholder="Tell us what happened"></textarea></div><p id="v-report-error" class="err"></p><button class="btn block" data-act="vantoqeSubmitReport" data-type="'+type+'" data-id="'+id+'" data-owner="'+(ownerId||'')+'">Submit report</button>');}
 async function vantoqeSubmitReport(d){const reason=$('#v-report-reason')?.value,details=$('#v-report-details')?.value.trim()||'',err=$('#v-report-error'),id=d.type==='account'?d.owner:d.id;if(!id){if(err)err.textContent='We could not identify this account or content.';return}const b=$('#modal [data-act="vantoqeSubmitReport"]');if(b){b.disabled=true;b.textContent='Submitting…'}const q=await sb.from('content_reports').insert({reporter_id:cloudUser.id,content_type:d.type,content_id:id,reported_user_id:d.type==='account'?id:(d.owner||null),reason,details}).select('id').single();if(q.error){if(err)err.textContent='Could not submit the report. Please try again.';if(b){b.disabled=false;b.textContent='Submit report'}return}closeModal();toast('Report submitted. Thank you.');}
-async function vantoqeBlockAccount(handle){if(!cloudUser||!sb)return toast('Sign in to block an account.');const target=await vantoqeProfileId(handle);if(!target||target===cloudUser.id)return toast('That account cannot be blocked.');const q=await sb.rpc('vantoqe_block_user',{p_blocked_id:target});if(q.error)return toast('Could not block this account. Please try again.');vantoqeBlockedIds.add(target);S.following.delete(handle);S.posts=(S.posts||[]).filter(x=>x.by!==handle);S.shorts=(S.shorts||[]).filter(x=>x.by!==handle);closeModal();toast('@'+handle+' blocked');await loadCloudPosts();await loadCloudShorts();await loadCloudStories();await loadCloudMessaging();render();}
+async function vantoqeBlockAccount(handle){if(!cloudUser||!sb)return toast('Sign in to block an account.');const target=await vantoqeProfileId(handle);if(!target||target===cloudUser.id)return toast('That account cannot be blocked.');const q=await sb.rpc('vantoqe_block_user',{p_blocked_id:target});if(q.error)return toast('Could not block this account. Please try again.');vantoqeBlockedIds.add(target);S.following.delete(handle);S.posts=(S.posts||[]).filter(x=>x.by!==handle);S.shorts=(S.shorts||[]).filter(x=>x.by!==handle);closeModal();toast('@'+handle+' blocked');await loadCloudPosts();await loadCloudShorts();await loadCloudStories();await loadCloudPresenceProfiles();render();}
 function vantoqeBlockPrompt(handle){if(!cloudUser||!sb)return toast('Sign in to block an account.');vantoqeSafetyModal('Block @'+handle+'?','They will no longer be able to message, follow, or interact with you. You will not see each other’s posts, Shorts, or stories. Existing follow connections will be removed.','<button class="btn block" data-act="vantoqeConfirmBlock" data-id="'+handle+'">Block account</button><button class="btn ghost block" data-act="closeModal">Cancel</button>');}
 async function vantoqeBlockedList(){if(!cloudUser||!sb)return;const q=await sb.from('user_blocks').select('blocked_id').eq('blocker_id',cloudUser.id);if(q.error)return toast('Could not load blocked accounts.');const ids=(q.data||[]).map(x=>x.blocked_id),p=ids.length?await sb.from('profiles').select('id,username,display_name').in('id',ids):{data:[]};openModal('<h2>Blocked accounts</h2><p class="sub">Only you can see this list.</p><div class="gap mt">'+((p.data||[]).map(x=>'<div class="row between"><span><b>@'+x.username+'</b><small class="sub">'+(x.display_name||'')+'</small></span><button class="btn sm ghost" data-act="vantoqeUnblock" data-id="'+x.id+'">Unblock</button></div>').join('')||'<p class="sub">You have not blocked anyone.</p>')+'</div>');}
 async function vantoqeFollowRequests(){if(!cloudUser||!sb)return toast('Sign in to view follow requests.');const q=await sb.from('follow_requests').select('requester_id,created_at').eq('target_id',cloudUser.id).eq('status','pending').order('created_at',{ascending:false});if(q.error)return toast('Could not load follow requests.');const ids=(q.data||[]).map(x=>x.requester_id);const p=ids.length?await sb.from('profiles').select('id,username,display_name,avatar_path').in('id',ids):{data:[]};const names=new Map((p.data||[]).map(x=>[x.id,x]));const rows=(q.data||[]).map(x=>{const u=names.get(x.requester_id);return '<div class="row between"><span><b>@'+esc(u?.username||'creator')+'</b><small class="sub">'+esc(u?.display_name||'')+'</small></span><span class="row"><button class="btn sm" data-act="vantoqeDecideFollowRequest" data-id="'+x.requester_id+'" data-accept="true">Accept</button><button class="btn sm ghost" data-act="vantoqeDecideFollowRequest" data-id="'+x.requester_id+'" data-accept="false">Decline</button></span></div>'}).join('');openModal('<h2>Follow requests</h2><p class="sub">Approve people before they can follow your private account.</p><div class="gap mt">'+(rows||'<p class="sub">No pending requests.</p>')+'</div>');}
@@ -930,7 +728,7 @@ async function vantoqeDecideActivityFollowRequest(d){
  render();
 }
 async function vantoqeDecideFollowRequest(d){const accept=d.accept==='true';const q=await sb.rpc('vantoqe_decide_follow_request',{p_requester_id:d.id,p_accept:accept});if(q.error)return toast('Could not update request: '+q.error.message);if(!q.data)return toast('This request is no longer pending.');toast(accept?'Follow request accepted':'Follow request declined');await vantoqeFollowRequests();}
-async function vantoqeUnblock(d){const q=await sb.from('user_blocks').delete().eq('blocker_id',cloudUser.id).eq('blocked_id',d.id);if(q.error)return toast('Could not unblock this account.');vantoqeBlockedIds.delete(d.id);closeModal();toast('Account unblocked');await loadCloudPosts();await loadCloudShorts();await loadCloudStories();await loadCloudMessaging();render();}
+async function vantoqeUnblock(d){const q=await sb.from('user_blocks').delete().eq('blocker_id',cloudUser.id).eq('blocked_id',d.id);if(q.error)return toast('Could not unblock this account.');vantoqeBlockedIds.delete(d.id);closeModal();toast('Account unblocked');await loadCloudPosts();await loadCloudShorts();await loadCloudStories();await loadCloudPresenceProfiles();render();}
 async function vantoqeModerationQueue(){return vantoqeOpenModeration();}
 async function vantoqeReportStatus(d){return vantoqeModerationReportUpdate(d);}
 let vantoqeModerationData=null,vantoqeModerationTab='overview',vantoqeRestriction=null;
@@ -1237,9 +1035,9 @@ function render(){renderInner();scheduleSave()}
 function renderInner(){
   if(S.route.name==='accessRestricted'){document.body.classList.remove('activity-route','messaging-fullscreen');$('#app').classList.remove('messaging-fullscreen');$('#view').classList.remove('messaging-view');$('#top').style.display='none';$('#nav').style.display='none';$('#view').innerHTML=vAccessRestricted();return}
   if(S.auth){document.body.classList.remove('activity-route','messaging-fullscreen');$('#app').classList.remove('messaging-fullscreen');$('#view').classList.remove('messaging-view');$('#top').style.display='none';$('#nav').style.display='none';$('#view').innerHTML=vAuth();return}
-  const r=S.route,isMessaging=['messages','newMessage','thread'].includes(r.name);
-  document.body.classList.toggle('activity-route',r.name==='activity');document.body.classList.toggle('messaging-fullscreen',isMessaging);$('#app').classList.toggle('messaging-fullscreen',isMessaging);$('#view').classList.toggle('messaging-view',isMessaging);
-  $('#top').style.display=isMessaging?'none':'';$('#nav').style.display=isMessaging?'none':'';let h='';
+  const r=S.route;
+  document.body.classList.toggle('activity-route',r.name==='activity');document.body.classList.remove('messaging-fullscreen');$('#app').classList.remove('messaging-fullscreen');$('#view').classList.remove('messaging-view');
+  $('#top').style.display='';$('#nav').style.display='';let h='';
   if(r.name==='home')h=vHome();
   else if(r.name==='explore')h=vExplore();
   else if(r.name==='calls')h=vCalls();
@@ -1248,9 +1046,7 @@ function renderInner(){
   else if(r.name==='activity')h=vActivity();
   else if(r.name==='notification')h=vNotification(r.id);
   else if(r.name==='notificationSettings')h=vNotificationSettings();
-  else if(r.name==='messages')h=vMessages();
-  else if(r.name==='newMessage')h=vNewMessage();
-  else if(r.name==='thread')h=vThread(r.id);
+  else if(r.name==='messages')h='';
   else if(r.name==='creator')h=vProfile(person(r.id));
   else if(r.name==='profile')h=vProfile(ME);
   else if(r.name==='settings')h=vSettings();
@@ -2223,410 +2019,33 @@ function vNotification(id){
  return `<button class="back" data-act="back">${ic('back',20)}Activity</button><h1 class="h1 mt">Activity details</h1>${actor}<p class="sub mt">${esc(n.ago==='now'?'Just now':n.ago+' ago')}</p>${detail}`;
 }
 
-let cloudThreads=[],cloudPeople=[],cloudMsgSearchResults=[],cloudMessageProfiles=new Map(),cloudOnline=new Set(),cloudActivityRelations=new Map(),cloudMessagingChannel=null,cloudPresenceChannel=null,msgSearchTimer=null,messageRealtimeTimer=null,activeMessageLoad=null;
-function messageUUID(){return crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)})}
+let cloudPresenceProfiles=new Map(),cloudOnline=new Set(),cloudActivityRelations=new Map(),cloudPresenceChannel=null;
 function canShowActiveStatus(userId){
  if(S.privacy?.activity===false)return false;
- const p=cloudMessageProfiles.get(userId);if(!p||p.showActivity===false)return false;
+ const p=cloudPresenceProfiles.get(userId);if(!p||p.showActivity===false)return false;
  const audience=p.activityVisibility||'Everyone',rel=cloudActivityRelations.get(userId)||{iFollow:false,followsMe:false};
  if(audience==='No one')return false;
  if(audience==='People I follow')return !!rel.followsMe;
  if(audience==='Mutual followers')return !!(rel.iFollow&&rel.followsMe);
  return true;
 }
-function messageProfile(row){
- const url=row.avatar_path?sb.storage.from('vantoqe-avatars').getPublicUrl(row.avatar_path).data.publicUrl:null;
- const p={id:row.id,h:row.username,n:row.display_name||row.username,img:url,av:null,showActivity:row.show_activity!==false,activityVisibility:row.activity_visibility||'Everyone',online:false};
- cloudMessageProfiles.set(row.id,p);p.online=canShowActiveStatus(row.id)&&cloudOnline.has(row.id);return p;
+async function loadCloudPresenceProfiles(){
+ if(!cloudUser||!sb){cloudPresenceProfiles=new Map();cloudActivityRelations=new Map();return}
+ const q=await sb.from('follows').select('follower_id,following_id').or('follower_id.eq.'+cloudUser.id+',following_id.eq.'+cloudUser.id);
+ if(q.error){console.warn('Active-status relationships failed',q.error.message);return}
+ cloudActivityRelations=new Map();const ids=new Set();
+ (q.data||[]).forEach(r=>{const peerId=r.follower_id===cloudUser.id?r.following_id:r.follower_id;if(peerId===cloudUser.id)return;ids.add(peerId);const rel=cloudActivityRelations.get(peerId)||{iFollow:false,followsMe:false};if(r.follower_id===cloudUser.id)rel.iFollow=true;if(r.following_id===cloudUser.id)rel.followsMe=true;cloudActivityRelations.set(peerId,rel)});
+ const profiles=ids.size?await sb.from('profiles').select('id,show_activity,activity_visibility').in('id',[...ids]):{data:[],error:null};
+ if(profiles.error){console.warn('Active-status profiles failed',profiles.error.message);return}
+ cloudPresenceProfiles=new Map((profiles.data||[]).map(p=>[p.id,{showActivity:p.show_activity!==false,activityVisibility:p.activity_visibility||'Everyone',online:false}]));
 }
-function messageProfileForId(id){return cloudMessageProfiles.get(id)||{id:id,h:'creator',n:'Creator',img:null,av:null,online:false}}
-function formatMessageTime(value){
- if(!value)return '';
- const d=new Date(value),now=new Date(),same=d.toDateString()===now.toDateString();
- if(same)return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
- const y=new Date(now);y.setDate(now.getDate()-1);
- if(d.toDateString()===y.toDateString())return 'Yesterday';
- if(now-d<7*86400000)return d.toLocaleDateString([],{weekday:'short'});
- return d.toLocaleDateString([],{month:'short',day:'numeric'});
-}
-function formatMessageDuration(value){const n=Math.max(0,Math.floor(Number(value)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
-function messagePreview(m){
- if(!m)return 'Start a conversation';
- if(m.message_type==='image')return 'Sent a photo';
- if(m.message_type==='video')return 'Sent a video';
- if(m.message_type==='audio')return 'Voice message · '+(Number(m.duration_seconds||0)?formatMessageDuration(m.duration_seconds):'Audio');
- if(m.message_type==='collaboration')return 'Collaboration invitation';
- return String(m.body||'').slice(0,90);
-}
-function messageAvatar(p,s=52){
- if(p?.img)return '<span class="av msg-profile-image" style="width:'+s+'px;height:'+s+'px"><img src="'+esc(p.img)+'" alt="" loading="lazy" onerror="this.parentElement.classList.add(\'msg-avatar-failed\');this.remove()"></span>';
- return avatar(p,s);
-}
-function messageRow(p,t){
- const m=t?.lastMessage,preview=messagePreview(m),time=formatMessageTime(m?.created_at||t?.updated_at);
- return '<button class="msg-conversation" data-act="openMessage" data-kind="'+(t?'conversation':'person')+'" data-id="'+esc(t?t.id:p.h)+'">'+
-  '<span class="msg-avatar">'+messageAvatar(p,52)+(p.online?'<i class="msg-online"></i>':'')+'</span>'+
-  '<span class="msg-copy"><span class="msg-name">@'+esc(p.h)+'</span><span class="msg-preview">'+esc(preview)+'</span></span>'+
-  '<span class="msg-meta"><time>'+esc(time)+'</time>'+(t?.unreadCount?'<i class="msg-unread"></i>':'')+'</span></button>';
-}
-function updateMessageSearchResults(){
- const el=$('#msg-results');if(!el)return;
- const q=(S.route.name==='newMessage'?S.newMsgSearch:S.msgSearch||'').toLowerCase().trim();
- if(S.route.name==='newMessage'){
-  const people=(q?cloudMsgSearchResults:cloudPeople).filter(p=>p&&p.id!==cloudUser?.id&&(!q||(p.h+' '+p.n).toLowerCase().includes(q)));
-  el.innerHTML=people.length?people.map(p=>messageRow(p,null)).join(''):'<div class="msg-empty"><b>No people found</b><span>Try another username.</span></div>';
-  return;
- }
- let rows=cloudThreads.map(t=>({p:t.peer||messageProfileForId(t.peer_id),t}));
- if(q)rows=rows.filter(x=>((x.p.h+' '+x.p.n+' '+messagePreview(x.t.lastMessage)).toLowerCase().includes(q)));
- const used=new Set(rows.map(x=>x.p?.id));
- if(q){rows=rows.filter(x=>((x.p.h+' '+x.p.n+' '+messagePreview(x.t?.lastMessage)).toLowerCase().includes(q)));cloudMsgSearchResults.forEach(p=>{if(!used.has(p.id)&&((p.h+' '+p.n).toLowerCase().includes(q)))rows.push({p,t:null})})}
- else cloudPeople.forEach(p=>{if(!used.has(p.id))rows.push({p,t:null})});
- rows=rows.filter(x=>x.p).sort((a,b)=>a.t&&b.t?new Date(b.t.updated_at)-new Date(a.t.updated_at):a.t?-1:b.t?1:a.p.n.localeCompare(b.p.n));
- el.innerHTML=rows.length?rows.map(x=>messageRow(x.p,x.t)).join(''):'<div class="msg-empty"><div class="msg-empty-icon">'+ic('mail',28)+'</div><b>No conversations yet</b><span>Start a conversation with a creator.</span><button class="btn" data-act="newMessage">New message</button></div>';
-}
-async function searchCloudMessagePeople(query){
- if(!cloudUser||!query.trim()){cloudMsgSearchResults=[];updateMessageSearchResults();return}
- const q=query.trim().replace(/[^a-zA-Z0-9 _-]/g,'').slice(0,40);
- if(!q){cloudMsgSearchResults=[];updateMessageSearchResults();return}
- const r=await sb.from('profiles').select('id,username,display_name,avatar_path').or('username.ilike.%'+q+'%,display_name.ilike.%'+q+'%').neq('id',cloudUser.id).order('username').limit(24);
- if(r.error){console.warn('Message people search failed',r.error.message);cloudMsgSearchResults=[];updateMessageSearchResults();return}
- (r.data||[]).filter(p=>!vantoqeBlockedIds.has(p.id)).forEach(p=>cloudMessageProfiles.set(p.id,messageProfile(p)));
- cloudMsgSearchResults=(r.data||[]).filter(p=>!vantoqeBlockedIds.has(p.id)).map(p=>messageProfile(p));
- updateMessageSearchResults();
-}
-async function loadCloudMessaging(){
- if(!cloudUser||!sb){cloudThreads=[];cloudPeople=[];return}
- const mine=await sb.from('conversation_members').select('conversation_id').eq('user_id',cloudUser.id);
- if(mine.error){console.warn('Conversation list failed',mine.error.message);return}
- const ids=[...new Set((mine.data||[]).map(x=>x.conversation_id))];
- const [follows,conversations]=await Promise.all([
-  sb.from('follows').select('follower_id,following_id').or('follower_id.eq.'+cloudUser.id+',following_id.eq.'+cloudUser.id),
-  ids.length?sb.from('conversations').select('id,updated_at,direct_key').in('id',ids).order('updated_at',{ascending:false}):Promise.resolve({data:[],error:null})
- ]);
- if(follows.error)console.warn('Messaging connections failed',follows.error.message);
- if(conversations.error)console.warn('Conversations failed',conversations.error.message);
- const members=ids.length?await sb.from('conversation_members').select('conversation_id,user_id').in('conversation_id',ids):{data:[],error:null};
- const messages=ids.length?await sb.from('messages').select('id,conversation_id,sender_id,body,message_type,attachment_path,attachment_mime,duration_seconds,created_at,read_at,delivered_at,pinned_at,client_nonce,collaboration_request_id').eq('moderation_hidden',false).in('conversation_id',ids).order('created_at',{ascending:false}).limit(500):{data:[],error:null};
- const messageIds=(messages.data||[]).map(m=>m.id);
- const read=messageIds.length?await sb.from('message_reads').select('message_id').eq('user_id',cloudUser.id).in('message_id',messageIds):{data:[],error:null};
- const profileIds=new Set();
- (members.data||[]).forEach(m=>{if(m.user_id!==cloudUser.id)profileIds.add(m.user_id)});
- (follows.data||[]).forEach(x=>{const id=x.follower_id===cloudUser.id?x.following_id:x.follower_id;if(id!==cloudUser.id)profileIds.add(id)});
- cloudActivityRelations=new Map();
- (follows.data||[]).forEach(r=>{const peerId=r.follower_id===cloudUser.id?r.following_id:r.follower_id;const rel=cloudActivityRelations.get(peerId)||{iFollow:false,followsMe:false};if(r.follower_id===cloudUser.id)rel.iFollow=true;if(r.following_id===cloudUser.id)rel.followsMe=true;cloudActivityRelations.set(peerId,rel)});
- const profiles=profileIds.size?await sb.from('profiles').select('id,username,display_name,avatar_path,show_activity,activity_visibility').in('id',[...profileIds]):{data:[],error:null};
- if(profiles.error)console.warn('Messaging profiles failed',profiles.error.message);
- cloudMessageProfiles=new Map();
- (profiles.data||[]).forEach(p=>cloudMessageProfiles.set(p.id,messageProfile(p)));
- const readIds=new Set((read.data||[]).map(x=>x.message_id));
- const msgByConv=new Map();
- (messages.data||[]).forEach(m=>{if(!msgByConv.has(m.conversation_id))msgByConv.set(m.conversation_id,[]);msgByConv.get(m.conversation_id).push(m)});
- const memberByConv=new Map();
- (members.data||[]).forEach(m=>{if(!memberByConv.has(m.conversation_id))memberByConv.set(m.conversation_id,[]);memberByConv.get(m.conversation_id).push(m.user_id)});
- cloudThreads=(conversations.data||[]).map(c=>{
-  const participantIds=(memberByConv.get(c.id)||[]).filter(x=>x!==cloudUser.id);
-  const peerId=participantIds[0],list=msgByConv.get(c.id)||[],lastMessage=list[0]||null;
-  return {id:c.id,updated_at:c.updated_at,peer_id:peerId,participantIds,messages:[],lastMessage,unreadCount:list.filter(m=>m.sender_id!==cloudUser.id&&!readIds.has(m.id)).length};
- });
- const followed=(follows.data||[]).map(x=>x.follower_id===cloudUser.id?x.following_id:x.follower_id);
- const unique=[...new Set([...profileIds,...followed])].filter(id=>id!==cloudUser.id);
- cloudPeople=unique.map(id=>cloudMessageProfiles.get(id)).filter(Boolean);
- cloudThreads.forEach(t=>{t.peer=messageProfileForId(t.peer_id)});
- cloudPeople.sort((a,b)=>a.n.localeCompare(b.n));
- cloudThreads.sort((a,b)=>new Date(b.updated_at||0)-new Date(a.updated_at||0));
-}
-async function loadCloudConversation(conversationId){
- if(!cloudUser||!conversationId)return;
- if(activeMessageLoad===conversationId)return;
- activeMessageLoad=conversationId;
- try{
-  const r=await sb.from('messages').select('id,conversation_id,sender_id,body,message_type,attachment_path,attachment_mime,duration_seconds,created_at,read_at,delivered_at,pinned_at,client_nonce,collaboration_request_id').eq('moderation_hidden',false).eq('conversation_id',conversationId).order('created_at',{ascending:false}).limit(50);
-  if(r.error)throw r.error;
-  const rows=(r.data||[]).reverse(),paths=rows.filter(x=>x.attachment_path).map(x=>x.attachment_path);
-  const urls=paths.length?await sb.storage.from('vantoqe-messages').createSignedUrls(paths,3600):{data:[],error:null};
-  if(urls.error)console.warn('Message attachment URLs could not be refreshed',urls.error.message);
-  const urlMap=new Map((urls.data||[]).filter(x=>x.signedUrl).map(x=>[x.path,x.signedUrl]));
-  const collabIds=rows.map(x=>x.collaboration_request_id).filter(Boolean);
-  const collabs=collabIds.length?await sb.from('collaboration_requests').select('id,title,message,status,sender_id,recipient_id').in('id',collabIds):{data:[]};
-  const collabMap=new Map((collabs.data||[]).map(x=>[x.id,x]));
-  const readRows=rows.length?await sb.from('message_reads').select('message_id,user_id').in('message_id',rows.map(x=>x.id)):{data:[]};
-  const reactionRows=rows.length?await sb.from('message_reactions').select('message_id,user_id,emoji').in('message_id',rows.map(x=>x.id)):{data:[]};
-  const pinRows=rows.length?await sb.from('message_pins').select('message_id').eq('user_id',cloudUser.id).in('message_id',rows.map(x=>x.id)):{data:[]};
-  const pinnedIds=new Set((pinRows.data||[]).map(x=>x.message_id));
-  const thread=cloudThreads.find(x=>x.id===conversationId);
-  const peerId=thread?.peer_id||thread?.participantIds?.[0];
-  const readByOther=new Set((readRows.data||[]).filter(x=>x.user_id===peerId).map(x=>x.message_id));
-  const mapped=rows.map(m=>({...m,attachment_url:urlMap.get(m.attachment_path)||null,readByOther:readByOther.has(m.id),reactions:(reactionRows.data||[]).filter(r=>r.message_id===m.id).reduce((a,r)=>{const x=a.find(v=>v.emoji===r.emoji);if(x)x.count++;else a.push({emoji:r.emoji,count:1,own:r.user_id===cloudUser.id});return a},[]),pinnedByMe:pinnedIds.has(m.id),collaboration:collabMap.get(m.collaboration_request_id)||null}));
-  if(thread){thread.messages=mapped;thread.lastMessage=mapped[mapped.length-1]||thread.lastMessage;thread.unreadCount=0;thread.hasMore=rows.length===50;thread.oldest= mapped[0]?.created_at||null}
-  const incoming=mapped.filter(m=>m.sender_id!==cloudUser.id&&!readRows.data?.some(r=>r.message_id===m.id&&r.user_id===cloudUser.id));
-  if(incoming.length){
-   const receipts=incoming.map(m=>({message_id:m.id,user_id:cloudUser.id,read_at:new Date().toISOString()}));
-   const mark=await sb.from('message_reads').upsert(receipts,{onConflict:'message_id,user_id'});
-   if(mark.error)console.warn('Read receipts failed',mark.error.message);
-   else if(thread)thread.unreadCount=0;
-  }
-  await sb.from('notifications').update({is_read:true}).eq('recipient_id',cloudUser.id).eq('target_type','conversation').eq('target_id',conversationId).eq('notification_type','message');
- }catch(e){console.warn('Could not load messages',e.message||e);toast('Could not load this conversation. Please try again.')}
- finally{activeMessageLoad=null}
-}
-
-async function loadOlderCloudMessages(conversationId,container){
- const thread=cloudThreads.find(x=>x.id===conversationId);
- if(!thread||!thread.hasMore||thread.loadingOlder||!thread.oldest)return;
- thread.loadingOlder=true;
- const oldHeight=container?.scrollHeight||0,oldTop=container?.scrollTop||0;
- try{
-  const r=await sb.from('messages').select('id,conversation_id,sender_id,body,message_type,attachment_path,attachment_mime,duration_seconds,created_at,read_at,delivered_at,pinned_at,client_nonce,collaboration_request_id').eq('moderation_hidden',false).eq('conversation_id',conversationId).lt('created_at',thread.oldest).order('created_at',{ascending:false}).limit(50);
-  if(r.error)throw r.error;
-  const rows=(r.data||[]).reverse();
-  if(!rows.length){thread.hasMore=false;return}
-  const paths=rows.filter(x=>x.attachment_path).map(x=>x.attachment_path);
-  const urls=paths.length?await sb.storage.from('vantoqe-messages').createSignedUrls(paths,3600):{data:[],error:null};
-  if(urls.error)console.warn('Message attachment URLs could not be refreshed',urls.error.message);
-  const urlMap=new Map((urls.data||[]).filter(x=>x.signedUrl).map(x=>[x.path,x.signedUrl]));
-  const collabIds=rows.map(x=>x.collaboration_request_id).filter(Boolean);
-  const collabs=collabIds.length?await sb.from('collaboration_requests').select('id,title,message,status,sender_id,recipient_id').in('id',collabIds):{data:[]};
-  const collabMap=new Map((collabs.data||[]).map(x=>[x.id,x]));
-  const reads=rows.length?await sb.from('message_reads').select('message_id,user_id').in('message_id',rows.map(x=>x.id)):{data:[]};
-  const readSet=new Set((reads.data||[]).filter(x=>x.user_id===thread.peer_id).map(x=>x.message_id));
-  const mapped=rows.map(m=>({...m,attachment_url:urlMap.get(m.attachment_path)||null,readByOther:readSet.has(m.id),collaboration:collabMap.get(m.collaboration_request_id)||null}));
-  thread.messages=[...mapped,...thread.messages];thread.oldest=mapped[0]?.created_at||thread.oldest;thread.hasMore=rows.length===50;
-  const unread=mapped.filter(m=>m.sender_id!==cloudUser.id&&!reads.data?.some(x=>x.message_id===m.id&&x.user_id===cloudUser.id));
-  if(unread.length)await sb.from('message_reads').upsert(unread.map(m=>({message_id:m.id,user_id:cloudUser.id})),{onConflict:'message_id,user_id'});
-  render();
-  setTimeout(()=>{const c=$('.chat');if(c)c.scrollTop=oldTop+(c.scrollHeight-oldHeight)},20);
- }catch(e){console.warn('Could not load older messages',e.message||e);toast('Could not load earlier messages.')}
- finally{thread.loadingOlder=false}
-}
-
-async function ensureCloudConversation(handle){
- if(!cloudUser||!sb){promptJoin('send messages');return null}
- const username=String(handle||'').trim().replace(/^@/,'').toLowerCase();
- if(!username){toast('Choose a creator to message.');return null}
- const profile=await sb.from('profiles').select('id,username,display_name,avatar_path,show_activity,activity_visibility').eq('username',username).maybeSingle();
- if(profile.error){console.warn('Message recipient lookup failed',profile.error.message);toast('Could not find that creator right now. Please try again.');return null}
- if(!profile.data){toast('That creator could not be found.');return null}
- if(profile.data.id===cloudUser.id){toast('You cannot message your own account.');return null}
- cloudMessageProfiles.set(profile.data.id,messageProfile(profile.data));
- const created=await sb.rpc('ensure_direct_conversation',{p_recipient_id:profile.data.id});
- if(created.error||!created.data){
-  console.warn('Atomic conversation creation failed',created.error?.message||'No conversation ID returned');
-  const message=created.error?.message||'Could not start this conversation.';
-  toast(/only receives messages from followers|not allowed|permission/i.test(message)?'This creator only receives messages from followers.':'Could not start the conversation. Please try again.');
-  return null;
- }
- const conversationId=created.data;
- await loadCloudMessaging();
- let thread=cloudThreads.find(x=>x.id===conversationId);
- if(!thread){
-  thread={id:conversationId,updated_at:new Date().toISOString(),peer_id:profile.data.id,participantIds:[profile.data.id],peer:messageProfile(profile.data),messages:[],lastMessage:null,unreadCount:0};
-  cloudThreads=[thread,...cloudThreads];
- }else{
-  thread.peer=messageProfile(profile.data);
-  thread.peer_id=profile.data.id;
-  thread.participantIds=[cloudUser.id,profile.data.id];
- }
- return conversationId;
-}
-async function openCloudConversationPage(conversationId){
- if(!cloudUser||!sb){promptJoin('send messages');return}
- if(!cloudThreads.some(t=>t.id===conversationId))await loadCloudMessaging();
- if(!cloudThreads.some(t=>t.id===conversationId)){
-  toast('This conversation is no longer available. Refresh Messages and try again.');
-  if(S.route.name!=='messages')go({name:'messages'},false);
-  return;
- }
- go({name:'thread',id:conversationId},true);
- await loadCloudConversation(conversationId);
- render();
- setTimeout(()=>{const c=$('.chat');if(c)c.scrollTop=c.scrollHeight},30);
-}
-async function sendCloudMessage(conversationId,body,type='text',extra={}){
- if(!cloudUser||!conversationId)return;
- const textBody=String(body||'').trim();
- if(!textBody&&type==='text')return;
- const {skipOptimistic,...messageExtra}=extra;
- const nonce=messageExtra.client_nonce||messageUUID();
- const thread=cloudThreads.find(t=>t.id===conversationId);
- const optimisticId='pending-'+nonce;
- if(!skipOptimistic&&thread){
-  const optimistic={id:optimisticId,conversation_id:conversationId,sender_id:cloudUser.id,body:textBody,message_type:type,created_at:new Date().toISOString(),pendingSend:true,attachment_url:messageExtra.preview_url||null};
-  thread.messages=thread.messages||[];thread.messages.push(optimistic);
-  if(S.route.name==='thread'&&S.route.id===conversationId){const chat=$('.chat');if(chat){chat.insertAdjacentHTML('beforeend',messageBubble(optimistic,thread.peer_id));chat.scrollTop=chat.scrollHeight}}
- }
- delete messageExtra.preview_url;
- const payload={conversation_id:conversationId,sender_id:cloudUser.id,body:textBody||({image:'Photo',video:'Video',audio:'Voice message',collaboration:'Collaboration invitation'}[type]||'Attachment'),message_type:type,client_nonce:nonce,delivered_at:new Date().toISOString(),...messageExtra};
- let result=await sb.from('messages').insert(payload).select('*').single();
- if(result.error&&result.error.code==='23505')result=await sb.from('messages').select('*').eq('sender_id',cloudUser.id).eq('client_nonce',nonce).single();
- if(result.error){if(thread)thread.messages=(thread.messages||[]).filter(m=>m.id!==optimisticId);if(S.route.name==='thread'&&S.route.id===conversationId){render()}toast('Message could not be sent. Please retry.');return false}
- // The database message trigger creates the recipient notification exactly once.
- await loadCloudMessaging();
- await loadCloudConversation(conversationId);
- if(S.route.name==='thread'&&S.route.id===conversationId){render();setTimeout(()=>{const c=$('.chat');if(c)c.scrollTop=c.scrollHeight},20)}
- return true;
-}
-async function sendCloudAttachment(conversationId,file,type){
- if(!cloudUser||!file||!conversationId||!sb)return false;
- const limits={image:15*1024*1024,video:50*1024*1024,audio:8*1024*1024};
- if(file.size>(limits[type]||15*1024*1024)){toast('That file is too large. Please choose a smaller file.');return false}
- const allowed=type==='image'?file.type.startsWith('image/'):type==='video'?['video/mp4','video/webm','video/quicktime'].includes(file.type):file.type.startsWith('audio/');
- if(!allowed){toast('This file type is not supported.');return false}
- const ext=(file.name||'').split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8)||(type==='audio'?'webm':type==='video'?'mp4':'jpg');
- const nonce=messageUUID(),path=conversationId+'/'+cloudUser.id+'/'+nonce+'.'+ext;
- const thread=cloudThreads.find(t=>t.id===conversationId),previewUrl=URL.createObjectURL(file),pendingId='pending-'+nonce;
- let uploadedPath=false;
- if(thread){const pending={id:pendingId,conversation_id:conversationId,sender_id:cloudUser.id,body:type==='image'?'Photo':type==='video'?'Video':'Voice message',message_type:type,attachment_url:previewUrl,created_at:new Date().toISOString(),pendingSend:true};thread.messages=thread.messages||[];thread.messages.push(pending);if(S.route.name==='thread'&&S.route.id===conversationId){const chat=$('.chat');if(chat){chat.insertAdjacentHTML('beforeend',messageBubble(pending,thread.peer_id));chat.scrollTop=chat.scrollHeight}}}
- try{
-  const uploaded=await sb.storage.from('vantoqe-messages').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false,cacheControl:'3600'});
-  if(uploaded.error)throw uploaded.error;
-  uploadedPath=true;
-  const duration=type==='audio'?Math.max(1,Math.round(Number(file.duration)||0)):null;
-  const ok=await sendCloudMessage(conversationId,type==='image'?'Photo':type==='video'?'Video':'Voice message',type,{attachment_path:path,attachment_mime:file.type||null,duration_seconds:duration,client_nonce:nonce,skipOptimistic:true});
-  if(!ok){await sb.storage.from('vantoqe-messages').remove([path]);if(thread)thread.messages=(thread.messages||[]).filter(m=>m.id!==pendingId);return false}
-  return true;
- }catch(err){
-  if(uploadedPath)await sb.storage.from('vantoqe-messages').remove([path]).catch(()=>{});
-  if(thread)thread.messages=(thread.messages||[]).filter(m=>m.id!==pendingId);
-  if(S.route.name==='thread'&&S.route.id===conversationId)render();
-  console.error('Message attachment delivery failed',err);
-  toast('Upload failed. Check your connection and try again.');
-  return false;
- }finally{URL.revokeObjectURL(previewUrl)}
-}
-function vMessages(){
- const threads=cloudThreads.slice().sort((a,b)=>new Date(b.updated_at||0)-new Date(a.updated_at||0));
- const active=cloudPeople.filter(p=>p&&p.id!==cloudUser?.id&&p.online).slice(0,16);
- return '<section class="messages-home messages-fullscreen"><header class="messages-heading"><div class="messages-heading-copy"><small class="message-eyebrow">VANTOQE / CONNECT</small><h1>Messages</h1><p>Your creative conversations, all in one place.</p></div><button class="msg-compose-new" data-act="newMessage" aria-label="New message">'+ic('pencil',22)+'</button></header>'+
- '<label class="msg-search"><span>'+ic('search',19)+'</span><input id="message-search" value="'+esc(S.msgSearch||'')+'" placeholder="Search conversations or creators..." autocomplete="off" aria-label="Search conversations"></label>'+
- (active.length?'<section class="message-active-section"><div class="message-section-title"><b>Active creators</b><small>ONLINE NOW</small></div><div class="message-active-row">'+active.map(p=>'<button class="message-active-person" data-act="openMessage" data-kind="person" data-id="'+esc(p.h)+'">'+messageAvatar(p,58)+'<span>@'+esc(p.h)+'</span></button>').join('')+'</div></section>':'')+
- '<section class="message-conversation-section"><div class="message-section-title"><b>Recent conversations</b><small>'+threads.length+' '+(threads.length===1?'CHAT':'CHATS')+'</small></div><div class="msg-list" id="msg-results">'+(threads.length?threads.map(t=>messageRow(t.peer||messageProfileForId(t.peer_id),t)).join(''):'<div class="msg-empty"><div class="msg-empty-icon">'+ic('mail',28)+'</div><b>No conversations yet</b><span>Find a creator and start a conversation.</span><button class="btn" data-act="newMessage">Start a conversation</button></div>')+'</div></section></section>';
-}
-function vNewMessage(){
- const q=(S.newMsgSearch||'').toLowerCase().trim();
- let people=q?cloudMsgSearchResults:cloudPeople;
- people=people.filter(p=>p&&p.id!==cloudUser?.id&&(!q||(p.h+' '+p.n).toLowerCase().includes(q)));
- return '<section class="messages-home messages-fullscreen new-message-page"><header class="messages-heading"><button class="msg-back" data-act="backMessages" aria-label="Back to messages">'+ic('back',21)+'</button><h1>New message</h1></header>'+
- '<label class="msg-search"><span>'+ic('search',19)+'</span><input id="new-message-search" value="'+esc(S.newMsgSearch||'')+'" placeholder="Search people..." autocomplete="off" aria-label="Search people"></label>'+
- '<div class="msg-list" id="msg-results">'+(people.length?people.map(p=>messageRow(p,null)).join(''):'<div class="msg-empty"><b>No people found</b><span>Try another username.</span></div>')+'</div></section>';
-}
-function messageBubble(m,peerId){
- const own=m.sender_id===cloudUser?.id,cls=own?'outgoing':'incoming';
- let media='';
- if(m.message_type==='image'&&m.attachment_url)media='<button class="msg-media-open" data-act="viewMessageMedia" data-url="'+esc(m.attachment_url)+'" data-type="image"><img class="message-photo" src="'+esc(m.attachment_url)+'" alt="Photo message"></button>';
- else if(m.message_type==='video'&&m.attachment_url)media='<video class="message-video" controls playsinline preload="metadata" src="'+esc(m.attachment_url)+'"></video>';
- else if(m.message_type==='audio'&&m.attachment_url)media='<audio class="message-audio" controls preload="metadata" src="'+esc(m.attachment_url)+'"></audio>';
- const collab=m.collaboration_request_id&&m.collaboration?'<div class="msg-collab"><b>'+esc(m.collaboration.title||'Collaboration invitation')+'</b><p>'+esc(m.collaboration.message||m.body)+'</p>'+(m.collaboration.status==='pending'&&m.collaboration.recipient_id===cloudUser.id?'<div class="msg-collab-actions"><button data-act="respondCollab" data-status="accepted" data-id="'+m.collaboration.id+'">Accept</button><button data-act="respondCollab" data-status="declined" data-id="'+m.collaboration.id+'">Decline</button></div>':'<small>'+esc(m.collaboration.status||'Pending')+'</small>')+'</div>':'';
- const reactions=(m.reactions||[]).length?'<div class="msg-reactions">'+m.reactions.map(r=>'<span>'+esc(r.emoji)+' <small>'+r.count+'</small></span>').join('')+'</div>':'';
- return '<div class="msg-line '+cls+'"><div class="msg-bubble" data-lp="msg" data-id="'+esc(m.id)+'" data-conversation-id="'+esc(m.conversation_id)+'" data-sender-id="'+esc(m.sender_id)+'" data-message-type="'+esc(m.message_type||'text')+'" data-copy="'+esc(m.body||'')+'" data-pinned="'+(m.pinnedByMe?'1':'0')+'"'+(own?' data-lp-own="1"':'')+'>'+(m.message_type==='text'?((String(m.body||'').startsWith('https://')||String(m.body||'').startsWith('http://'))?'<a class="msg-link" href="'+esc(m.body)+'" target="_blank" rel="noopener noreferrer">'+esc(m.body)+'</a>':'<div class="msg-text">'+esc(m.body)+'</div>'):'')+media+collab+(m.pinnedByMe?'<div class="msg-pinned">Pinned</div>':'')+'<div class="msg-stamp">'+formatMessageTime(m.created_at)+(own?'<span class="'+(m.pendingSend?'msg-sending':'msg-delivery')+'">'+(m.pendingSend?'Sending…':m.readByOther?'<span class="msg-seen">Seen</span>':'✓')+'</span>':'')+'</div>'+reactions+'</div></div>';
-}
-function openCloudMessageMenu(d){
- const msg=cloudThreads.flatMap(t=>t.messages||[]).find(m=>String(m.id)===String(d.id));if(!msg)return;
- const own=msg.sender_id===cloudUser?.id,emojis=['❤️','😂','🔥','👏','😮','👍'];
- const preview=msg.message_type==='text'?esc(msg.body||'Message'):'['+esc(msg.message_type||'Attachment')+']';
- openModal('<div class="msg-context"><div class="msg-context-preview">'+preview+'</div><div class="msg-context-reactions">'+emojis.map(e=>'<button data-act="reactToMessage" data-id="'+esc(msg.id)+'" data-emoji="'+encodeURIComponent(e)+'" aria-label="React '+e+'">'+e+'</button>').join('')+'<button data-act="moreMessageReactions" data-id="'+esc(msg.id)+'" aria-label="More reactions">＋</button></div><div class="msg-context-actions"><button data-act="replyToMessage" data-id="'+esc(msg.id)+'">↪ Reply</button><button data-act="copyCloudMessage" data-id="'+esc(msg.id)+'">▢ Copy</button><button data-act="forwardCloudMessage" data-id="'+esc(msg.id)+'">➤ Forward</button><button data-act="editCloudMessage" data-id="'+esc(msg.id)+'" '+(!own||msg.message_type!=='text'?'disabled':'')+'>✎ Edit message</button><button data-act="pinCloudMessage" data-id="'+esc(msg.id)+'">⌖ '+(msg.pinnedByMe?'Unpin message':'Pin message')+'</button><button class="danger" data-act="deleteCloudMessage" data-id="'+esc(msg.id)+'" '+(!own?'disabled':'')+'>▢ Delete</button></div></div>');
-}
-function moreCloudMessageReactions(d){const choices=['😍','🥰','🙏','🎉','💯','😢','🤔','😎','✨','💜','💙','🤝'];openModal('<h2>More reactions</h2><div class="msg-context-reactions" style="display:grid;grid-template-columns:repeat(6,1fr)">'+choices.map(e=>'<button data-act="reactToMessage" data-id="'+esc(d.id)+'" data-emoji="'+encodeURIComponent(e)+'">'+e+'</button>').join('')+'</div>')}
-async function reactToCloudMessage(d){
- if(!cloudUser||!sb)return;const emoji=decodeURIComponent(d.emoji||'');if(!['❤️','😂','🔥','👏','😮','👍','😍','🥰','🙏','🎉','💯','😢','🤔','😎','✨','💜','💙','🤝'].includes(emoji))return;
- const existing=await sb.from('message_reactions').select('id').eq('message_id',d.id).eq('user_id',cloudUser.id).maybeSingle();if(existing.error)return toast('Could not update reaction.');
- const result=existing.data?await sb.from('message_reactions').delete().eq('message_id',d.id).eq('user_id',cloudUser.id):await sb.from('message_reactions').insert({message_id:d.id,user_id:cloudUser.id,emoji});
- if(result.error)return toast('Could not save reaction.');closeModal();await loadCloudConversation(S.route.id);render();
-}
-function replyToCloudMessage(d){const m=cloudThreads.flatMap(t=>t.messages||[]).find(x=>String(x.id)===String(d.id));closeModal();const input=$('#msg');if(input){input.value=(m?.message_type==='text'?'> '+(m.body||''):'> '+(m?.message_type||'Attachment'))+'\n';input.focus()}}
-function copyCloudMessage(d){const m=cloudThreads.flatMap(t=>t.messages||[]).find(x=>String(x.id)===String(d.id));if(!m)return;const value=m.body||m.attachment_url||'';if(navigator.clipboard?.writeText)navigator.clipboard.writeText(value).then(()=>toast('Copied'),()=>toast('Could not copy message'));else toast('Copy is unavailable');closeModal()}
-function editCloudMessage(d){const m=cloudThreads.flatMap(t=>t.messages||[]).find(x=>String(x.id)===String(d.id));if(!m||m.sender_id!==cloudUser?.id||m.message_type!=='text')return;openModal('<h2>Edit message</h2><div class="field mt"><label for="edit-cloud-message">Message</label><textarea id="edit-cloud-message" maxlength="5000">'+esc(m.body||'')+'</textarea></div><button class="btn block mt" data-act="saveCloudMessage" data-id="'+esc(m.id)+'">Save changes</button>')}
-async function saveCloudMessage(d){const body=$('#edit-cloud-message')?.value.trim();if(!body)return toast('A message cannot be empty.');const q=await sb.from('messages').update({body}).eq('id',d.id).eq('sender_id',cloudUser.id);if(q.error)return toast('Could not edit message: '+q.error.message);closeModal();await loadCloudConversation(S.route.id);render();toast('Message updated')}
-async function pinCloudMessage(d){const m=cloudThreads.flatMap(t=>t.messages||[]).find(x=>String(x.id)===String(d.id));if(!m)return;const q=m.pinnedByMe?await sb.from('message_pins').delete().eq('message_id',d.id).eq('user_id',cloudUser.id):await sb.from('message_pins').insert({message_id:d.id,user_id:cloudUser.id});if(q.error)return toast('Could not update pin.');closeModal();await loadCloudConversation(S.route.id);render();toast(m.pinnedByMe?'Message unpinned':'Message pinned')}
-async function deleteCloudMessage(d){const m=cloudThreads.flatMap(t=>t.messages||[]).find(x=>String(x.id)===String(d.id));if(!m||m.sender_id!==cloudUser?.id)return;const q=await sb.from('messages').delete().eq('id',d.id).eq('sender_id',cloudUser.id);if(q.error)return toast('Could not delete message: '+q.error.message);closeModal();await loadCloudConversation(S.route.id);render();toast('Message deleted')}
-function forwardCloudMessage(d){const m=cloudThreads.flatMap(t=>t.messages||[]).find(x=>String(x.id)===String(d.id));if(!m)return;if(m.message_type!=='text')return toast('Forwarding photos and voice notes is not available yet.');const options=cloudThreads.filter(t=>t.id!==m.conversation_id).map(t=>'<button class="btn ghost block" data-act="confirmForwardMessage" data-id="'+esc(t.id)+'" data-message-id="'+esc(m.id)+'">'+esc(t.peer?.n||t.peer?.h||'Conversation')+'</button>').join('');openModal('<h2>Forward message</h2><div class="gap mt">'+(options||'<p class="sub">Start another conversation before forwarding.</p>')+'</div>')}
-async function confirmForwardCloudMessage(d){const m=cloudThreads.flatMap(t=>t.messages||[]).find(x=>String(x.id)===String(d.messageId));if(!m)return;const ok=await sendCloudMessage(d.id,'Forwarded: '+m.body,'text');if(ok){closeModal();toast('Message forwarded')}}
-function vThread(id){
- const t=cloudThreads.find(x=>x.id===id),p=t?.peer||messageProfileForId(t?.peer_id);
- const messages=t?.messages||[];
- return '<section class="chat-page chat-fullscreen"><header class="chat-header"><button class="msg-back" data-act="backMessages" aria-label="Back to messages">'+ic('back',21)+'</button><span class="chat-peer-avatar">'+messageAvatar(p,42)+(p.online?'<i class="msg-online"></i>':'')+'</span><span class="chat-peer-copy"><b>'+esc(p.n||p.h)+'</b><small>@'+esc(p.h)+(p.online?' · Active now':p.showActivity===false?' · Active status hidden':' · Offline')+'</small></span><div class="chat-header-actions"><button class="chat-info chat-call-button" data-act="startVideoCall" data-id="'+id+'" '+(!p.online?'disabled':'')+' aria-label="Video call" title="'+(p.online?'Video call':'Available when this creator is online')+'">'+ic('video',20)+'</button><button class="chat-info" data-act="sendCollab" aria-label="Invite to collaborate" title="Invite to collaborate">'+ic('users',20)+'</button></div></header>'+
- '<div class="chat">'+(messages.length?messages.map(m=>messageBubble(m,t?.peer_id)).join(''):'<div class="chat-first">Start a conversation with '+nm(p)+'.</div>')+'</div>'+
- '<div class="chat-compose"><input id="msg-photo" class="vh" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" aria-label="Choose photo or video"><input id="msg-camera" class="vh" type="file" accept="image/*" capture="environment" aria-label="Take a photo"><label class="chat-tool" for="msg-photo" aria-label="Choose from gallery" title="Gallery">'+ic('image',20)+'</label><label class="chat-tool" for="msg-camera" aria-label="Take a photo" title="Camera">'+ic('camera',20)+'</label><button class="chat-tool" data-act="shareMessageLink" data-id="'+id+'" aria-label="Share a link" title="Share link">'+ic('link',20)+'</button><button class="chat-tool" data-act="toggleVoice" data-id="'+id+'" aria-label="Record voice note">'+ic('mic',21)+'</button><textarea id="msg" rows="1" maxlength="5000" placeholder="Message..." aria-label="Write a message"></textarea><button class="chat-send" data-act="sendMsg" data-id="'+id+'" aria-label="Send message">'+ic('send',19)+'</button></div></section>';
-}
-let messageRecorder=null,messageChunks=[],messageRecordTimer=null,messageRecordClock=null,messageRecorderTarget=null,messageRecordStartedAt=0,messageRecordingCancelled=false,pendingTextSend=null,messageTextSending=false;
-function stopMessageVoice(cancelled=false){
- if(!messageRecorder)return;
- messageRecordingCancelled=cancelled;
- clearTimeout(messageRecordTimer);clearInterval(messageRecordClock);
- if(messageRecorder.state!=='inactive')messageRecorder.stop();
-}
-async function toggleMessageVoice(h){
- if(messageRecorder){if(messageRecorderTarget===h)stopMessageVoice(false);return}
- if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('Voice recording is not supported on this device.');return}
- let stream=null;
- try{
-  stream=await navigator.mediaDevices.getUserMedia({audio:true});
-  const mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':(MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')?'audio/ogg;codecs=opus':'');
-  const rec=new MediaRecorder(stream,mime?{mimeType:mime}:{});
-  messageChunks=[];messageRecorder=rec;messageRecorderTarget=h;messageRecordStartedAt=Date.now();messageRecordingCancelled=false;
-  const composer=$('.chat-compose');
-  if(composer)composer.innerHTML='<button class="chat-tool" data-act="cancelVoice" aria-label="Cancel recording">×</button><div class="msg-recording-state"><span><i></i> Recording voice note</span><b id="message-record-duration">0:00</b></div><button class="chat-send" data-act="sendVoice" aria-label="Send voice note">'+ic('send',19)+'</button>';
-  rec.ondataavailable=e=>{if(e.data&&e.data.size)messageChunks.push(e.data)};
-  rec.onstop=async()=>{
-   clearTimeout(messageRecordTimer);clearInterval(messageRecordClock);stream.getTracks().forEach(x=>x.stop());
-   const cancelled=messageRecordingCancelled,duration=Math.max(1,Math.round((Date.now()-messageRecordStartedAt)/1000));
-   messageRecorder=null;messageRecorderTarget=null;messageRecordingCancelled=false;
-   const blob=new Blob(messageChunks,{type:rec.mimeType||'audio/webm'});blob.duration=duration;messageChunks=[];
-   if(cancelled){render();toast('Recording cancelled');return}
-   if(blob.size>8*1024*1024){render();toast('Voice note is too large. Record a shorter note.');return}
-   if(blob.size)await sendCloudAttachment(h,blob,'audio');else toast('No audio was recorded.');
-   render();setTimeout(()=>{const c=$('.chat');if(c)c.scrollTop=c.scrollHeight},20);
-  };
-  rec.start(250);
-  messageRecordClock=setInterval(()=>{const el=$('#message-record-duration');if(el)el.textContent=formatMessageDuration((Date.now()-messageRecordStartedAt)/1000)},250);
-  messageRecordTimer=setTimeout(()=>{if(messageRecorder===rec)stopMessageVoice(false)},60000);
-  toast('Recording… use Send or Cancel when finished.');
- }catch(e){if(stream)stream.getTracks().forEach(x=>x.stop());messageRecorder=null;messageRecorderTarget=null;toast('Microphone permission was not granted.')}
-}
-async function sendCollaborationRequest(){
- const t=cloudThreads.find(x=>x.id===S.route.id),peer=t?.peer_id;
- if(!peer)return;
- const title=$('#collab-title')?.value.trim()||'Collaboration invitation',message=$('#collab-message')?.value.trim()||'I would like to collaborate with you.';
- const q=await sb.from('collaboration_requests').insert({sender_id:cloudUser.id,recipient_id:peer,title,message}).select('id').single();
- if(q.error){toast('Could not send collaboration request: '+q.error.message);return}
- closeModal();
- const ok=await sendCloudMessage(S.route.id,title+': '+message,'collaboration',{collaboration_request_id:q.data.id});
- if(ok)toast('Collaboration invitation sent');
-}
-async function respondToCollaboration(id,status){
- const q=await sb.from('collaboration_requests').update({status}).eq('id',id).eq('recipient_id',cloudUser.id).eq('status','pending').select('id').maybeSingle();
- if(q.error||!q.data){toast('Could not update this invitation.');return}
- await loadCloudConversation(S.route.id);render();toast(status==='accepted'?'Collaboration accepted':'Invitation declined');
-}
-async function startCloudMessagingRealtime(){
- if(!cloudUser||!sb)return;
- if(cloudMessagingChannel)await sb.removeChannel(cloudMessagingChannel);
- cloudMessagingChannel=sb.channel('vantoqe-messages-'+cloudUser.id)
-  .on('postgres_changes',{event:'*',schema:'public',table:'messages'},payload=>{
-   const row=payload.new||payload.old,conv=row?.conversation_id;
-   if(!conv)return;
-   clearTimeout(messageRealtimeTimer);
-   messageRealtimeTimer=setTimeout(async()=>{await loadCloudMessaging();if(S.route.name==='thread'&&S.route.id===conv)await loadCloudConversation(conv);if(['messages','thread'].includes(S.route.name))render()},250);
-  })
-  .on('postgres_changes',{event:'*',schema:'public',table:'message_reads'},async()=>{await loadCloudMessaging();if(S.route.name==='thread'&&S.route.id)await loadCloudConversation(S.route.id);if(['messages','thread'].includes(S.route.name))render()})
-  .on('postgres_changes',{event:'*',schema:'public',table:'content_reactions'},async()=>{await refreshCloudReactions();if(S.route.name==='shorts'&&SV.on)refreshShort(SV.cur?.id);else if(['home','explore','profile','creator','thread'].includes(S.route.name))render()})
-  .on('postgres_changes',{event:'*',schema:'public',table:'posts'},async()=>{await loadCloudPosts();await refreshCloudReactions();if(['home','explore','profile','creator'].includes(S.route.name))render()})
-  .on('postgres_changes',{event:'*',schema:'public',table:'shorts'},async()=>{await loadCloudShorts();await refreshCloudReactions();if(S.route.name==='home')render()})
-  .on('postgres_changes',{event:'*',schema:'public',table:'collab_projects'},async()=>{await loadCloudProjects();if(['calls','project','profile','creator'].includes(S.route.name))render()})
-  .on('postgres_changes',{event:'*',schema:'public',table:'project_roles'},async()=>{await loadCloudProjects();if(S.route.name==='project')render()})
-  .on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:'recipient_id=eq.'+cloudUser.id},async()=>{await loadCloudRelayNotifications();await loadCloudMessaging();render()})
-  .subscribe();
-}
-let cloudPresenceHeartbeat=null;
 async function refreshCloudPresence(){
  if(!cloudUser||!sb)return;
  const q=await sb.from('user_presence').select('user_id,updated_at');
  if(q.error){console.warn('Active status refresh failed',q.error.message);return}
  const cutoff=Date.now()-90000;
  cloudOnline=new Set((q.data||[]).filter(x=>Date.parse(x.updated_at)>cutoff).map(x=>x.user_id));
- cloudMessageProfiles.forEach((p,id)=>p.online=canShowActiveStatus(id)&&cloudOnline.has(id));
- cloudThreads.forEach(t=>{if(t.peer)t.peer.online=canShowActiveStatus(t.peer_id)&&cloudOnline.has(t.peer_id)});
- if(['messages','thread'].includes(S.route.name))render();
+ cloudPresenceProfiles.forEach((p,id)=>p.online=canShowActiveStatus(id)&&cloudOnline.has(id));
 }
 async function writeCloudPresence(){
  if(!cloudUser||!sb)return;
@@ -2653,9 +2072,8 @@ async function startCloudPresence(){
  });
 }
 document.addEventListener('visibilitychange',()=>{if(cloudUser)writeCloudPresence()});
-async function stopCloudMessaging(){
+async function stopCloudPresence(){
  const presenceUserId=cloudUser?.id;
- if(cloudMessagingChannel){await sb.removeChannel(cloudMessagingChannel);cloudMessagingChannel=null}
  if(cloudPresenceChannel){await sb.removeChannel(cloudPresenceChannel);cloudPresenceChannel=null}
  if(cloudPresenceHeartbeat){clearInterval(cloudPresenceHeartbeat);cloudPresenceHeartbeat=null}
  if(presenceUserId&&sb){const q=await sb.from('user_presence').delete().eq('user_id',presenceUserId);if(q.error)console.warn('Could not clear presence on sign out',q.error.message)}
@@ -2676,7 +2094,7 @@ function vProfile(p){
    ${p.link?`<p class="mt"><b>${esc(p.link)}</b></p>`:''}
    <div class="stats"><button data-act="people" data-id="${p.h}" data-kind="followers" aria-label="See followers"><b>${fol(p.f+(f?1:0))}</b> followers</button><button data-act="people" data-id="${p.h}" data-kind="following" aria-label="See who they follow"><b>${followingOf(p.h).length}</b> following</button></div>
    <div class="row wrap" style="gap:8px">${p.me?`<button class="btn ghost" data-act="editProfile">Edit profile</button><button class="btn ghost" data-act="share" data-id="${p.h}">${ic('share',18)}Share portfolio</button>`
-    :`<button class="btn ${f?'following':''}" data-act="follow" data-id="${p.h}">${f?'Following':(S.followRequestsOut?.has(p.h)?'Requested':'Follow')}</button><button class="btn ghost" data-act="startThread" data-id="${p.h}">Message</button><button class="btn ghost" data-act="vantoqeBlockPrompt" data-id="${p.h}">Block</button><button class="btn ghost" data-act="vantoqeReportAccount" data-id="${p.h}">Report</button>${S.invites.some(i=>i.to===p.h)?'<button class="btn ghost" disabled>Request sent</button>':`<button class="btn ghost" data-act="invite" data-id="${p.h}">Collaborate</button>`}<button class="btn ghost" data-act="share" data-id="${p.h}" aria-label="Share portfolio">${ic('share',18)}</button>`}</div></div>
+    :`<button class="btn ${f?'following':''}" data-act="follow" data-id="${p.h}">${f?'Following':(S.followRequestsOut?.has(p.h)?'Requested':'Follow')}</button><button class="btn ghost" data-act="vantoqeBlockPrompt" data-id="${p.h}">Block</button><button class="btn ghost" data-act="vantoqeReportAccount" data-id="${p.h}">Report</button>${S.invites.some(i=>i.to===p.h)?'<button class="btn ghost" disabled>Request sent</button>':`<button class="btn ghost" data-act="invite" data-id="${p.h}">Collaborate</button>`}<button class="btn ghost" data-act="share" data-id="${p.h}" aria-label="Share portfolio">${ic('share',18)}</button>`}</div></div>
   <p class="mono mt2" style="color:var(--coral)">Selected work</p><h2 class="h1" style="margin:4px 0 8px;font-size:40px">Portfolio</h2>
   ${cats.length>1?`<div class="chips mt">${['All',...cats].map(c=>`<button class="chip" data-act="pfCat" data-id="${esc(c)}" aria-pressed="${S.pfCat===c}">${esc(c)}</button>`).join('')}</div>`:''}
   <div class="mt">${shown.length?`<div class="grid2">${shown.map(w=>`<button class="work" data-act="viewWork" data-id="${w.id}" data-lp="work" data-copy="${esc((w.title||'')+(w.cap?'. '+w.cap:''))}"${S.activeId&&w.by===ME.h?' data-lp-own="1"':''}><span class="wmd">${media(w)}</span><span>${w.feat?'★ ':''}${esc(w.title||'Untitled')}</span></button>`).join('')}</div>`:`<div class="empty"><div class="ico">${ic('image',30)}</div><h3>${p.me?'Your portfolio starts with one piece.':'Nothing here yet.'}</h3><p>${p.me?'Post your first photograph, painting, or piece of writing. You can feature the best ones.':'Check back soon.'}</p>${p.me?'<button class="btn" data-act="compose">Post your work</button>':''}</div>`}</div>
@@ -3023,7 +2441,7 @@ async function finishCloudSignIn(user,meta={}){
  if(!a.data)a.data=freshData();
  await loadCloudFollows();
  await loadCloudPosts();await loadCloudShorts();await loadCloudProjects();await loadCloudOpenCalls();
- await loadCloudMessaging();await startCloudMessagingRealtime();await startCloudPresence();
+ await loadCloudPresenceProfiles();await startCloudPresence();
  await refreshCloudReactions();await loadCloudStories();await loadCommunityInteractions();activate(a);await loadCloudRelays();await loadCloudNotificationPreferences();await loadCloudRelayNotifications();await loadCloudOpenCalls();scheduleCloudSave();toast('Welcome to Vantoqe, '+a.profile.n.split(' ')[0]);
 }
 async function refreshCloudReactions(){
@@ -3092,7 +2510,7 @@ function scheduleCloudSave(){if(!cloudUser)return;clearTimeout(cloudTimer);cloud
 sb?.auth.onAuthStateChange((event,session)=>{
  if(session?.user?.id&&session.refresh_token)rememberDeviceSession(session.user.id,session.refresh_token);
  if(event==='SIGNED_IN'&&session?.user&&!cloudUser){setTimeout(()=>finishCloudSignIn(session.user),0)}
- if(event==='SIGNED_OUT'){stopCloudMessaging();cloudUser=null;cloudThreads=[];cloudPeople=[];setTimeout(async()=>{enterGuest();await loadPublicCloudContent();render()},0)}
+ if(event==='SIGNED_OUT'){stopCloudPresence();cloudUser=null;setTimeout(async()=>{enterGuest();await loadPublicCloudContent();render()},0)}
 });
 setInterval(()=>{if(cloudUser&&S.route.name!=='accessRestricted')vantoqeCheckAccess()},45000);
 async function openLiveRoom(payload,isHost){
@@ -3171,7 +2589,7 @@ const ACT={
  privacyPreview(){S.privacyPreviewAudience='nonFollower';go({name:'privacyPreview'},true)},
  privacyPreviewBack(){go({name:'privacy'},false)},
  privacyPreviewSet(d){if(!['nonFollower','follower','blocked'].includes(d.id))return;S.privacyPreviewAudience=d.id;render()},
- async privacySet(d){const key=d.key;if(!['account','messages','profile','activity','activityVisibility'].includes(key))return;S.privacy=S.privacy||{account:'Public',messages:'Everyone',profile:'Everyone',activity:true,activityVisibility:'Everyone'};const previous=S.privacy[key];S.privacy[key]=key==='activity'?d.id==='On':d.id;render();if(cloudUser&&sb){const cols={account:'account_visibility',messages:'message_visibility',profile:'profile_visibility',activity:'show_activity',activityVisibility:'activity_visibility'};const patch={[cols[key]]:S.privacy[key]};const saved=await sb.from('profiles').update(patch).eq('id',cloudUser.id);if(saved.error){S.privacy[key]=previous;render();toast('Privacy setting could not be saved. Please retry.');return}if(key==='activity'||key==='activityVisibility'){await writeCloudPresence();await refreshCloudPresence();cloudMessageProfiles.forEach((p,id)=>p.online=canShowActiveStatus(id)&&cloudOnline.has(id))}scheduleCloudSave();toast('Saved')}else{scheduleSave();toast('Saved')}},
+ async privacySet(d){const key=d.key;if(!['account','messages','profile','activity','activityVisibility'].includes(key))return;S.privacy=S.privacy||{account:'Public',messages:'Everyone',profile:'Everyone',activity:true,activityVisibility:'Everyone'};const previous=S.privacy[key];S.privacy[key]=key==='activity'?d.id==='On':d.id;render();if(cloudUser&&sb){const cols={account:'account_visibility',messages:'message_visibility',profile:'profile_visibility',activity:'show_activity',activityVisibility:'activity_visibility'};const patch={[cols[key]]:S.privacy[key]};const saved=await sb.from('profiles').update(patch).eq('id',cloudUser.id);if(saved.error){S.privacy[key]=previous;render();toast('Privacy setting could not be saved. Please retry.');return}if(key==='activity'||key==='activityVisibility'){await writeCloudPresence();await refreshCloudPresence();cloudPresenceProfiles.forEach((p,id)=>p.online=canShowActiveStatus(id)&&cloudOnline.has(id))}scheduleCloudSave();toast('Saved')}else{scheduleSave();toast('Saved')}},
  back(){returnHomeAndShuffle()},
  vantoqeReportAccount(d){const id=vantoqeProfileId(d.id).then(id=>{if(!id)return toast('Could not find that account.');vantoqeReportModal('account',id,id)})},
  vantoqeReportContent(d){vantoqeReportModal(d.type,d.id,d.owner)},
@@ -4006,35 +3424,6 @@ editTurn(d){
  },
  async goNote(d){const n=S.notes.find(x=>String(x.id)===String(d.id));if(!n)return;if(cloudUser&&sb&&n.targetType){const q=await sb.from('notifications').update({is_read:true}).eq('id',d.id).eq('recipient_id',cloudUser.id);if(q.error)console.warn('Could not mark notification read',q.error.message);n.unread=0;}n.unread=0;S.activityDetail=null;if(n.notificationType==='message'&&n.targetId){go({name:'thread',id:n.targetId},true);await loadCloudConversation(n.targetId);render();return;}if(n.targetType==='collaboration_request'&&n.targetId&&sb){const q=await sb.from('collaboration_requests').select('*').eq('id',n.targetId).maybeSingle();if(q.data)S.activityDetail=q.data;}go({name:'notification',id:d.id},true)},
  async respondCollabRequest(d){if(!cloudUser||!sb)return;const status=d.v==='accept'?'accepted':'declined';const q=await sb.from('collaboration_requests').update({status,updated_at:new Date().toISOString()}).eq('id',d.id).eq('recipient_id',cloudUser.id).eq('status','pending').select('id,sender_id,title').maybeSingle();if(q.error)return toast('Could not update request: '+q.error.message);if(!q.data)return toast('This request is no longer pending.');const msg=ME.n+' '+(status==='accepted'?'accepted':'declined')+' your collaboration request.';await sb.from('notifications').insert({recipient_id:q.data.sender_id,actor_id:cloudUser.id,notification_type:'collaboration_response',message:msg,target_type:'profile',target_id:cloudUser.id});if(S.activityDetail)S.activityDetail.status=status;const n=S.notes.find(x=>String(x.id)===String(S.route.id));if(n){n.pending=false;n.status=status==='accepted'?'Accepted':'Declined';}toast(status==='accepted'?'Collaboration accepted':'Request declined');render()},
- msgPeopleTab(d){S.msgPeopleTab=d.id;render()},
- toggleVoice(d){toggleMessageVoice(d.id)},
- startVideoCall(d){const t=cloudThreads.find(x=>x.id===d.id),p=t?.peer||messageProfileForId(t?.peer_id);if(!p?.online){toast('Video calls are available only when both people are online.');return}openModal('<h2>Video calling</h2><p class="sub">'+esc(p.n||p.h)+' is online. The video-call signalling service is not connected yet, so a call cannot start at this time.</p><button class="btn block mt" data-act="closeModal">Close</button>')},
- shareMessageLink(d){openModal('<h2>Share a link</h2><p class="sub">Paste a website or project link to send in this conversation.</p><div class="field mt"><label for="message-link-url">Link URL</label><input id="message-link-url" type="url" placeholder="https://example.com" autocomplete="url"></div><button class="btn block mt" data-act="sendMessageLink" data-id="'+esc(d.id)+'">Send link</button>')},
- async sendMessageLink(d){const input=$('#message-link-url'),url=(input?.value||'').trim();if(!(url.startsWith('https://')||url.startsWith('http://'))){toast('Enter a valid link beginning with https:// or http://.');return}const ok=await sendCloudMessage(d.id,url,'text');if(ok){closeModal();render()}},
- cancelVoice(){stopMessageVoice(true)},
- sendVoice(){stopMessageVoice(false)},
- async thread(d){await openCloudConversationPage(d.id)},
- async startThread(d){const id=await ensureCloudConversation(d.id);if(!id)return;go({name:'thread',id},true);await loadCloudConversation(id);render();setTimeout(()=>{const c=$('.chat');if(c)c.scrollTop=c.scrollHeight},30)},
- newMessage(){S.newMsgSearch='';cloudMsgSearchResults=[];go({name:'newMessage'},true)},
- backMessages(){S.msgSearch='';go({name:'messages'},true)},
- async openMessage(d){if(d.kind==='conversation'){await openCloudConversationPage(d.id);return}if(!d.id)return toast('Choose a creator to message.');await ACT.startThread({id:d.id})},
- findMsg(){ACT.newMessage()},
- pickPerson(d){closeModal();ACT.startThread(d)},
- async sendMsg(d){const i=$('#msg'),t=i?.value||'';if(!t.trim()||messageTextSending)return;messageTextSending=true;const b=$('.chat-send');if(b)b.disabled=true;if(!pendingTextSend||pendingTextSend.conversationId!==d.id||pendingTextSend.body!==t)pendingTextSend={conversationId:d.id,body:t,nonce:messageUUID()};try{const ok=await sendCloudMessage(d.id,t,'text',{client_nonce:pendingTextSend.nonce});if(ok){pendingTextSend=null;render();const n=$('#msg');if(n)n.focus();const c=$('.chat');if(c)c.scrollTop=c.scrollHeight}}finally{messageTextSending=false;const next=$('.chat-send');if(next)next.disabled=false}},
- sendCollab(){openModal('<h2>Invite to collaborate</h2><p class="sub">Send a creative project invitation in this conversation.</p><div class="gap mt"><div class="field"><label for="collab-title">Project or invitation title</label><input id="collab-title" maxlength="100" placeholder="A new creative project"></div><div class="field"><label for="collab-message">Message</label><textarea id="collab-message" maxlength="1000" placeholder="Share your idea..."></textarea></div><button class="btn block" data-act="confirmCollab">Send invitation</button></div>')},
- async confirmCollab(){await sendCollaborationRequest()},
- async respondCollab(d){await respondToCollaboration(d.id,d.status)},
- reactToMessage(d){reactToCloudMessage(d)},
- moreMessageReactions(d){moreCloudMessageReactions(d)},
- replyToMessage(d){replyToCloudMessage(d)},
- copyCloudMessage(d){copyCloudMessage(d)},
- forwardCloudMessage(d){forwardCloudMessage(d)},
- confirmForwardMessage(d){confirmForwardCloudMessage(d)},
- editCloudMessage(d){editCloudMessage(d)},
- saveCloudMessage(d){saveCloudMessage(d)},
- pinCloudMessage(d){pinCloudMessage(d)},
- deleteCloudMessage(d){deleteCloudMessage(d)},
- viewMessageMedia(d){openModal('<div class="message-lightbox"><button class="modal-close" data-act="closeModal" aria-label="Close">×</button><img src="'+esc(d.url)+'" alt="Shared photo"></div>')},
  async invite(d){
   if(cloudUser&&sb){const toId=await relayUserId(d.id);if(!toId)return toast('That creator account could not be found.');const existing=await sb.from('collaboration_requests').select('id').eq('sender_id',cloudUser.id).eq('recipient_id',toId).eq('status','pending').maybeSingle();if(existing.data)return toast('You already have a pending request.');const q=await sb.from('collaboration_requests').insert({sender_id:cloudUser.id,recipient_id:toId,title:'Collaboration request',message:ME.n+' would like to collaborate with you.'}).select('id').single();if(q.error)return toast('Could not send request: '+q.error.message);await loadCloudRelayNotifications();toast('Request sent to '+person(d.id).n);render();return;}
   if(S.invites.some(x=>x.to===d.id))return toast('You already sent a request to '+person(d.id).n+'.');
@@ -4374,12 +3763,12 @@ document.addEventListener('click',e=>{
  if(applyMusic){toast('Music selection will be available when an audio track is added.');return}
 },true);
 
-document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;cloudSearchResults=[];$('#results').innerHTML=exploreResults();clearTimeout(cloudSearchTimer);const q=S.q.trim();if(q)cloudSearchTimer=setTimeout(()=>searchCloudCreators(q),180)}if(e.target.id==='message-search'){S.msgSearch=e.target.value;clearTimeout(msgSearchTimer);const q=S.msgSearch.trim();if(q)msgSearchTimer=setTimeout(()=>searchCloudMessagePeople(q),220);else{cloudMsgSearchResults=[];updateMessageSearchResults()}}if(e.target.id==='new-message-search'){S.newMsgSearch=e.target.value;clearTimeout(msgSearchTimer);const q=S.newMsgSearch.trim();if(q)msgSearchTimer=setTimeout(()=>searchCloudMessagePeople(q),220);else{cloudMsgSearchResults=[];updateMessageSearchResults()}}});
+document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;cloudSearchResults=[];$('#results').innerHTML=exploreResults();clearTimeout(cloudSearchTimer);const q=S.q.trim();if(q)cloudSearchTimer=setTimeout(()=>searchCloudCreators(q),180)}});
 document.addEventListener('input',e=>{if(e.target.id==='call-search'){S.callSearch=e.target.value;const r=$('#call-results');if(r)r.innerHTML=callResults()}});
 document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.enter&&!S.activeId&&GATE[e.target.dataset.enter]){e.preventDefault();promptJoin(GATE[e.target.dataset.enter]);return}
   if(e.key==='Escape'){if($('#modal').classList.contains('on'))closeModal();else if(SV.on)closeShorts()}
-  if(e.key==='Enter'&&e.target.id==='msg'&&!e.shiftKey){e.preventDefault();ACT.sendMsg({id:S.route.id})}else if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.enter){e.preventDefault();ACT[e.target.dataset.enter](e.target.dataset)}
+  if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.enter){e.preventDefault();ACT[e.target.dataset.enter](e.target.dataset)}
 });
 /* Android/browser Back returns to Home and refreshes the feed order without reloading the document. */
 try{history.pushState({vantoqeBackGuard:true},'',location.href)}catch(e){}
