@@ -5,7 +5,7 @@
   let loadingInbox = false, loadingThread = false, inboxLoadedFor = null;
   let searchText = '', replyTo = null, realtimeChannel = null, refreshTimer = null;
   let recorder = null, recorderStream = null, recorderChunks = [], recording = false;
-  let signedMedia = new Map(), messageReadRows = [], reactionRows = [];
+  let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [];
 
   const ctx = () => window.vantoqeMessagingContext ? window.vantoqeMessagingContext() : null;
   const $ = (s, root=document) => root.querySelector(s);
@@ -172,7 +172,8 @@
       if(activeConversation!==conversationId)return;
       activePeer=mapProfile(peerQ.data);
       thread=(m.data||[]).slice().reverse();
-      signedMedia=new Map();messageReadRows=[];reactionRows=[];
+      if(signedMediaUserId!==c.cloudUser.id){signedMedia=new Map();signedMediaExpiry=new Map();signedMediaUserId=c.cloudUser.id;}
+      messageReadRows=[];reactionRows=[];
       loadingThread=false;
 
       // Paint text immediately; storage signing and secondary metadata must not block the conversation.
@@ -180,15 +181,16 @@
       const ids=thread.map(x=>x.id);
       if(!ids.length)return;
       const paths=[...new Set(thread.filter(x=>x.attachment_path).map(x=>x.attachment_path))];
+      const pathsToSign=paths.filter(path=>!signedMedia.has(path)||(signedMediaExpiry.get(path)||0)<Date.now()+60000);
       const [readsQ,reactionsQ,signed]=await Promise.all([
         c.sb.from('message_reads').select('message_id,user_id,read_at').in('message_id',ids),
         c.sb.from('message_reactions').select('id,message_id,user_id,emoji').in('message_id',ids),
-        paths.length ? c.sb.storage.from('vantoqe-messages').createSignedUrls(paths,3600) : Promise.resolve({data:[],error:null})
+        pathsToSign.length ? c.sb.storage.from('vantoqe-messages').createSignedUrls(pathsToSign,3600) : Promise.resolve({data:[],error:null})
       ]);
       if(activeConversation!==conversationId)return;
       if(!readsQ.error)messageReadRows=readsQ.data||[];
       if(!reactionsQ.error)reactionRows=reactionsQ.data||[];
-      if(!signed.error)(signed.data||[]).forEach(x=>{if(x.path&&x.signedUrl)signedMedia.set(x.path,x.signedUrl)});
+      if(!signed.error)(signed.data||[]).forEach(x=>{if(x.path&&x.signedUrl){signedMedia.set(x.path,x.signedUrl);signedMediaExpiry.set(x.path,Date.now()+55*60*1000);}});
       paintThread();
 
       const unread=thread.filter(x=>x.sender_id!==c.cloudUser.id&&!messageReadRows.some(r=>r.message_id===x.id&&r.user_id===c.cloudUser.id));
