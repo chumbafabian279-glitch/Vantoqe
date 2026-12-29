@@ -908,7 +908,7 @@ const PAL=[['#F6E4B6','#E1503A','#3F2B63'],['#D9D0EA','#2336B8','#2A2142'],['#CF
 const CATART={'Photography':'sun','Digital art':'waves','Painting & drawing':'arch','Creative writing':'type','Graphic design':'grid','Other':'portrait'};
 
 const S={
-  route:{name:'home'},stack:[],privacy:{account:'Public',profile:'Everyone',activity:true,activityVisibility:'Everyone'},followRequestsOut:new Set(),
+  route:{name:'home'},stack:[],privacy:{account:'Public',messages:'Everyone',profile:'Everyone',activity:true,activityVisibility:'Everyone'},followRequestsOut:new Set(),
   filter:'All work',filterOpen:false,liked:new Set(),saved:new Set(),openC:new Set(),mutedUsers:new Set(),notInterestedPosts:new Set(),
   following:new Set(),q:'',cat:'All',callsTab:'open',pay:'All',chTab:'entries',
   admin:false,myVotes:new Set(),badges:[],collabs:[],responded:new Set(),deletedCalls:new Set(),file:null,fileUrl:null,pfCat:'All',
@@ -1206,6 +1206,7 @@ function vPrivacy(){
   <p class="hd mt">When Active Status is off, your status is hidden and you won't see other people's status.</p>
  </div>
  <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('lock',22)}</span><span class="wt"><b>Account privacy</b><span class="sub">A private account lets you approve who follows you.</span></span></div>${choice('account',['Public','Private'])}</div> <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('user-round',22)}</span><span class="wt"><b>Who can see your profile?</b><span class="sub">Control who can view your profile and portfolio.</span></span></div>${choice('profile',['Everyone','Followers only'])}</div>
+ <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('message-circle',22)}</span><span class="wt"><b>Who can message you?</b><span class="sub">Choose whether anyone or only people you follow can start a conversation.</span></span></div>${choice('messages',['Everyone','Followers only'])}</div>
  <button class="card th mt" data-act="privacyPreview"><span class="wt"><b>Privacy Preview</b><span class="hd">See how your profile looks to different people.</span></span>${ic('chevron-right',18)}</button>
  <button class="card th mt" data-act="vantoqeFollowRequests"><span class="wt"><b>Follow requests</b><span class="hd">Review people asking to follow your private account.</span></span>${ic('chevron-right',18)}</button>`;
 }
@@ -2469,7 +2470,7 @@ async function finishCloudSignIn(user,meta={}){
  }
  let {data:cloud}=await sb.from('user_app_state').select('state').eq('user_id',user.id).maybeSingle();
  if(cloud?.state){try{const o=typeof cloud.state==='string'?JSON.parse(cloud.state):cloud.state;applyCloudState(o);}catch(err){console.warn('Could not restore cloud state',err)}}
- S.privacy={account:profile.account_visibility||'Public',profile:profile.profile_visibility||'Everyone',activity:profile.show_activity!==false,activityVisibility:profile.activity_visibility||'Everyone'};
+ S.privacy={account:profile.account_visibility||'Public',messages:profile.message_visibility||'Everyone',profile:profile.profile_visibility||'Everyone',activity:profile.show_activity!==false,activityVisibility:profile.activity_visibility||'Everyone'};
  const avatarPath=profile.avatar_path||null;
  const avatarUrl=avatarPath?sb.storage.from('vantoqe-avatars').getPublicUrl(avatarPath).data.publicUrl:null;
  rememberDeviceAccount(profile,user.id);
@@ -2523,7 +2524,7 @@ function applyCloudState(o){
  if(!o||o.sig!==SEED_SIG)return;
  o=JSON.parse(JSON.stringify(o),jsonRev);
  S.deletedCalls=o.deletedCalls instanceof Set?o.deletedCalls:new Set(o.deletedCalls||[]);
- if(o.privacy&&typeof o.privacy==='object')S.privacy={account:['Public','Private'].includes(o.privacy.account)?o.privacy.account:'Public',messages:['Everyone','Followers only'].includes(o.privacy.messages)?o.privacy.profile:['Everyone','Followers only'].includes(o.privacy.profile)?o.privacy.profile:'Everyone',activity:o.privacy.activity!==false};
+ if(o.privacy&&typeof o.privacy==='object')S.privacy={account:['Public','Private'].includes(o.privacy.account)?o.privacy.account:'Public',messages:['Everyone','Followers only'].includes(o.privacy.messages)?o.privacy.messages:'Everyone',profile:['Everyone','Followers only'].includes(o.privacy.profile)?o.privacy.profile:'Everyone',activity:o.privacy.activity!==false,activityVisibility:['Everyone','People I follow','Mutual followers','No one'].includes(o.privacy.activityVisibility)?o.privacy.activityVisibility:'Everyone'};
  const f=freshData();
  const accounts=Array.isArray(o.accounts)?o.accounts.filter(a=>a&&a.id===cloudUser?.id):[];
  S.accounts=accounts.map(a=>({...a,pass:undefined,loggedIn:true,data:{...f,...(a.data||{})}}));
