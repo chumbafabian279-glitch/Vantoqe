@@ -150,6 +150,7 @@
       }
       activePeer=peer;activeConversation=conversationId;replyTo=null;thread=[];
       c.go({name:'conversation',id:conversationId,peerId:peerId},true);
+      subscribeConversation(conversationId);
       await loadThread(conversationId,peerId);
     } catch(err) {
       console.warn('Could not open Vantoqe conversation',err && err.message);
