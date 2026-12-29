@@ -1,0 +1,398 @@
+(() => {
+  'use strict';
+  const EMOJIS = ['❤️','😂','🔥','👏','😮','👍','😍','🥰','🙏','🎉','💯','😢','🤔','😎','✨','💜','💙','🤝'];
+  let inbox = [], thread = [], activePeer = null, activeConversation = null;
+  let loadingInbox = false, loadingThread = false, inboxLoadedFor = null;
+  let searchText = '', replyTo = null, realtimeChannel = null, refreshTimer = null;
+  let recorder = null, recorderStream = null, recorderChunks = [], recording = false;
+  let signedMedia = new Map(), messageReadRows = [], reactionRows = [];
+
+  const ctx = () => window.vantoqeMessagingContext ? window.vantoqeMessagingContext() : null;
+  const $ = (s, root=document) => root.querySelector(s);
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const initials = p => String((p && (p.display_name || p.username)) || 'V').trim().slice(0,1).toUpperCase();
+  const avatar = (p, size=48) => {
+    const url = p && p.avatar_url;
+    return '<span class="vq-msg-avatar" style="width:'+size+'px;height:'+size+'px">'+
+      (url ? '<img src="'+esc(url)+'" alt="" loading="lazy">' : '<span>'+esc(initials(p))+'</span>')+'</span>';
+  };
+  const online = id => { const c=ctx(); try{return !!(c && c.isOnline && c.isOnline(id));}catch(_){return false;} };
+  const time = v => {
+    if(!v)return '';
+    const d=new Date(v);
+    if(Number.isNaN(d.getTime()))return '';
+    const now=new Date(), same=d.toDateString()===now.toDateString();
+    return same ? d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}) : d.toLocaleDateString([], {month:'short',day:'numeric'});
+  };
+  const relative = v => {
+    if(!v)return '';
+    const ms=Date.now()-new Date(v).getTime();
+    if(ms<60000)return 'Just now';
+    if(ms<3600000)return Math.floor(ms/60000)+'m ago';
+    if(ms<86400000)return Math.floor(ms/3600000)+'h ago';
+    return time(v);
+  };
+  const profileUrl = p => {
+    const c=ctx();
+    if(!c || !c.sb || !p || !p.avatar_path)return null;
+    try{return c.sb.storage.from('vantoqe-avatars').getPublicUrl(p.avatar_path).data.publicUrl;}catch(_){return null;}
+  };
+  const mapProfile = p => Object.assign({},p,{avatar_url:profileUrl(p)});
+  const showError = msg => {
+    const el=$('#vq-msg-error'); if(el)el.textContent=msg || 'Something went wrong. Please try again.';
+  };
+  const api = () => {
+    const c=ctx();
+    if(!c || !c.sb || !c.cloudUser)throw new Error('Please sign in to use messages.');
+    return c;
+  };
+
+  async function loadInbox(force=false) {
+    const c=ctx(); if(!c || !c.sb || !c.cloudUser)return;
+    if(loadingInbox)return;
+    if(!force && inboxLoadedFor===c.cloudUser.id)return;
+    loadingInbox=true; inboxLoadedFor=c.cloudUser.id;
+    try {
+      const follows=await c.sb.from('follows').select('following_id').eq('follower_id',c.cloudUser.id);
+      if(follows.error)throw follows.error;
+      const ids=[...new Set((follows.data||[]).map(x=>x.following_id).filter(Boolean))];
+      if(!ids.length){inbox=[];loadingInbox=false;paintInbox();return;}
+      const [profilesQ,membersQ]=await Promise.all([
+        c.sb.from('profiles').select('id,username,display_name,avatar_path,message_visibility,show_activity,activity_visibility').in('id',ids),
+        c.sb.from('conversation_members').select('conversation_id,user_id').eq('user_id',c.cloudUser.id)
+      ]);
+      if(profilesQ.error)throw profilesQ.error;
+      if(membersQ.error)throw membersQ.error;
+      const conversationIds=[...new Set((membersQ.data||[]).map(x=>x.conversation_id))];
+      let members=[],messages=[],reads=[];
+      if(conversationIds.length){
+        const [memberQ,convQ]=await Promise.all([
+          c.sb.from('conversation_members').select('conversation_id,user_id').in('conversation_id',conversationIds),
+          c.sb.from('conversations').select('id,updated_at').in('id',conversationIds)
+        ]);
+        if(memberQ.error)throw memberQ.error;
+        if(convQ.error)throw convQ.error;
+        members=memberQ.data||[];
+        const m=await c.sb.from('messages').select('id,conversation_id,sender_id,body,message_type,created_at,attachment_path').in('conversation_id',conversationIds).order('created_at',{ascending:false}).limit(1500);
+        if(m.error)throw m.error;
+        messages=m.data||[];
+        const messageIds=messages.map(x=>x.id);
+        if(messageIds.length){
+          const rd=await c.sb.from('message_reads').select('message_id,user_id,read_at').in('message_id',messageIds);
+          if(!rd.error)reads=rd.data||[];
+        }
+        const memberByConv=new Map();
+        members.forEach(x=>{if(x.user_id!==c.cloudUser.id)memberByConv.set(x.conversation_id,x.user_id)});
+        const convByPeer=new Map();
+        (convQ.data||[]).forEach(x=>{const peer=memberByConv.get(x.id);if(peer)convByPeer.set(peer,x.id)});
+        const msgByConv=new Map();
+        messages.forEach(x=>{const a=msgByConv.get(x.conversation_id)||[];a.push(x);msgByConv.set(x.conversation_id,a)});
+        const readSet=new Set(reads.filter(x=>x.user_id===c.cloudUser.id).map(x=>x.message_id));
+        inbox=(profilesQ.data||[]).map(raw=>{
+          const p=mapProfile(raw),conv=convByPeer.get(p.id),list=conv?(msgByConv.get(conv)||[]):[];
+          const latest=list[0]||null;
+          const unread=list.filter(x=>x.sender_id!==c.cloudUser.id&&!readSet.has(x.id)).length;
+          return Object.assign(p,{conversation_id:conv||null,message_count:list.length,latest,unread_count:unread,last_activity:latest?latest.created_at:null});
+        });
+      } else {
+        inbox=(profilesQ.data||[]).map(raw=>Object.assign(mapProfile(raw),{conversation_id:null,message_count:0,latest:null,unread_count:0,last_activity:null}));
+      }
+      inbox.sort((a,b)=>(b.message_count-a.message_count)||((b.last_activity?new Date(b.last_activity).getTime():0)-(a.last_activity?new Date(a.last_activity).getTime():0))||String(a.username).localeCompare(String(b.username)));
+      loadingInbox=false;paintInbox();
+    } catch(err) {
+      console.warn('Vantoqe messaging inbox failed',err && err.message);
+      loadingInbox=false;inboxLoadedFor=null;showError('Your messages could not be loaded. Please try again.');
+    }
+  }
+
+  function previewText(m) {
+    if(!m)return 'Start a conversation';
+    if(m.message_type==='image')return 'Photo';
+    if(m.message_type==='video')return 'Video';
+    if(m.message_type==='audio')return 'Voice message';
+    if(m.message_type==='collaboration')return 'Collaboration request';
+    return m.body || 'Message';
+  }
+
+  function paintInbox() {
+    const root=$('#vq-message-root'); if(!root)return;
+    const list=inbox.filter(p=>(String(p.display_name||'')+' '+String(p.username||'')).toLowerCase().includes(searchText.toLowerCase()));
+    root.innerHTML =
+      '<section class="vq-msg-inbox">'+
+        '<header class="vq-msg-inbox-head"><div><p class="vq-msg-kicker">VANTOQE MESSAGES</p><h1>Messages</h1><p class="vq-msg-subtitle">Your creative conversations, all in one place.</p></div>'+
+        '<button class="vq-msg-icon-button" type="button" data-vqmsg="refresh" aria-label="Refresh messages">↻</button></header>'+
+        '<label class="vq-msg-search"><span aria-hidden="true">⌕</span><input id="vq-msg-search" type="search" placeholder="Search people you follow" value="'+esc(searchText)+'" autocomplete="off"></label>'+
+        '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div>'+
+        '<div class="vq-msg-list" aria-label="People you follow">'+
+        (list.length ? list.map(p=>'<button class="vq-msg-row" type="button" data-vqmsg="open" data-peer="'+esc(p.id)+'">'+
+          '<span class="vq-msg-avatar-wrap">'+avatar(p,54)+(online(p.id)?'<i class="vq-msg-online" aria-label="Online"></i>':'')+'</span>'+
+          '<span class="vq-msg-row-main"><span class="vq-msg-row-top"><b>'+esc(p.display_name||p.username)+'</b><time>'+esc(time(p.latest&&p.latest.created_at))+'</time></span>'+
+          '<span class="vq-msg-row-bottom"><span class="vq-msg-preview">'+(p.latest && p.latest.sender_id===ctx().cloudUser.id?'You: ':'')+esc(previewText(p.latest))+'</span>'+
+          (p.unread_count?'<i class="vq-msg-unread" aria-label="'+p.unread_count+' unread messages">'+(p.unread_count>99?'99+':p.unread_count)+'</i>':'')+'</span></span></button>').join('') :
+          '<div class="vq-msg-empty"><div class="vq-msg-empty-icon">✉</div><h2>'+(searchText?'No matching people':'Your inbox is ready')+'</h2><p>'+(searchText?'Try another name or username.':'Follow creators to see them here and start a conversation.')+'</p><button type="button" data-vqmsg="explore">Find creators</button></div>')+
+        '</div></section>';
+    const input=$('#vq-msg-search'); if(input)input.addEventListener('input',e=>{searchText=e.target.value;const pos=e.target.selectionStart;paintInbox();const n=$('#vq-msg-search');if(n){n.focus();n.setSelectionRange(pos,pos);}});
+  }
+
+  async function openConversation(peerId) {
+    try {
+      const c=api();
+      let peer=inbox.find(x=>x.id===peerId);
+      if(!peer){
+        const q=await c.sb.from('profiles').select('id,username,display_name,avatar_path,message_visibility,show_activity,activity_visibility').eq('id',peerId).single();
+        if(q.error)throw q.error;peer=mapProfile(q.data);
+      }
+      let conversationId=peer.conversation_id;
+      if(!conversationId){
+        const q=await c.sb.rpc('ensure_direct_conversation',{p_recipient_id:peerId});
+        if(q.error)throw q.error;
+        conversationId=q.data;
+      }
+      activePeer=peer;activeConversation=conversationId;replyTo=null;thread=[];
+      c.go({name:'conversation',id:conversationId,peerId:peerId},true);
+      await loadThread(conversationId,peerId);
+    } catch(err) {
+      console.warn('Could not open Vantoqe conversation',err && err.message);
+      showError(err && err.message ? err.message : 'Could not start this conversation. Check message privacy and try again.');
+    }
+  }
+
+  async function loadThread(conversationId,peerId) {
+    const c=ctx(); if(!c || !c.sb || !c.cloudUser || !conversationId)return;
+    if(loadingThread)return;
+    loadingThread=true;
+    try {
+      const [m,peerQ]=await Promise.all([
+        c.sb.from('messages').select('*').eq('conversation_id',conversationId).order('created_at',{ascending:true}).limit(400),
+        activePeer ? Promise.resolve({data:activePeer,error:null}) : c.sb.from('profiles').select('id,username,display_name,avatar_path,show_activity,activity_visibility').eq('id',peerId).single()
+      ]);
+      if(m.error)throw m.error;
+      if(peerQ.error)throw peerQ.error;
+      activePeer=mapProfile(peerQ.data);
+      thread=m.data||[];
+      const ids=thread.map(x=>x.id);
+      signedMedia=new Map();messageReadRows=[];reactionRows=[];
+      if(ids.length){
+        const [readsQ,reactionsQ]=await Promise.all([
+          c.sb.from('message_reads').select('message_id,user_id,read_at').in('message_id',ids),
+          c.sb.from('message_reactions').select('id,message_id,user_id,emoji').in('message_id',ids)
+        ]);
+        if(!readsQ.error)messageReadRows=readsQ.data||[];
+        if(!reactionsQ.error)reactionRows=reactionsQ.data||[];
+        const paths=thread.filter(x=>x.attachment_path).map(x=>x.attachment_path);
+        if(paths.length){
+          const signed=await c.sb.storage.from('vantoqe-messages').createSignedUrls(paths,3600);
+          if(!signed.error)(signed.data||[]).forEach(x=>{if(x.path&&x.signedUrl)signedMedia.set(x.path,x.signedUrl)});
+        }
+        const unread=thread.filter(x=>x.sender_id!==c.cloudUser.id&&!messageReadRows.some(r=>r.message_id===x.id&&r.user_id===c.cloudUser.id));
+        if(unread.length){
+          const rows=unread.map(x=>({message_id:x.id,user_id:c.cloudUser.id,read_at:new Date().toISOString()}));
+          const saved=await c.sb.from('message_reads').upsert(rows,{onConflict:'message_id,user_id'});
+          if(!saved.error)messageReadRows.push(...rows);
+        }
+      }
+      loadingThread=false;paintThread();
+    } catch(err) {
+      console.warn('Vantoqe conversation load failed',err && err.message);
+      loadingThread=false;showError('This conversation could not be loaded. Please try again.');
+      paintThread();
+    }
+  }
+
+  function messageBody(m) {
+    const url=m.attachment_path && signedMedia.get(m.attachment_path);
+    if(m.message_type==='image' && url)return '<a href="'+esc(url)+'" target="_blank" rel="noopener"><img class="vq-msg-media" src="'+esc(url)+'" alt="Shared photo" loading="lazy"></a>';
+    if(m.message_type==='video' && url)return '<video class="vq-msg-media" src="'+esc(url)+'" controls playsinline preload="metadata"></video>';
+    if(m.message_type==='audio' && url)return '<audio class="vq-msg-audio" src="'+esc(url)+'" controls preload="metadata"></audio>';
+    if(m.message_type==='collaboration')return '<span class="vq-msg-attachment-label">Collaboration request</span><p>'+esc(m.body||'A collaboration request was shared.')+'</p>';
+    return '<p>'+esc(m.body||'')+'</p>';
+  }
+
+  function paintThread() {
+    const root=$('#vq-message-root'); if(!root)return;
+    if(!activePeer){root.innerHTML='<div class="vq-msg-loading">Opening conversation…</div>';return;}
+    const c=ctx(),me=c.cloudUser.id,peerOnline=online(activePeer.id);
+    root.innerHTML =
+      '<section class="vq-msg-conversation">'+
+        '<header class="vq-msg-chat-head"><button type="button" class="vq-msg-back" data-vqmsg="back" aria-label="Back to inbox">‹</button>'+
+          '<button type="button" class="vq-msg-peer" data-vqmsg="profile">'+avatar(activePeer,42)+'<span><b>'+esc(activePeer.display_name||activePeer.username)+'</b><small>'+(peerOnline?'<i class="vq-msg-online-dot"></i> Active now':'@'+esc(activePeer.username))+'</small></span></button>'+
+          '<button type="button" class="vq-msg-icon-button" data-vqmsg="refresh-thread" aria-label="Refresh conversation">↻</button></header>'+
+        '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div>'+
+        '<div class="vq-msg-thread" id="vq-msg-thread">'+
+          (thread.length?thread.map(m=>{
+            const mine=m.sender_id===me;
+            const reactions=reactionRows.filter(r=>r.message_id===m.id);
+            const grouped=new Map();reactions.forEach(r=>grouped.set(r.emoji,(grouped.get(r.emoji)||0)+1));
+            const seen=mine && messageReadRows.some(r=>r.message_id===m.id&&r.user_id===activePeer.id);
+            const reply=m.reply_to_message_id?thread.find(x=>x.id===m.reply_to_message_id):null;
+            return '<article class="vq-msg-line '+(mine?'mine':'theirs')+'" data-message-id="'+esc(m.id)+'">'+
+              '<div class="vq-msg-bubble '+(mine?'mine':'theirs')+'" data-vqmsg="reaction-menu" data-id="'+esc(m.id)+'">'+
+                (reply?'<div class="vq-msg-reply-preview">'+esc(reply.body||'Attachment')+'</div>':'')+
+                messageBody(m)+
+                '<div class="vq-msg-meta"><time>'+esc(time(m.created_at))+'</time>'+(mine?'<span>'+(seen?'Seen':'Sent')+'</span>':'')+'</div>'+
+              '</div>'+
+              (grouped.size?'<div class="vq-msg-reactions">'+[...grouped.entries()].map(x=>'<span>'+esc(x[0])+' '+x[1]+'</span>').join('')+'</div>':'')+
+              '<button type="button" class="vq-msg-reply-action" data-vqmsg="reply" data-id="'+esc(m.id)+'">Reply</button>'+
+            '</article>';
+          }).join(''):'<div class="vq-msg-first"><div>✦</div><b>Start the conversation</b><span>Send a message to '+esc(activePeer.display_name||activePeer.username)+'.</span></div>')+
+        '</div>'+
+        (replyTo?'<div class="vq-msg-replying"><span>Replying to a message</span><button type="button" data-vqmsg="cancel-reply">×</button></div>':'')+
+        '<div class="vq-msg-composer"><button type="button" class="vq-msg-attach" data-vqmsg="attach" aria-label="Attach media">＋</button>'+
+          '<textarea id="vq-msg-input" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea>'+
+          '<button type="button" class="vq-msg-send" data-vqmsg="send" aria-label="Send message">➤</button>'+
+          '<button type="button" class="vq-msg-voice" data-vqmsg="'+(recording?'stop-record':'record')+'" aria-label="'+(recording?'Stop voice recording':'Record voice message')+'">'+(recording?'■':'🎙')+'</button>'+
+          '<input id="vq-msg-file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/webm,audio/ogg" hidden>'+
+        '</div>'+
+      '</section>';
+    const sc=$('#vq-msg-thread');if(sc)sc.scrollTop=sc.scrollHeight;
+    const input=$('#vq-msg-input');if(input)input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText();}});
+    const file=$('#vq-msg-file');if(file)file.addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)uploadAttachment(f);});
+  }
+
+  async function sendText() {
+    try {
+      const c=api(),input=$('#vq-msg-input'),body=(input&&input.value||'').trim();
+      if(!body)return;
+      if(body.length>5000)return showError('Messages must be 5,000 characters or fewer.');
+      const payload={conversation_id:activeConversation,sender_id:c.cloudUser.id,body:body,message_type:'text',client_nonce:crypto.randomUUID()};
+      if(replyTo)payload.reply_to_message_id=replyTo;
+      const q=await c.sb.from('messages').insert(payload).select().single();
+      if(q.error)throw q.error;
+      replyTo=null;await loadThread(activeConversation,activePeer.id);await loadInbox(true);
+    } catch(err) {
+      console.warn('Message send failed',err && err.message);
+      showError('Your message was not sent. Please check your connection and try again.');
+    }
+  }
+
+  async function uploadAttachment(file, duration) {
+    try {
+      const c=api();
+      if(file.size>25*1024*1024)throw new Error('Choose a file smaller than 25 MB.');
+      const mime=file.type||'application/octet-stream';
+      let type=mime.startsWith('image/')?'image':mime.startsWith('video/')?'video':mime.startsWith('audio/')?'audio':null;
+      if(!type)throw new Error('Choose an image, video or audio file.');
+      const ext=(file.name.split('.').pop()||({image:'jpg',video:'mp4',audio:'webm'}[type])).replace(/[^a-z0-9]/gi,'').toLowerCase()||'bin';
+      const path=activeConversation+'/'+c.cloudUser.id+'/'+crypto.randomUUID()+'.'+ext;
+      const up=await c.sb.storage.from('vantoqe-messages').upload(path,file,{contentType:mime,upsert:false});
+      if(up.error)throw up.error;
+      const row={conversation_id:activeConversation,sender_id:c.cloudUser.id,body:file.name||({image:'Photo',video:'Video',audio:'Voice message'}[type]),message_type:type,attachment_path:path,attachment_mime:mime,client_nonce:crypto.randomUUID()};
+      if(duration)row.duration_seconds=Math.min(600,Math.max(0,Math.round(duration)));
+      if(replyTo)row.reply_to_message_id=replyTo;
+      const sent=await c.sb.from('messages').insert(row).select().single();
+      if(sent.error){await c.sb.storage.from('vantoqe-messages').remove([path]);throw sent.error;}
+      replyTo=null;await loadThread(activeConversation,activePeer.id);await loadInbox(true);
+    } catch(err) {
+      console.warn('Message attachment failed',err && err.message);
+      showError(err && err.message && err.message.includes('smaller')?'Choose a file smaller than 25 MB.':'The attachment could not be sent. Please try again.');
+    }
+  }
+
+  async function toggleReaction(messageId, emoji) {
+    try {
+      const c=api();
+      const existing=await c.sb.from('message_reactions').select('id,emoji').eq('message_id',messageId).eq('user_id',c.cloudUser.id).maybeSingle();
+      if(existing.error)throw existing.error;
+      if(existing.data && existing.data.emoji===emoji){
+        const del=await c.sb.from('message_reactions').delete().eq('id',existing.data.id);if(del.error)throw del.error;
+      } else {
+        if(existing.data){const del=await c.sb.from('message_reactions').delete().eq('id',existing.data.id);if(del.error)throw del.error;}
+        const ins=await c.sb.from('message_reactions').insert({message_id:messageId,user_id:c.cloudUser.id,emoji:emoji});if(ins.error)throw ins.error;
+      }
+      await loadThread(activeConversation,activePeer.id);
+    } catch(err) {
+      console.warn('Message reaction failed',err && err.message);showError('Could not update this reaction.');
+    }
+  }
+
+  function openReactionPicker(id) {
+    const old=$('.vq-msg-reaction-picker');if(old)old.remove();
+    const line=document.querySelector('[data-message-id="'+CSS.escape(id)+'"]');if(!line)return;
+    const picker=document.createElement('div');picker.className='vq-msg-reaction-picker';
+    picker.innerHTML=EMOJIS.map(e=>'<button type="button" data-vqmsg="react" data-id="'+esc(id)+'" data-emoji="'+esc(e)+'">'+e+'</button>').join('');
+    line.appendChild(picker);
+  }
+
+  async function startRecording() {
+    try {
+      if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder)throw new Error('Voice recording is not available in this browser.');
+      recorderStream=await navigator.mediaDevices.getUserMedia({audio:true});
+      recorderChunks=[];recorder=new MediaRecorder(recorderStream);recording=true;
+      recorder.ondataavailable=e=>{if(e.data&&e.data.size)recorderChunks.push(e.data);};
+      recorder.onstop=async()=>{
+        const blob=new Blob(recorderChunks,{type:recorder.mimeType||'audio/webm'});
+        recorderStream&&recorderStream.getTracks().forEach(t=>t.stop());recorderStream=null;recording=false;recorder=null;
+        const ext=(blob.type.split('/')[1]||'webm').split(';')[0];
+        const file=new File([blob],'voice-message.'+ext,{type:blob.type});
+        await uploadAttachment(file);
+        paintThread();
+      };
+      recorder.start();paintThread();
+    } catch(err) {
+      recording=false;showError('Could not start voice recording. Check microphone permission.');
+    }
+  }
+  function stopRecording(){if(recorder&&recorder.state!=='inactive')recorder.stop();}
+
+  function subscribeConversation(id) {
+    const c=ctx();if(!c||!c.sb)return;
+    if(realtimeChannel){c.sb.removeChannel(realtimeChannel);realtimeChannel=null;}
+    realtimeChannel=c.sb.channel('vq-message-'+id)
+      .on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+id},()=>scheduleThreadRefresh())
+      .on('postgres_changes',{event:'*',schema:'public',table:'message_reads'},()=>scheduleThreadRefresh())
+      .on('postgres_changes',{event:'*',schema:'public',table:'message_reactions'},()=>scheduleThreadRefresh())
+      .subscribe();
+  }
+  function scheduleThreadRefresh(){clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(activeConversation&&activePeer&&!loadingThread)loadThread(activeConversation,activePeer.id);},300);}
+  function stopSubscription(){const c=ctx();if(realtimeChannel&&c&&c.sb)c.sb.removeChannel(realtimeChannel);realtimeChannel=null;activeConversation=null;activePeer=null;thread=[];}
+
+  function mount(route) {
+    if(!route || !['messages','conversation'].includes(route.name))return;
+    if(route.name==='messages'){
+      stopSubscription();activePeer=null;
+      if(!inboxLoadedFor || inboxLoadedFor!==(ctx()&&ctx().cloudUser&&ctx().cloudUser.id))loadInbox();
+      paintInbox();
+      return;
+    }
+    if(route.name==='conversation'){
+      const id=route.id,peerId=route.peerId;
+      if(!id || !peerId){const c=ctx();if(c)c.go({name:'messages'},false);return;}
+      if(activeConversation!==id || !activePeer){
+        activeConversation=id;activePeer=inbox.find(p=>p.id===peerId)||null;
+        thread=[];paintThread();subscribeConversation(id);loadThread(id,peerId);
+      } else {paintThread();}
+    }
+  }
+
+  document.addEventListener('click', async e => {
+    const b=e.target.closest('[data-vqmsg]');if(!b)return;
+    const action=b.dataset.vqmsg,id=b.dataset.id;
+    if(action==='open'){e.preventDefault();await openConversation(b.dataset.peer);return;}
+    if(action==='back'){e.preventDefault();const c=ctx();if(c)c.go({name:'messages'},false);return;}
+    if(action==='refresh'){e.preventDefault();inboxLoadedFor=null;await loadInbox(true);return;}
+    if(action==='refresh-thread'){e.preventDefault();if(activeConversation&&activePeer)await loadThread(activeConversation,activePeer.id);return;}
+    if(action==='send'){e.preventDefault();await sendText();return;}
+    if(action==='attach'){e.preventDefault();$('#vq-msg-file')&&$('#vq-msg-file').click();return;}
+    if(action==='record'){e.preventDefault();await startRecording();return;}
+    if(action==='stop-record'){e.preventDefault();stopRecording();return;}
+    if(action==='reaction-menu'){e.preventDefault();openReactionPicker(id);return;}
+    if(action==='react'){e.preventDefault();await toggleReaction(id,b.dataset.emoji);return;}
+    if(action==='reply'){e.preventDefault();replyTo=id;paintThread();$('#vq-msg-input')&&$('#vq-msg-input').focus();return;}
+    if(action==='cancel-reply'){e.preventDefault();replyTo=null;paintThread();return;}
+    if(action==='profile'){e.preventDefault();const c=ctx();if(c&&activePeer)c.go({name:'creator',id:activePeer.username},true);return;}
+    if(action==='explore'){e.preventDefault();const c=ctx();if(c)c.go({name:'explore'},true);return;}
+  },true);
+
+  document.addEventListener('contextmenu',e=>{
+    const bubble=e.target.closest('.vq-msg-bubble');if(bubble){e.preventDefault();openReactionPicker(bubble.dataset.id);}
+  });
+  let pressTimer=null;
+  document.addEventListener('pointerdown',e=>{
+    const bubble=e.target.closest('.vq-msg-bubble');if(!bubble)return;
+    clearTimeout(pressTimer);pressTimer=setTimeout(()=>openReactionPicker(bubble.dataset.id),520);
+  });
+  ['pointerup','pointercancel','pointerleave'].forEach(t=>document.addEventListener(t,()=>clearTimeout(pressTimer)));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden && activeConversation && activePeer)scheduleThreadRefresh();});
+  window.vantoqeMessaging={mount:mount,refresh:function(){inboxLoadedFor=null;loadInbox(true);}};
+  const c=ctx();if(c && c.S && c.S.route)mount(c.S.route);
+})();
