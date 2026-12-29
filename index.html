@@ -294,6 +294,10 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .switch .tg::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}
 .switch[aria-checked=true] .tg{background:var(--coral)}
 .switch[aria-checked=true] .tg::after{transform:translateX(20px)}
+.notification-pref .notification-pref-state{font-size:11px;font-weight:800;letter-spacing:.06em;min-width:30px;text-align:right;color:var(--mut)}
+.notification-pref[aria-checked=true] .notification-pref-state{color:var(--coral)}
+.notification-pref .notification-pref-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.notification-pref .notification-pref-copy .sub{line-height:1.4}
 
 /* challenges */
 .ch{display:grid;grid-template-columns:96px 1fr;gap:14px;padding:12px;margin:12px 0;width:100%;align-items:center}
@@ -2208,7 +2212,7 @@ function vNotificationSettings(){
  return `<button class="back" data-act="back">${ic('back',20)}Settings</button>
   <h1 class="h1 mt">Notification preferences</h1>
   <p class="sub mt">Choose which activity updates Vantoqe saves and sends to your Activity tab.</p>
-  <div class="gap mt2">${rows.map(([key,label,desc])=>`<button class="card switch notification-pref" data-act="toggleNotificationPreference" data-id="${key}" data-value="${cloudNotificationPreferences[key]?'false':'true'}" aria-pressed="${!!cloudNotificationPreferences[key]}"><span><b>${label}</b><br><span class="sub">${desc}</span></span><span class="tg"></span></button>`).join('')}</div>
+  <div class="gap mt2">${rows.map(([key,label,desc])=>`<button type="button" class="card switch notification-pref" data-act="toggleNotificationPreference" data-id="${key}" data-value="${cloudNotificationPreferences[key]?'false':'true'}" aria-checked="${!!cloudNotificationPreferences[key]}" aria-label="${label}: ${cloudNotificationPreferences[key]?'On':'Off'}"><span class="notification-pref-copy"><b>${label}</b><span class="sub">${desc}</span></span><span class="row" style="align-items:center;gap:10px;flex:none"><span class="notification-pref-state">${cloudNotificationPreferences[key]?'ON':'OFF'}</span><span class="tg" aria-hidden="true"></span></span></button>`).join('')}</div>
   <p class="sub mt">These settings control in-app notifications. Your Activity tab still keeps notifications you have already received.</p>`;
 }
 function vNotification(id){
@@ -2398,44 +2402,32 @@ async function loadOlderCloudMessages(conversationId,container){
 
 async function ensureCloudConversation(handle){
  if(!cloudUser||!sb){promptJoin('send messages');return null}
- const profile=await sb.from('profiles').select('id,username,display_name,avatar_path').eq('username',String(handle).toLowerCase()).maybeSingle();
- if(profile.error||!profile.data){toast('That creator could not be found.');return null}
+ const username=String(handle||'').trim().replace(/^@/,'').toLowerCase();
+ if(!username){toast('Choose a creator to message.');return null}
+ const profile=await sb.from('profiles').select('id,username,display_name,avatar_path,show_activity,activity_visibility').eq('username',username).maybeSingle();
+ if(profile.error){console.warn('Message recipient lookup failed',profile.error.message);toast('Could not find that creator right now. Please try again.');return null}
+ if(!profile.data){toast('That creator could not be found.');return null}
  if(profile.data.id===cloudUser.id){toast('You cannot message your own account.');return null}
  cloudMessageProfiles.set(profile.data.id,messageProfile(profile.data));
- const ids=[cloudUser.id,profile.data.id].sort(),key=ids.join(':');
- let found=await sb.from('conversations').select('id,updated_at,direct_key').eq('direct_key',key).maybeSingle();
- if(found.error){toast('Could not open conversation: '+found.error.message);return null}
- let conversation=found.data;
- if(!conversation){
-  const newId=messageUUID();
-  const created=await sb.from('conversations').insert({id:newId,created_by:cloudUser.id,direct_key:key});
-  if(created.error){
-   if(created.error.code==='23505'){
-    // Another device may have created this direct conversation a moment earlier.
-    // RLS hides it until its creator has added both participants, so retry briefly.
-    for(let attempt=0;attempt<8&&!conversation;attempt++){
-     await new Promise(resolve=>setTimeout(resolve,150*(attempt+1)));
-     const retry=await sb.from('conversations').select('id,updated_at,direct_key').eq('direct_key',key).maybeSingle();
-     if(retry.error){console.warn('Conversation retry lookup failed',retry.error.message);break}
-     conversation=retry.data;
-    }
-    if(!conversation){toast('This conversation is still being created. Please open Messages and try again.');return null}
-   }else{toast('Could not start conversation: '+created.error.message);return null}
-  }else conversation={id:newId,direct_key:key,updated_at:new Date().toISOString()};
+ const created=await sb.rpc('ensure_direct_conversation',{p_recipient_id:profile.data.id});
+ if(created.error||!created.data){
+  console.warn('Atomic conversation creation failed',created.error?.message||'No conversation ID returned');
+  const message=created.error?.message||'Could not start this conversation.';
+  toast(/only receives messages from followers|not allowed|permission/i.test(message)?'This creator only receives messages from followers.':'Could not start the conversation. Please try again.');
+  return null;
  }
- if(!conversation){toast('Could not open this conversation. Please try again.');return null}
- const existingMembers=await sb.from('conversation_members').select('user_id').eq('conversation_id',conversation.id);
- if(existingMembers.error){toast('Could not load conversation members. Please try again.');return null}
- const existingIds=new Set((existingMembers.data||[]).map(x=>x.user_id));
- const missingIds=ids.filter(id=>!existingIds.has(id));
- if(missingIds.length){
-  const add=await sb.from('conversation_members').insert(missingIds.map(user_id=>({conversation_id:conversation.id,user_id})));
-  if(add.error){console.warn('Conversation participants failed',add.error.message);toast('Could not add the conversation participant.');return null}
- }
+ const conversationId=created.data;
  await loadCloudMessaging();
- const thread=cloudThreads.find(x=>x.id===conversation.id);
- if(thread)thread.peer=messageProfileForId(profile.data.id);
- return conversation.id;
+ let thread=cloudThreads.find(x=>x.id===conversationId);
+ if(!thread){
+  thread={id:conversationId,updated_at:new Date().toISOString(),peer_id:profile.data.id,participantIds:[profile.data.id],peer:messageProfile(profile.data),messages:[],lastMessage:null,unreadCount:0};
+  cloudThreads=[thread,...cloudThreads];
+ }else{
+  thread.peer=messageProfile(profile.data);
+  thread.peer_id=profile.data.id;
+  thread.participantIds=[cloudUser.id,profile.data.id];
+ }
+ return conversationId;
 }
 async function openCloudConversationPage(conversationId){
  if(!cloudUser||!sb){promptJoin('send messages');return}
@@ -2905,12 +2897,19 @@ async function loadCloudNotificationPreferences(){
 }
 async function saveCloudNotificationPreference(key,value){
  if(!sb||!cloudUser||!Object.prototype.hasOwnProperty.call(DEFAULT_CLOUD_NOTIFICATION_PREFERENCES,key))return toast('Sign in to manage notification preferences.');
- const previous=cloudNotificationPreferences[key];
- cloudNotificationPreferences={...cloudNotificationPreferences,[key]:!!value};
+ const nextValue=!!value,previous=cloudNotificationPreferences[key];
+ if(previous===nextValue)return;
+ cloudNotificationPreferences={...cloudNotificationPreferences,[key]:nextValue};
  render();
- const q=await sb.from('notification_preferences').upsert({user_id:cloudUser.id,...cloudNotificationPreferences,updated_at:new Date().toISOString()},{onConflict:'user_id'});
- if(q.error){cloudNotificationPreferences={...cloudNotificationPreferences,[key]:previous};render();toast('Could not save this notification preference.');return}
- toast('Saved');
+ const q=await sb.from('notification_preferences')
+  .upsert({user_id:cloudUser.id,...cloudNotificationPreferences,updated_at:new Date().toISOString()},{onConflict:'user_id'})
+  .select('follow_requests,follows,likes,comments,collaborations,messages,live').single();
+ if(q.error){
+  cloudNotificationPreferences={...cloudNotificationPreferences,[key]:previous};
+  render();toast('Could not save this notification preference. Please try again.');console.warn('Notification preference save failed',q.error.message);return;
+ }
+ cloudNotificationPreferences={...DEFAULT_CLOUD_NOTIFICATION_PREFERENCES,...q.data};
+ render();toast(nextValue?'Turned on':'Turned off');
 }
 let cloudRelayIds=new Set();
 async function loadCloudRelays(){
@@ -4018,7 +4017,7 @@ editTurn(d){
  async startThread(d){const id=await ensureCloudConversation(d.id);if(!id)return;go({name:'thread',id},true);await loadCloudConversation(id);render();setTimeout(()=>{const c=$('.chat');if(c)c.scrollTop=c.scrollHeight},30)},
  newMessage(){S.newMsgSearch='';cloudMsgSearchResults=[];go({name:'newMessage'},true)},
  backMessages(){S.msgSearch='';go({name:'messages'},true)},
- async openMessage(d){if(d.kind==='conversation')await openCloudConversationPage(d.id);else await ACT.startThread({id:d.id})},
+ async openMessage(d){if(d.kind==='conversation'){await openCloudConversationPage(d.id);return}if(!d.id)return toast('Choose a creator to message.');await ACT.startThread({id:d.id})},
  findMsg(){ACT.newMessage()},
  pickPerson(d){closeModal();ACT.startThread(d)},
  async sendMsg(d){const i=$('#msg'),t=i?.value||'';if(!t.trim()||messageTextSending)return;messageTextSending=true;const b=$('.chat-send');if(b)b.disabled=true;if(!pendingTextSend||pendingTextSend.conversationId!==d.id||pendingTextSend.body!==t)pendingTextSend={conversationId:d.id,body:t,nonce:messageUUID()};try{const ok=await sendCloudMessage(d.id,t,'text',{client_nonce:pendingTextSend.nonce});if(ok){pendingTextSend=null;render();const n=$('#msg');if(n)n.focus();const c=$('.chat');if(c)c.scrollTop=c.scrollHeight}}finally{messageTextSending=false;const next=$('.chat-send');if(next)next.disabled=false}},
@@ -5240,8 +5239,8 @@ html.capacitor .top{margin-left:0;margin-right:0}
 
 </style>
 <script>
-(()=> {
-  let offlineTimer=null, probeTimer=null, offlineNotice=null, probing=false;
+(()=>{
+  let offlineTimer=null,probeTimer=null,offlineNotice=null,probing=false,failedProbes=0;
   const notice=()=>{
     if(offlineNotice)return;
     offlineNotice=document.createElement('div');
@@ -5257,33 +5256,33 @@ html.capacitor .top{margin-left:0;margin-right:0}
     document.body.appendChild(offlineNotice);
   };
   const online=()=>{
-    clearTimeout(offlineTimer);
-    offlineTimer=null;
-    offlineNotice?.remove();
-    offlineNotice=null;
+    failedProbes=0;
+    clearTimeout(offlineTimer);offlineTimer=null;
+    offlineNotice?.remove();offlineNotice=null;
   };
   const offline=()=>{
-    if(offlineTimer||offlineNotice)return;
-    offlineTimer=setTimeout(()=>{offlineTimer=null;notice()},3000);
+    failedProbes++;
+    if(failedProbes<2||offlineTimer||offlineNotice)return;
+    offlineTimer=setTimeout(()=>{offlineTimer=null;if(failedProbes>=2)notice()},2500);
   };
   async function probe(){
-    if(probing)return;
+    if(probing||document.visibilityState==='hidden')return;
     probing=true;
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),7000);
     try{
-      const controller=new AbortController();
-      const timeout=setTimeout(()=>controller.abort(),5000);
-      await fetch('https://my-vantoqe-project.vercel.app/?vantoqe_check='+Date.now(),{
-        method:'HEAD',mode:'no-cors',cache:'no-store',signal:controller.signal
+      const response=await fetch(location.origin+'/?vantoqe_connectivity='+Date.now(),{
+        method:'HEAD',cache:'no-store',credentials:'same-origin',signal:controller.signal
       });
-      clearTimeout(timeout);
-      online();
+      if(response.ok)online();else offline();
     }catch(e){offline()}
-    finally{probing=false}
+    finally{clearTimeout(timeout);probing=false}
   }
-  window.addEventListener('online',()=>{online();probe()});
-  window.addEventListener('offline',offline);
-  if(navigator.onLine)probe();else offline();
-  probeTimer=setInterval(()=>{if(navigator.onLine)probe();else offline()},30000);
+  window.addEventListener('online',probe);
+  window.addEventListener('offline',probe);
+  probe();
+  probeTimer=setInterval(probe,20000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')probe()});
   window.addEventListener('pagehide',()=>{clearInterval(probeTimer);clearTimeout(offlineTimer)});
 })();
 
