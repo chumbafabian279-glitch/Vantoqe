@@ -3798,7 +3798,7 @@ document.addEventListener('keydown',e=>{
 /* Android/browser Back returns to Home and refreshes the feed order without reloading the document. */
 try{history.pushState({vantoqeBackGuard:true},'',location.href)}catch(e){}
 window.addEventListener('popstate',()=>{
-  returnHomeAndShuffle();
+  if(S.route.name==='conversation'){go({name:'messages'},false)}else{returnHomeAndShuffle()}
   try{history.pushState({vantoqeBackGuard:true},'',location.href)}catch(e){}
 });
 document.addEventListener('pointerdown',e=>{
