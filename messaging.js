@@ -403,3 +403,13 @@
   window.vantoqeMessaging={mount:mount,refresh:function(){inboxLoadedFor=null;loadInbox(true);}};
   const c=ctx();if(c && c.S && c.S.route)mount(c.S.route);
 })();
+
+/* Load the desktop layout as an additive stylesheet. */
+(function(){
+  if(document.querySelector('link[data-vantoqe-desktop]')) return;
+  var link=document.createElement('link');
+  link.rel='stylesheet';
+  link.href='/desktop.css';
+  link.dataset.vantoqeDesktop='true';
+  document.head.appendChild(link);
+})();
