@@ -164,45 +164,49 @@
     loadingThread=true;
     try {
       const [m,peerQ]=await Promise.all([
-        c.sb.from('messages').select('*').eq('conversation_id',conversationId).order('created_at',{ascending:true}).limit(400),
+        c.sb.from('messages').select('*').eq('conversation_id',conversationId).order('created_at',{ascending:false}).limit(400),
         activePeer ? Promise.resolve({data:activePeer,error:null}) : c.sb.from('profiles').select('id,username,display_name,avatar_path,show_activity,activity_visibility').eq('id',peerId).single()
       ]);
       if(m.error)throw m.error;
       if(peerQ.error)throw peerQ.error;
+      if(activeConversation!==conversationId)return;
       activePeer=mapProfile(peerQ.data);
-      thread=m.data||[];
-      const ids=thread.map(x=>x.id);
+      thread=(m.data||[]).slice().reverse();
       signedMedia=new Map();messageReadRows=[];reactionRows=[];
-      if(ids.length){
-        const [readsQ,reactionsQ]=await Promise.all([
-          c.sb.from('message_reads').select('message_id,user_id,read_at').in('message_id',ids),
-          c.sb.from('message_reactions').select('id,message_id,user_id,emoji').in('message_id',ids)
-        ]);
-        if(!readsQ.error)messageReadRows=readsQ.data||[];
-        if(!reactionsQ.error)reactionRows=reactionsQ.data||[];
-        const paths=thread.filter(x=>x.attachment_path).map(x=>x.attachment_path);
-        if(paths.length){
-          const signed=await c.sb.storage.from('vantoqe-messages').createSignedUrls(paths,3600);
-          if(!signed.error)(signed.data||[]).forEach(x=>{if(x.path&&x.signedUrl)signedMedia.set(x.path,x.signedUrl)});
-        }
-        const unread=thread.filter(x=>x.sender_id!==c.cloudUser.id&&!messageReadRows.some(r=>r.message_id===x.id&&r.user_id===c.cloudUser.id));
-        if(unread.length){
-          const rows=unread.map(x=>({message_id:x.id,user_id:c.cloudUser.id,read_at:new Date().toISOString()}));
-          const saved=await c.sb.from('message_reads').upsert(rows,{onConflict:'message_id,user_id'});
-          if(!saved.error)messageReadRows.push(...rows);
-        }
+      loadingThread=false;
+
+      // Paint text immediately; storage signing and secondary metadata must not block the conversation.
+      paintThread();
+      const ids=thread.map(x=>x.id);
+      if(!ids.length)return;
+      const paths=[...new Set(thread.filter(x=>x.attachment_path).map(x=>x.attachment_path))];
+      const [readsQ,reactionsQ,signed]=await Promise.all([
+        c.sb.from('message_reads').select('message_id,user_id,read_at').in('message_id',ids),
+        c.sb.from('message_reactions').select('id,message_id,user_id,emoji').in('message_id',ids),
+        paths.length ? c.sb.storage.from('vantoqe-messages').createSignedUrls(paths,3600) : Promise.resolve({data:[],error:null})
+      ]);
+      if(activeConversation!==conversationId)return;
+      if(!readsQ.error)messageReadRows=readsQ.data||[];
+      if(!reactionsQ.error)reactionRows=reactionsQ.data||[];
+      if(!signed.error)(signed.data||[]).forEach(x=>{if(x.path&&x.signedUrl)signedMedia.set(x.path,x.signedUrl)});
+      paintThread();
+
+      const unread=thread.filter(x=>x.sender_id!==c.cloudUser.id&&!messageReadRows.some(r=>r.message_id===x.id&&r.user_id===c.cloudUser.id));
+      if(unread.length){
+        const rows=unread.map(x=>({message_id:x.id,user_id:c.cloudUser.id,read_at:new Date().toISOString()}));
+        c.sb.from('message_reads').upsert(rows,{onConflict:'message_id,user_id'}).then(saved=>{
+          if(!saved.error&&activeConversation===conversationId){messageReadRows.push(...rows);paintThread();}
+        }).catch(err=>console.warn('Could not update message read state',err&&err.message));
       }
-      loadingThread=false;paintThread();
     } catch(err) {
       console.warn('Vantoqe conversation load failed',err && err.message);
-      loadingThread=false;showError('This conversation could not be loaded. Please try again.');
-      paintThread();
+      loadingThread=false;
+      if(activeConversation===conversationId){showError('This conversation could not be loaded. Please try again.');paintThread();}
     }
   }
-
   function messageBody(m) {
     const url=m.attachment_path && signedMedia.get(m.attachment_path);
-    if(m.message_type==='image' && url)return '<a href="'+esc(url)+'" target="_blank" rel="noopener"><img class="vq-msg-media" src="'+esc(url)+'" alt="Shared photo" loading="lazy"></a>';
+    if(m.message_type==='image' && url)return '<a href="'+esc(url)+'" target="_blank" rel="noopener"><img class="vq-msg-media" src="'+esc(url)+'" alt="Shared photo" loading="lazy" decoding="async"></a>';
     if(m.message_type==='video' && url)return '<video class="vq-msg-media" src="'+esc(url)+'" controls playsinline preload="metadata"></video>';
     if(m.message_type==='audio' && url)return '<audio class="vq-msg-audio" src="'+esc(url)+'" controls preload="metadata"></audio>';
     if(m.message_type==='collaboration')return '<span class="vq-msg-attachment-label">Collaboration request</span><p>'+esc(m.body||'A collaboration request was shared.')+'</p>';
@@ -275,7 +279,7 @@
       if(!type)throw new Error('Choose an image, video or audio file.');
       const ext=(file.name.split('.').pop()||({image:'jpg',video:'mp4',audio:'webm'}[type])).replace(/[^a-z0-9]/gi,'').toLowerCase()||'bin';
       const path=activeConversation+'/'+c.cloudUser.id+'/'+crypto.randomUUID()+'.'+ext;
-      const up=await c.sb.storage.from('vantoqe-messages').upload(path,file,{contentType:mime,upsert:false});
+      const up=await c.sb.storage.from('vantoqe-messages').upload(path,file,{contentType:mime,cacheControl:'31536000',upsert:false});
       if(up.error)throw up.error;
       const row={conversation_id:activeConversation,sender_id:c.cloudUser.id,body:file.name||({image:'Photo',video:'Video',audio:'Voice message'}[type]),message_type:type,attachment_path:path,attachment_mime:mime,client_nonce:crypto.randomUUID()};
       if(duration)row.duration_seconds=Math.min(600,Math.max(0,Math.round(duration)));
