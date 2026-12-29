@@ -1,0 +1,67 @@
+/* Vantoqe desktop experience — responsive shell; mobile layout remains unchanged. */
+@media (min-width: 1100px) {
+  body:not(.messaging-active) { min-width: 900px; }
+  #app {
+    width: calc(100% - 264px);
+    max-width: none;
+    margin: 0 0 0 264px;
+    padding: 0 clamp(28px, 3.2vw, 64px) 64px;
+  }
+  .top {
+    margin-left: calc(-1 * clamp(28px, 3.2vw, 64px));
+    margin-right: calc(-1 * clamp(28px, 3.2vw, 64px));
+    padding: 14px clamp(28px, 3.2vw, 64px);
+    min-height: 72px;
+  }
+  #view { width: 100%; max-width: 1240px; margin: 0 auto; }
+  .nav {
+    left: 0; top: 0; bottom: 0; transform: none;
+    width: 240px; max-width: 240px;
+    display: flex; flex-direction: column; align-items: stretch;
+    justify-content: flex-start; gap: 7px;
+    padding: 28px 16px;
+    border-top: 0; border-right: 1px solid var(--line);
+    box-shadow: 8px 0 28px rgba(42,33,66,.035);
+    overflow-y: auto;
+  }
+  .nav::before {
+    content: "VANTOQE";
+    display: block; padding: 5px 14px 24px;
+    color: var(--plum); font: 700 20px var(--sans);
+    letter-spacing: .16em;
+  }
+  .tab {
+    width: 100%; min-height: 48px; flex-direction: row;
+    justify-content: flex-start; gap: 14px;
+    padding: 11px 14px; border-radius: 13px;
+    font-size: 14px; text-align: left;
+  }
+  .tab .dot { top: 8px; right: 12px; margin: 0; }
+  .fab {
+    width: 100%; height: 48px; margin: 14px 0 0;
+    border-radius: 14px; box-shadow: 0 4px 0 var(--plum-deep);
+  }
+  /* Make content cards and creator galleries use the extra space without
+     forcing every individual screen into a rigid desktop grid. */
+  #view .grid, #view .cards, #view .creator-grid {
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  }
+  #view img, #view video { max-width: 100%; }
+  body.messaging-active #app.messaging-fullscreen {
+    width: calc(100% - 264px); max-width: none;
+    height: 100vh; height: 100dvh;
+    margin: 0 0 0 264px; padding: 0;
+  }
+  body.messaging-active #app.messaging-fullscreen #view { max-width: none; }
+  body.messaging-active .msg-inbox { padding: 30px clamp(28px, 4vw, 72px); }
+  body.messaging-active .msg-thread-head,
+  body.messaging-active .msg-composer {
+    padding-left: clamp(24px, 4vw, 64px);
+    padding-right: clamp(24px, 4vw, 64px);
+  }
+}
+@media (min-width: 760px) and (max-width: 1099px) {
+  #app { max-width: 900px; padding-left: 28px; padding-right: 28px; }
+  #view { width: 100%; }
+  .nav { width: min(100%, 760px); }
+}
