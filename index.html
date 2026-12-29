@@ -660,9 +660,17 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .vq-msg-attach,.vq-msg-voice{width:40px;height:42px;border:0;border-radius:50%;background:#f1eef8;color:#7658b9;font-size:21px;flex:0 0 auto}
 .vq-msg-send{width:42px;height:42px;border:0;border-radius:50%;background:#7658b9;color:#fff;font-size:18px;flex:0 0 auto}
 body.vq-msg-fullscreen{overflow:hidden}
-body.vq-msg-fullscreen #top,body.vq-msg-fullscreen #nav{display:none!important}
+body.vq-msg-fullscreen #top{display:none!important}
+body.vq-msg-fullscreen #nav{display:grid!important;left:0!important;transform:none!important;width:100%!important;max-width:none!important;z-index:60!important}
 body.vq-msg-fullscreen #app,body.vq-msg-fullscreen #view{margin:0!important;padding:0!important;max-width:none!important;width:100%!important}
-body.vq-msg-fullscreen #view{height:100dvh!important;overflow:hidden!important}
+body.vq-msg-fullscreen #view{height:calc(100dvh - 76px - env(safe-area-inset-bottom))!important;min-height:0!important;overflow:hidden!important}
+body.vq-msg-fullscreen #vq-message-root{height:100%;min-height:0;width:100%;}
+.vq-msg-inbox{height:100%;min-height:0!important;display:flex;flex-direction:column;overflow:hidden;padding:0!important}
+.vq-msg-inbox-head{flex:0 0 auto;padding:14px 18px 12px!important;align-items:center!important}
+.vq-msg-inbox-head h1{font-size:25px!important}
+.vq-msg-list{flex:1 1 auto;min-height:0;max-height:none!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:20px!important}
+.vq-msg-conversation{height:100%!important;min-height:0!important}
+@media(min-width:700px){body.vq-msg-fullscreen #view{height:calc(100dvh - 76px)!important}.vq-msg-inbox{max-width:none!important;margin:0!important}.vq-msg-conversation{max-width:none!important;margin:0!important;border:0!important}}
 @media(min-width:700px){.vq-msg-inbox{max-width:680px;margin:0 auto}.vq-msg-conversation{max-width:760px;margin:0 auto;border-left:1px solid #efedf2;border-right:1px solid #efedf2}}
 
 </style>
@@ -1101,7 +1109,7 @@ function renderInner(){
   else if(r.name==='shared')h=vShared(r.id);
   else if(r.name==='studio')h=vStudio();
   if(r.name!=='shared')S.sh=null;
-  $('#view').innerHTML=h;chrome();if(r.name==='conversation'){document.body.classList.add('vq-msg-fullscreen');$('#top').style.display='none';$('#nav').style.display='none'}else document.body.classList.remove('vq-msg-fullscreen');if((r.name==='messages'||r.name==='conversation')&&window.vantoqeMessaging)window.vantoqeMessaging.mount(r);if(r.name==='shared')shPending();
+  $('#view').innerHTML=h;chrome();if(r.name==='messages'||r.name==='conversation'){document.body.classList.add('vq-msg-fullscreen');$('#top').style.display='none';$('#nav').style.display=''}else document.body.classList.remove('vq-msg-fullscreen');if((r.name==='messages'||r.name==='conversation')&&window.vantoqeMessaging)window.vantoqeMessaging.mount(r);if(r.name==='shared')shPending();
 }
 function returnHomeAndShuffle(){
   feedOrderCache.clear();
