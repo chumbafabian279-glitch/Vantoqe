@@ -1188,7 +1188,7 @@ function vRecovery(){
  </section>`;
 }
 function vPrivacy(){
- 'Everyone',activity:true,activityVisibility:'Everyone'});
+ const p=S.privacy||{account:'Public',messages:'Everyone',profile:'Everyone',activity:true,activityVisibility:'Everyone'};
  const choice=(key,vals)=>`<div class="seg mt" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px">${vals.map(v=>`<button class="chip" data-act="privacySet" data-key="${key}" data-id="${v}" aria-pressed="${(key==='activity'?(p[key]?'On':'Off'):p[key])===v}">${v}</button>`).join('')}</div>`;
  const audiences=['Everyone','People I follow','Mutual followers','No one'];
  return `<button class="back" data-act="back">${ic('back',20)}Settings</button>
