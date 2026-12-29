@@ -916,7 +916,8 @@ const S={
   chs:[],
   ents:[],
   opps:[],
-  notes:[],
+  notes:[]
+};
 const others=h=>PPL.filter(x=>x.h!==h&&!x.acct);
 const acctFollowers=h=>S.accounts.filter(a=>a.id!==S.activeId&&a.h!==h&&a.data.following.has(h)).map(a=>person(a.h)).filter(Boolean);
 const isAcct=h=>h===ME.h||S.accounts.some(a=>a.h===h);
