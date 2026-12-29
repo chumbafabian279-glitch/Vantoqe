@@ -2058,7 +2058,7 @@ function vNotification(id){
  return `<button class="back" data-act="back">${ic('back',20)}Activity</button><h1 class="h1 mt">Activity details</h1>${actor}<p class="sub mt">${esc(n.ago==='now'?'Just now':n.ago+' ago')}</p>${detail}`;
 }
 
-let cloudPresenceProfiles=new Map(),cloudOnline=new Set(),cloudActivityRelations=new Map(),cloudPresenceChannel=null;
+let cloudPresenceProfiles=new Map(),cloudOnline=new Set(),cloudActivityRelations=new Map(),cloudPresenceChannel=null,cloudPresenceHeartbeat=null;
 function canShowActiveStatus(userId){
  if(S.privacy?.activity===false)return false;
  const p=cloudPresenceProfiles.get(userId);if(!p||p.showActivity===false)return false;
