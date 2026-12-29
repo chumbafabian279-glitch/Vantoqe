@@ -325,25 +325,6 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .podium .pt{padding:14px 16px;display:grid;gap:4px;align-content:center}
 .rules{padding-left:20px;display:grid;gap:8px;color:var(--ink)}
 
-/* messages */
-.th{display:flex;align-items:center;gap:14px;padding:14px 16px;margin:10px 0;width:100%}
-.bub{max-width:82%;padding:11px 16px;border-radius:22px;background:var(--card);border:1px solid var(--line);justify-self:start}
-.bub.me{background:var(--plum);color:#F6F1EA;border-color:var(--plum);justify-self:end}
-.chat-page{min-height:calc(100dvh - 160px);display:flex;flex-direction:column}
-.chat{display:flex;flex-direction:column;gap:10px;margin:18px 0 12px;flex:1;min-height:120px;max-height:calc(100dvh - 270px);overflow-y:auto;overscroll-behavior:contain;padding-bottom:8px}
-.chat-compose{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom));z-index:24;display:flex;align-items:center;gap:8px;padding:10px 0 12px;background:var(--bg);border-top:1px solid var(--line)}
-.chat-compose input#msg{min-width:0;flex:1;min-height:46px;border:1px solid var(--line);border-radius:22px;padding:10px 14px;background:var(--card)}
-.chat-tool{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--card);border:1px solid var(--line);cursor:pointer}
-.chat-tool.recording{background:var(--coral-soft);color:var(--coral)}
-.chat-send{width:44px;height:44px;min-height:44px;display:grid;place-items:center;padding:0}
-.message-photo{display:block;max-width:min(68vw,280px);max-height:360px;border-radius:14px;object-fit:cover}
-.message-audio{display:block;width:min(70vw,280px);max-width:100%;height:40px}
-.message-people{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 10px;margin-top:24px}
-.message-person{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;padding:8px 2px;text-align:center}
-.message-person-name{font-size:14px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.message-person-handle{font-size:12px;color:var(--mut);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media(max-width:380px){.message-people{grid-template-columns:repeat(2,minmax(0,1fr))}}
-
 /* nav */
 .nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,520px);background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(7,1fr);align-items:end;padding:8px 6px calc(10px + env(safe-area-inset-bottom));z-index:30}
 .tab{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0;border-radius:20px;font-size:11px;font-weight:700;color:var(--mut);position:relative;min-height:54px;justify-content:center}
@@ -610,6 +591,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .short-creator-clip-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .short-creator-clip-actions button:last-child{grid-column:1/-1}
 
+.messages-reset-empty{background:#fff!important;min-height:calc(100dvh - 160px)!important;padding:0!important;margin:0!important}.messages-reset-empty>div{display:block;min-height:inherit;background:#fff!important}
 </style>
 
 
@@ -620,20 +602,6 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 
 
 
-<style id="vantoqe-avatar-proportion-fix">
-/* The image element must not inherit the outer avatar's flex sizing. */
-.msg-avatar{position:relative!important;display:block!important;flex:0 0 60px!important;width:60px!important;height:60px!important;min-width:60px!important;min-height:60px!important;aspect-ratio:1/1!important;overflow:visible!important}
-.msg-avatar .msg-profile-image,
-.chat-peer-avatar .msg-profile-image{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;aspect-ratio:1/1!important;flex:none!important;overflow:hidden!important;border-radius:50%!important;box-sizing:border-box!important}
-.msg-profile-image img{display:block!important;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center!important;aspect-ratio:1/1!important;border-radius:50%!important}
-.chat-peer-avatar{position:relative!important;display:block!important;width:54px!important;height:54px!important;min-width:54px!important;min-height:54px!important;flex:0 0 54px!important;aspect-ratio:1/1!important;overflow:visible!important}
-.chat-peer-avatar .msg-profile-image{width:54px!important;height:54px!important}
-.msg-avatar .msg-online,.chat-peer-avatar .msg-online{z-index:2!important}
-.msg-avatar-image{display:none!important}
-@media(max-width:600px){
- .msg-avatar{width:60px!important;height:60px!important;min-width:60px!important;min-height:60px!important;flex-basis:60px!important}
-}
-</style>
 <style id="vq-live-fullscreen-styles">#modal.live-fullscreen{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;margin:0!important;padding:0!important;z-index:99999!important;background:#050505!important;display:block!important;transform:none!important}#modal.live-fullscreen .scrim{display:none!important}#modal.live-fullscreen .sheet{position:fixed!important;inset:0!important;left:0!important;right:0!important;top:0!important;bottom:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-sizing:border-box!important;transform:none!important;translate:none!important;overflow:hidden!important}.vq-live-screen{box-sizing:border-box!important;left:0!important;right:0!important;margin:0!important;min-width:0!important;height:100%;height:100dvh;width:100%;display:flex;flex-direction:column;background:#050505;color:#fff;position:relative;overflow:hidden;font-family:inherit}.vq-live-top{height:58px;min-height:58px;display:flex;align-items:center;gap:12px;padding:0 16px;padding-top:env(safe-area-inset-top);background:rgba(0,0,0,.82);z-index:3}.vq-live-badge{display:inline-flex;align-items:center;gap:7px;background:#d92f46;color:white;border-radius:7px;padding:6px 10px;font-size:12px;font-weight:900;letter-spacing:.06em}.vq-live-badge i{width:7px;height:7px;border-radius:50%;background:white;animation:vqLiveBlink .85s infinite}.vq-live-host-identity{display:flex;align-items:center;gap:8px;min-width:0;flex:1}.vq-live-host-avatar{width:34px;height:34px;min-width:34px;border-radius:50%;object-fit:cover;background:#333}.vq-live-host-placeholder{display:grid;place-items:center;color:#aaa;font-size:12px}.vq-live-host-copy{display:flex;flex-direction:column;min-width:0;line-height:1.15}.vq-live-host-copy strong{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vq-live-host-copy small{font-size:10px;color:#bdbdbd;white-space:nowrap}.vq-live-title{font-size:11px;color:#c7c7c7;padding:0 16px 5px 62px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}.vq-live-settings{width:44px;height:44px;border:0;border-radius:50%;background:#252525;color:#fff;font-size:23px}.vq-live-viewer-label{font-size:11px;color:#ff697b;font-weight:800}.vq-live-follow{border:0;border-radius:18px;background:#fff;color:#111;font-weight:800;font-size:12px;padding:9px 14px;min-width:76px;white-space:nowrap}.vq-live-follow[aria-pressed="true"]{background:#292929;color:#fff;border:1px solid #555}.vq-live-follow:disabled{opacity:.65}.vq-live-stage{flex:1;min-height:0;position:relative;background:#080808;display:grid;place-items:center;overflow:hidden}.vq-live-reaction-layer{position:absolute;inset:0;z-index:4;overflow:hidden;pointer-events:none;touch-action:none}.vq-live-audio-track{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}.vq-live-floating-reaction{position:absolute;bottom:12%;font-size:clamp(30px,9vw,46px);filter:drop-shadow(0 2px 5px #0009);animation:vqLiveFloat 2.5s ease-out forwards;pointer-events:none;will-change:transform,opacity}@keyframes vqLiveFloat{0%{opacity:0;transform:translateY(12px) scale(.65)}12%{opacity:1;transform:translateY(0) scale(1)}78%{opacity:1}100%{opacity:0;transform:translateY(-190px) scale(1.12)}}.vq-live-stage video{width:100%!important;height:100%!important;object-fit:cover!important}.vq-live-connecting{display:flex;flex-direction:column;align-items:center;gap:12px;color:white;text-align:center}.vq-live-connecting small{color:#aaa}.vq-live-spinner{width:35px;height:35px;border:3px solid #555;border-top-color:white;border-radius:50%;animation:vqLiveSpin .8s linear infinite}.vq-live-bottom{padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#080808 12%);display:flex;flex-direction:column;gap:9px;z-index:2}.vq-live-count{display:flex;align-items:center;gap:7px;font-size:13px}.vq-live-count>span{font-size:10px;color:#ff5268}.vq-live-count small{color:#bbb}.vq-live-comments{display:none!important}.vq-live-comment{width:fit-content;max-width:92%;background:rgba(35,35,35,.78);border-radius:12px;padding:7px 10px;font-size:13px;line-height:1.35;overflow-wrap:anywhere}.vq-live-comment b{margin-right:3px}.vq-live-comment button{margin-left:8px;background:transparent;border:0;color:#ff9ca8;font-size:11px}.vq-live-reactions{display:flex;gap:10px;align-items:center;position:relative;z-index:5;touch-action:manipulation}.vq-live-reactions button{border:0;background:#242424;border-radius:20px;min-width:44px;height:40px;font-size:20px}.vq-live-compose{display:flex;gap:8px;align-items:center}.vq-live-compose input{flex:1;min-width:0;height:44px;border:1px solid #444;border-radius:24px;background:#202020;color:white;padding:0 15px;font-size:14px}.vq-live-compose button{border:0;border-radius:22px;background:#fff;color:#111;font-weight:800;padding:0 17px;height:44px}.vq-live-settings-panel{position:absolute;z-index:6;right:12px;top:calc(64px + env(safe-area-inset-top));width:min(310px,calc(100vw - 24px));padding:15px;border-radius:16px;background:#1b1b1b;border:1px solid #444;box-shadow:0 12px 40px #000b}.vq-live-settings-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.vq-live-settings-heading button{background:transparent;border:0;color:#fff;font-size:18px}.vq-live-setting-action,.vq-live-setting-end{width:100%;min-height:46px;padding:13px;border-radius:10px;text-align:left;font-weight:750;border:1px solid #555;background:#292929;color:white}.vq-live-setting-end{margin-top:10px;background:#a91f32;border-color:#a91f32;text-align:center}.vq-live-record-note{font-size:11px;line-height:1.4;color:#bbb;margin:8px 2px}.vq-live-recording-indicator{position:absolute;top:calc(68px + env(safe-area-inset-top));left:14px;background:#a91f32;padding:6px 10px;border-radius:8px;font-size:11px;font-weight:800;z-index:4}.vq-live-recording-indicator:not([hidden]){display:block}@keyframes vqLiveBlink{50%{opacity:.15}}@keyframes vqLiveSpin{to{transform:rotate(360deg)}}</style><style id="vq-post-media-picker">
 .post-media-picker{width:100%;display:flex;flex-direction:column;gap:12px}
 .post-media-preview{width:100%;min-height:150px;max-height:320px;border:1px dashed var(--line);border-radius:16px;background:var(--card);display:grid;place-items:center;overflow:hidden}
@@ -867,7 +835,7 @@ const PAL=[['#F6E4B6','#E1503A','#3F2B63'],['#D9D0EA','#2336B8','#2A2142'],['#CF
 const CATART={'Photography':'sun','Digital art':'waves','Painting & drawing':'arch','Creative writing':'type','Graphic design':'grid','Other':'portrait'};
 
 const S={
-  route:{name:'home'},stack:[],privacy:{account:'Public',messages:'Everyone',profile:'Everyone',activity:true,activityVisibility:'Everyone'},followRequestsOut:new Set(),
+  route:{name:'home'},stack:[],privacy:{account:'Public',profile:'Everyone',activity:true,activityVisibility:'Everyone'},followRequestsOut:new Set(),
   filter:'All work',filterOpen:false,liked:new Set(),saved:new Set(),openC:new Set(),mutedUsers:new Set(),notInterestedPosts:new Set(),
   following:new Set(),q:'',cat:'All',callsTab:'open',pay:'All',chTab:'entries',
   admin:false,myVotes:new Set(),badges:[],collabs:[],responded:new Set(),deletedCalls:new Set(),file:null,fileUrl:null,pfCat:'All',
@@ -876,8 +844,6 @@ const S={
   ents:[],
   opps:[],
   notes:[],
-  threads:[]
-};
 const others=h=>PPL.filter(x=>x.h!==h&&!x.acct);
 const acctFollowers=h=>S.accounts.filter(a=>a.id!==S.activeId&&a.h!==h&&a.data.following.has(h)).map(a=>person(a.h)).filter(Boolean);
 const isAcct=h=>h===ME.h||S.accounts.some(a=>a.h===h);
@@ -940,12 +906,12 @@ function vantoqeDeviceLabel(){
  if(/macintosh|mac os/i.test(ua))return 'Mac device';
  return 'Web browser';
 }
-const SESSION_KEYS=['following','myVotes','badges','collabs','liked','saved','openC','responded','threads','notes','admin','invites','mutedUsers','notInterestedPosts'];
+const SESSION_KEYS=['following','myVotes','badges','collabs','liked','saved','openC','responded','notes','admin','invites','mutedUsers','notInterestedPosts'];
 const snapshot=()=>{const d={};SESSION_KEYS.forEach(k=>d[k]=S[k]);return d};
 const freshData=()=>({following:new Set(),myVotes:new Set(),badges:[],collabs:[],liked:new Set(),saved:new Set(),openC:new Set(),responded:new Set(),threads:[],notes:[{id:'n'+Date.now(),t:'info',text:'Welcome to Vantoqe. Post your first piece to start your portfolio.',unread:1,ago:'now'}],admin:false,invites:[],mutedUsers:new Set(),notInterestedPosts:new Set()});
 S.invites=[];
 S.accounts=[];S.activeId=null;S.auth=null;
-S.posts.forEach(p=>p.cm.forEach((m,i)=>{if(!m.id)m.id=p.id+'c'+i}));S.threads.forEach(t=>t.msgs.forEach((m,i)=>{if(!m.id)m.id='m'+i}));
+S.posts.forEach(p=>p.cm.forEach((m,i)=>{if(!m.id)m.id=p.id+'c'+i}));
 const acctOf=h=>S.accounts.find(a=>a.h===h&&a.id!==S.activeId);
 const computeF=h=>S.accounts.filter(a=>a.id!==S.activeId&&a.h!==h&&a.data.following.has(h)).length;
 function saveSession(){const a=S.accounts.find(x=>x.id===S.activeId);if(!a)return;a.data=snapshot();a.profile={n:ME.n,bio:ME.bio,sp:ME.sp,link:ME.link,img:ME.img||null,avatarPath:ME.avatarPath||null}}
@@ -960,8 +926,7 @@ function rebuildShadows(){
 }
 function activate(a){saveSession();a.loggedIn=true;loadSession(a);rebuildShadows();S.auth=null;render();window.scrollTo(0,0)}
 function notifyAcct(h,text,go){const a=acctOf(h);if(a)a.data.notes.unshift({id:'n'+Date.now()+Math.random(),t:'info',text,from:ME.h,go,unread:1,ago:'now'})}
-function deliver(h,t,id,extra={}){const a=acctOf(h);if(!a)return;let th=a.data.threads.find(x=>x.h===ME.h);if(!th){th={h:ME.h,msgs:[]};a.data.threads.unshift(th)}th.msgs.push({id,me:0,t,...extra});notifyAcct(h,`${ME.n} sent you a message.`)}
-const GATE={pieceSave:'save pieces',pieceShare:'share pieces',startShared:'start a shared post',shMode:'edit this post',suggestEdit:'suggest an edit',startProject:'start a collab project',takeRole:'join a collab project',svLike:'like shorts',svSave:'save shorts',svFollow:'follow creators',addShortComment:'comment on shorts',newShort:'post a short',postShort:'post a short',svShare:'share shorts',like:'like posts',save:'save posts',saveW:'save posts',addComment:'comment on posts',follow:'follow creators',pfollow:'follow creators',startThread:'send messages',invite:'collaborate with creators',compose:'post your work',respond:'respond to calls',newCall:'publish a call',join:'join challenges',vote:'vote in challenges',sharePost:'share posts',share:'share portfolios',editProfile:'edit your profile',findMsg:'send messages',sendMsg:'send messages',toggleAdmin:'use admin tools',startRelay:'start a piece',addTurn:'add to a piece',shareRelay:'share pieces'};
+const GATE={pieceSave:'save pieces',pieceShare:'share pieces',startShared:'start a shared post',shMode:'edit this post',suggestEdit:'suggest an edit',startProject:'start a collab project',takeRole:'join a collab project',svLike:'like shorts',svSave:'save shorts',svFollow:'follow creators',addShortComment:'comment on shorts',newShort:'post a short',postShort:'post a short',svShare:'share shorts',like:'like posts',save:'save posts',saveW:'save posts',addComment:'comment on posts',follow:'follow creators',pfollow:'follow creators',invite:'collaborate with creators',compose:'post your work',respond:'respond to calls',newCall:'publish a call',join:'join challenges',vote:'vote in challenges',sharePost:'share posts',share:'share portfolios',editProfile:'edit your profile',toggleAdmin:'use admin tools',startRelay:'start a piece',addTurn:'add to a piece',shareRelay:'share pieces'};
 function enterGuest(){
   Object.assign(ME,{h:'',n:'',bio:'',sp:['Creator'],link:'',img:null,f:0});
   const g=freshData();SESSION_KEYS.forEach(k=>S[k]=g[k]);S.notes=[];
@@ -1035,8 +1000,9 @@ function render(){renderInner();scheduleSave()}
 function renderInner(){
   if(S.route.name==='accessRestricted'){document.body.classList.remove('activity-route','messaging-fullscreen');$('#app').classList.remove('messaging-fullscreen');$('#view').classList.remove('messaging-view');$('#top').style.display='none';$('#nav').style.display='none';$('#view').innerHTML=vAccessRestricted();return}
   if(S.auth){document.body.classList.remove('activity-route','messaging-fullscreen');$('#app').classList.remove('messaging-fullscreen');$('#view').classList.remove('messaging-view');$('#top').style.display='none';$('#nav').style.display='none';$('#view').innerHTML=vAuth();return}
+  if(['thread','newMessage'].includes(S.route.name))S.route={name:'messages'};
   const r=S.route;
-  document.body.classList.toggle('activity-route',r.name==='activity');document.body.classList.remove('messaging-fullscreen');$('#app').classList.remove('messaging-fullscreen');$('#view').classList.remove('messaging-view');
+  document.body.classList.toggle('activity-route',r.name==='activity');document.body.classList.remove('messaging-fullscreen');$('#app').classList.remove('messaging-fullscreen');$('#view').classList.remove('messaging-view');$('#view').classList.remove('messages-reset-empty');
   $('#top').style.display='';$('#nav').style.display='';let h='';
   if(r.name==='home')h=vHome();
   else if(r.name==='explore')h=vExplore();
@@ -1046,7 +1012,8 @@ function renderInner(){
   else if(r.name==='activity')h=vActivity();
   else if(r.name==='notification')h=vNotification(r.id);
   else if(r.name==='notificationSettings')h=vNotificationSettings();
-  else if(r.name==='messages')h='';
+  else if(r.name==='messages'){document.body.classList.add('messages-reset-page');$('#view').classList.add('messages-reset-empty');$('#view').innerHTML='<div aria-hidden="true"></div>';chrome();return;}
+  else document.body.classList.remove('messages-reset-page');
   else if(r.name==='creator')h=vProfile(person(r.id));
   else if(r.name==='profile')h=vProfile(ME);
   else if(r.name==='settings')h=vSettings();
@@ -1072,7 +1039,7 @@ function returnHomeAndShuffle(){
   window.scrollTo(0,0);
 }
 function go(route,push){
-  if(!S.activeId&&['activity','messages','newMessage','thread','profile','settings','saved','studio','notificationSettings'].includes(route.name)){promptJoin('see your activity, messages and profile');return}
+  if(!S.activeId&&['activity','messages','profile','settings','saved','studio','notificationSettings'].includes(route.name)){promptJoin('see your activity, messages and profile');return}
     if(vantoqeRestriction&&route.name!=='accessRestricted'){toast('Your account access is restricted.');return}
   if(push)S.stack.push(S.route);else S.stack=[];
   S.route=route;S.pfCat='All';S.chTab='entries';
@@ -1147,7 +1114,7 @@ function vRecovery(){
  </section>`;
 }
 function vPrivacy(){
- const p=S.privacy||(S.privacy={account:'Public',messages:'Everyone',profile:'Everyone',activity:true,activityVisibility:'Everyone'});
+ 'Everyone',activity:true,activityVisibility:'Everyone'});
  const choice=(key,vals)=>`<div class="seg mt" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px">${vals.map(v=>`<button class="chip" data-act="privacySet" data-key="${key}" data-id="${v}" aria-pressed="${(key==='activity'?(p[key]?'On':'Off'):p[key])===v}">${v}</button>`).join('')}</div>`;
  const audiences=['Everyone','People I follow','Mutual followers','No one'];
  return `<button class="back" data-act="back">${ic('back',20)}Settings</button>
@@ -1164,9 +1131,7 @@ function vPrivacy(){
   </div>
   <p class="hd mt">When Active Status is off, your status is hidden and you won't see other people's status.</p>
  </div>
- <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('lock',22)}</span><span class="wt"><b>Account privacy</b><span class="sub">A private account lets you approve who follows you.</span></span></div>${choice('account',['Public','Private'])}</div>
- <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('message-circle',22)}</span><span class="wt"><b>Who can message you?</b><span class="sub">Choose who can start a conversation with you.</span></span></div>${choice('messages',['Everyone','Followers only'])}</div>
- <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('user-round',22)}</span><span class="wt"><b>Who can see your profile?</b><span class="sub">Control who can view your profile and portfolio.</span></span></div>${choice('profile',['Everyone','Followers only'])}</div>
+ <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('lock',22)}</span><span class="wt"><b>Account privacy</b><span class="sub">A private account lets you approve who follows you.</span></span></div>${choice('account',['Public','Private'])}</div> <div class="card pcard mt"><div class="row" style="align-items:center;gap:12px"><span class="ico">${ic('user-round',22)}</span><span class="wt"><b>Who can see your profile?</b><span class="sub">Control who can view your profile and portfolio.</span></span></div>${choice('profile',['Everyone','Followers only'])}</div>
  <button class="card th mt" data-act="privacyPreview"><span class="wt"><b>Privacy Preview</b><span class="hd">See how your profile looks to different people.</span></span>${ic('chevron-right',18)}</button>
  <button class="card th mt" data-act="vantoqeFollowRequests"><span class="wt"><b>Follow requests</b><span class="hd">Review people asking to follow your private account.</span></span>${ic('chevron-right',18)}</button>`;
 }
@@ -1584,7 +1549,7 @@ function vRelay(id){
   <h2 class="sec mt2" style="font-size:22px">The chain</h2><div class="mt">${chain}</div>${modPanel('relay',r)}`;
 }
 /* long-press menu */
-const LPT={communityComment:'Comment',piece:'Piece',relay:'Piece',layer:'Addition',shared:'Shared post',post:'Post',comment:'Comment',msg:'Message',entry:'Entry',turn:'Turn',role:'Your part',project:'Project',call:'Call',note:'Notification',invite:'Request',collab:'Collaboration',work:'Work',short:'Short',scomment:'Comment'};
+const LPT={communityComment:'Comment',piece:'Piece',relay:'Piece',layer:'Addition',shared:'Shared post',post:'Post',comment:'Comment',entry:'Entry',turn:'Turn',role:'Your part',project:'Project',call:'Call',note:'Notification',invite:'Request',collab:'Collaboration',work:'Work',short:'Short',scomment:'Comment'};
 function lpOptions(d){
   const O=[],own=!!d.lpOwn,copy=d.copy||'';
   const add=(l,i,a,dd,danger)=>O.push({l,i,a,d:dd||{},danger});
@@ -1614,7 +1579,6 @@ function lpOptions(d){
 }
 const LP={t:null,x:0,y:0,el:null,fired:false};
 function lpOpen(el){
-  if(el.dataset.lp==='msg'){openCloudMessageMenu(el.dataset);return}
   const O=lpOptions(el.dataset);if(!O.length)return;
   const attrs=o=>Object.entries(o.d).map(([k,v])=>` data-${k}="${esc(v)}"`).join('');
   openModal(`<p class="lpt">${LPT[el.dataset.lp]||'Options'}</p><div class="gap" style="gap:8px">${O.map(o=>`<button class="lpb ${o.danger?'danger':''}" data-act="${o.a}" data-close="1"${attrs(o)}>${ic(o.i,22)}${esc(o.l)}</button>`).join('')}</div>`);
@@ -2431,7 +2395,7 @@ async function finishCloudSignIn(user,meta={}){
  }
  let {data:cloud}=await sb.from('user_app_state').select('state').eq('user_id',user.id).maybeSingle();
  if(cloud?.state){try{const o=typeof cloud.state==='string'?JSON.parse(cloud.state):cloud.state;applyCloudState(o);}catch(err){console.warn('Could not restore cloud state',err)}}
- S.privacy={account:profile.account_visibility||'Public',messages:profile.message_visibility||'Everyone',profile:profile.profile_visibility||'Everyone',activity:profile.show_activity!==false,activityVisibility:profile.activity_visibility||'Everyone'};
+ S.privacy={account:profile.account_visibility||'Public',profile:profile.profile_visibility||'Everyone',activity:profile.show_activity!==false,activityVisibility:profile.activity_visibility||'Everyone'};
  const avatarPath=profile.avatar_path||null;
  const avatarUrl=avatarPath?sb.storage.from('vantoqe-avatars').getPublicUrl(avatarPath).data.publicUrl:null;
  rememberDeviceAccount(profile,user.id);
@@ -2485,7 +2449,7 @@ function applyCloudState(o){
  if(!o||o.sig!==SEED_SIG)return;
  o=JSON.parse(JSON.stringify(o),jsonRev);
  S.deletedCalls=o.deletedCalls instanceof Set?o.deletedCalls:new Set(o.deletedCalls||[]);
- if(o.privacy&&typeof o.privacy==='object')S.privacy={account:['Public','Private'].includes(o.privacy.account)?o.privacy.account:'Public',messages:['Everyone','Followers only'].includes(o.privacy.messages)?o.privacy.messages:'Everyone',profile:['Everyone','Followers only'].includes(o.privacy.profile)?o.privacy.profile:'Everyone',activity:o.privacy.activity!==false};
+ if(o.privacy&&typeof o.privacy==='object')S.privacy={account:['Public','Private'].includes(o.privacy.account)?o.privacy.account:'Public',messages:['Everyone','Followers only'].includes(o.privacy.messages)?o.privacy.profile:['Everyone','Followers only'].includes(o.privacy.profile)?o.privacy.profile:'Everyone',activity:o.privacy.activity!==false};
  const f=freshData();
  const accounts=Array.isArray(o.accounts)?o.accounts.filter(a=>a&&a.id===cloudUser?.id):[];
  S.accounts=accounts.map(a=>({...a,pass:undefined,loggedIn:true,data:{...f,...(a.data||{})}}));
@@ -3120,7 +3084,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   Object.assign(o,{title:t,kind:$('#ec-k').value,pay:$('#ec-p').value,where:w,desc:ds,theme:$('#ec-theme').value});closeModal();toast('Saved');render();
  },
  goRelays(){S.callsTab='relays';go({name:'calls'})},
- async openActivityTarget(d){const n=S.notes.find(x=>String(x.id)===String(d.id));if(!n)return;const t=n.targetType,id=n.targetId;if(t==='relay')go({name:'relay',id},true);else if(t==='project')go({name:'project',id},true);else if(t==='shared')go({name:'shared',id},true);else if(t==='profile'&&n.from)ACT.creator({id:n.from});else if(t==='thread'&&id){go({name:'thread',id},true);await loadCloudConversation(id);render()}else if(t==='post'){let p=S.posts.find(x=>String(x.id)===String(id));if(!p&&cloudUser){await loadCloudPosts();p=S.posts.find(x=>String(x.id)===String(id))}if(p)ACT.viewWork({id:p.id});else toast('That post is no longer available.')}else if(t==='short')ACT.openShorts({id});else if(t==='live'){const q=await sb.from('live_streams').select('id,status').eq('id',id).maybeSingle();if(q.error||!q.data||q.data.status!=='live')return toast('This live session has ended.');ACT.joinLive({id})}else if(n.go)go(Object.assign({},n.go),true);else toast('The related item is not available yet.')},
+ async openActivityTarget(d){const n=S.notes.find(x=>String(x.id)===String(d.id));if(!n)return;const t=n.targetType,id=n.targetId;if(t==='relay')go({name:'relay',id},true);else if(t==='project')go({name:'project',id},true);else if(t==='shared')go({name:'shared',id},true);else if(t==='profile'&&n.from)ACT.creator({id:n.from});else if(t==='post'){let p=S.posts.find(x=>String(x.id)===String(id));if(!p&&cloudUser){await loadCloudPosts();p=S.posts.find(x=>String(x.id)===String(id))}if(p)ACT.viewWork({id:p.id});else toast('That post is no longer available.')}else if(t==='short')ACT.openShorts({id});else if(t==='live'){const q=await sb.from('live_streams').select('id,status').eq('id',id).maybeSingle();if(q.error||!q.data||q.data.status!=='live')return toast('This live session has ended.');ACT.joinLive({id})}else if(n.go)go(Object.assign({},n.go),true);else toast('The related item is not available yet.')},
  openRelay(d){go({name:'relay',id:d.id},true)},
  relayKind(d){
   $('#r-kind').value=d.id;$('#blk-words').style.display=d.id==='words'?'':'none';$('#blk-image').style.display=d.id==='image'?'':'none';
@@ -3389,18 +3353,8 @@ editTurn(d){
   const q=S.posts.find(x=>x.id===d.pid),m=q.cm.find(x=>x.id===d.id);if(m.t!==v){m.t=v;m.edited=1}
   closeModal();toast('Comment updated');render();
  },
- msgMenu(d){
-  const t=S.threads.find(x=>x.h===d.h),m=t&&t.msgs.find(x=>x.id===d.id);if(!m)return;
-  openModal(`<h2>Your message</h2><div class="gap mt"><div class="field"><label for="m-text">Message</label><textarea id="m-text" maxlength="500">${esc(m.t)}</textarea></div><p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveMsg" data-id="${m.id}" data-h="${d.h}">Save changes</button><button class="btn ghost block" data-act="askDel" data-kind="message" data-id="${m.id}" data-pid="${d.h}" style="color:var(--err)">${ic('trash',18)}Delete message</button></div>`);
- },
- saveMsg(d){
-  const v=$('#m-text').value.trim();if(!v){$('#err').textContent='A message can’t be empty. Delete it instead.';return}
-  const t=S.threads.find(x=>x.h===d.h),m=t.msgs.find(x=>x.id===d.id);
-  if(m.t!==v){m.t=v;m.edited=1;const a=acctOf(d.h);if(a){const th=a.data.threads.find(x=>x.h===ME.h),mm=th&&th.msgs.find(x=>x.id===d.id);if(mm){mm.t=v;mm.edited=1}}}
-  closeModal();toast('Message updated');render();
- },
  askDel(d){
-  const T={post:['Delete this post?','It will be removed from the feed and your portfolio. This can’t be undone.'],comment:['Delete this comment?','This can’t be undone.'],call:['Delete this call?','It will no longer appear in Open calls.'],entry:['Delete your entry?','It will be removed from the challenge along with its votes.'],collab:['Remove this collaboration?','It will disappear from your profile.'],message:['Delete this message?','It will be removed for everyone in the conversation.'],turn:['Delete your turn?','The piece closes up around the gap. You can add a new turn later if it’s open.']}[d.kind];
+  const T={post:['Delete this post?','It will be removed from the feed and your portfolio. This can’t be undone.'],comment:['Delete this comment?','This can’t be undone.'],call:['Delete this call?','It will no longer appear in Open calls.'],entry:['Delete your entry?','It will be removed from the challenge along with its votes.'],collab:['Remove this collaboration?','It will disappear from your profile.'],turn:['Delete your turn?','The piece closes up around the gap. You can add a new turn later if it’s open.']}[d.kind];
   if(!T)return ACT.doDel(d);
   openModal(`<h2>${T[0]}</h2><p class="sub" style="margin-bottom:18px">${T[1]}</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="doDel" data-kind="${esc(d.kind)}" data-id="${esc(d.id||'')}" data-pid="${esc(d.pid||'')}">Delete</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`);
  },
@@ -3416,13 +3370,11 @@ editTurn(d){
   else if(k==='request'){S.responded.delete(id)}
   else if(k==='entry'){const e=ENT(id);if(e){S.ents=S.ents.filter(x=>x.id!==id);S.myVotes.delete(id);if(!entries(e.ch).some(x=>x.by===ME.h))S.badges=S.badges.filter(b=>!(b.ch===e.ch&&b.t==='Participant'))}}
   else if(k==='collab'){S.collabs=S.collabs.filter(c=>c.id!==id)}
-  else if(k==='note'){const n=S.notes.find(x=>x.id===id);if(n&&n.pending&&n.invId){const a=acctOf(n.from);if(a)a.data.invites=a.data.invites.filter(i=>i.id!==n.invId)}S.notes=S.notes.filter(x=>x.id!==id)}
-  else if(k==='message'){const t=S.threads.find(x=>x.h===pid);if(t)t.msgs=t.msgs.filter(m=>m.id!==id);const a=acctOf(pid);if(a){const th=a.data.threads.find(x=>x.h===ME.h);if(th)th.msgs=th.msgs.filter(m=>m.id!==id)}}
-  closeModal();
+  else if(k==='note'){const n=S.notes.find(x=>x.id===id);if(n&&n.pending&&n.invId){const a=acctOf(n.from);if(a)a.data.invites=a.data.invites.filter(i=>i.id!==n.invId)}S.notes=S.notes.filter(x=>x.id!==id)}  closeModal();
   if(cloudUser){clearTimeout(cloudTimer);await saveCloudNow()}else await saveNow();
   toast(k==='request'?'Request withdrawn':k==='note'?'Removed':'Deleted');render();
  },
- async goNote(d){const n=S.notes.find(x=>String(x.id)===String(d.id));if(!n)return;if(cloudUser&&sb&&n.targetType){const q=await sb.from('notifications').update({is_read:true}).eq('id',d.id).eq('recipient_id',cloudUser.id);if(q.error)console.warn('Could not mark notification read',q.error.message);n.unread=0;}n.unread=0;S.activityDetail=null;if(n.notificationType==='message'&&n.targetId){go({name:'thread',id:n.targetId},true);await loadCloudConversation(n.targetId);render();return;}if(n.targetType==='collaboration_request'&&n.targetId&&sb){const q=await sb.from('collaboration_requests').select('*').eq('id',n.targetId).maybeSingle();if(q.data)S.activityDetail=q.data;}go({name:'notification',id:d.id},true)},
+ async goNote(d){const n=S.notes.find(x=>String(x.id)===String(d.id));if(!n)return;if(cloudUser&&sb&&n.targetType){const q=await sb.from('notifications').update({is_read:true}).eq('id',d.id).eq('recipient_id',cloudUser.id);if(q.error)console.warn('Could not mark notification read',q.error.message);n.unread=0;}n.unread=0;S.activityDetail=null;if(n.targetType==='collaboration_request'&&n.targetId&&sb){const q=await sb.from('collaboration_requests').select('*').eq('id',n.targetId).maybeSingle();if(q.data)S.activityDetail=q.data;}go({name:'notification',id:d.id},true)},
  async respondCollabRequest(d){if(!cloudUser||!sb)return;const status=d.v==='accept'?'accepted':'declined';const q=await sb.from('collaboration_requests').update({status,updated_at:new Date().toISOString()}).eq('id',d.id).eq('recipient_id',cloudUser.id).eq('status','pending').select('id,sender_id,title').maybeSingle();if(q.error)return toast('Could not update request: '+q.error.message);if(!q.data)return toast('This request is no longer pending.');const msg=ME.n+' '+(status==='accepted'?'accepted':'declined')+' your collaboration request.';await sb.from('notifications').insert({recipient_id:q.data.sender_id,actor_id:cloudUser.id,notification_type:'collaboration_response',message:msg,target_type:'profile',target_id:cloudUser.id});if(S.activityDetail)S.activityDetail.status=status;const n=S.notes.find(x=>String(x.id)===String(S.route.id));if(n){n.pending=false;n.status=status==='accepted'?'Accepted':'Declined';}toast(status==='accepted'?'Collaboration accepted':'Request declined');render()},
  async invite(d){
   if(cloudUser&&sb){const toId=await relayUserId(d.id);if(!toId)return toast('That creator account could not be found.');const existing=await sb.from('collaboration_requests').select('id').eq('sender_id',cloudUser.id).eq('recipient_id',toId).eq('status','pending').maybeSingle();if(existing.data)return toast('You already have a pending request.');const q=await sb.from('collaboration_requests').insert({sender_id:cloudUser.id,recipient_id:toId,title:'Collaboration request',message:ME.n+' would like to collaborate with you.'}).select('id').single();if(q.error)return toast('Could not send request: '+q.error.message);await loadCloudRelayNotifications();toast('Request sent to '+person(d.id).n);render();return;}
@@ -3475,7 +3427,7 @@ editTurn(d){
      for(const key of Object.keys(value))value[key]=renameRefs(value[key]);
      return value;
     };
-    [S.posts,S.shorts,S.relays,S.projects,S.shared,S.ents,S.opps,S.notes,S.threads,S.accounts,S.following].forEach(renameRefs);
+    [S.posts,S.shorts,S.relays,S.projects,S.shared,S.ents,S.opps,S.notesS.accounts,S.following].forEach(renameRefs);
     ME.h=nextUsername;
     rebuildShadows();
    }
@@ -3735,7 +3687,6 @@ document.addEventListener('pointerdown',e=>{
   activeShortSeek={bar,video,pointerId:e.pointerId};
   seekShortFromPointer(e);
 });
-document.addEventListener('scroll',e=>{const c=e.target?.closest?.('.chat');if(!c||c.scrollTop>24||S.route.name!=='thread')return;loadOlderCloudMessages(S.route.id,c)},true);
 document.addEventListener('pointermove',seekShortFromPointer);
 document.addEventListener('pointerup',e=>{if(activeShortSeek?.pointerId===e.pointerId)activeShortSeek=null});
 document.addEventListener('pointercancel',e=>{if(activeShortSeek?.pointerId===e.pointerId)activeShortSeek=null});
@@ -3844,7 +3795,7 @@ document.addEventListener('change',e=>{
   imgToDataUrl(f).then(u=>{S.fileUrl=u;const pv=$('#prev');if(pv)pv.innerHTML=isAv?`<img class="avimg" src="${u}" alt="Preview of your new profile photo">`:`<img class="post-media-selected" src="${u}" alt="Selected photo">`}).catch(()=>{const e2=$('#err');if(e2)e2.textContent='That image can’t be read. Please choose another.'});
 });
 
-document.addEventListener('change',async e=>{if(e.target.id==='msg-photo'||e.target.id==='msg-camera'){const f=e.target.files?.[0];e.target.value='';if(!f)return;if(S.route.name!=='thread'||!S.route.id)return;const type=f.type.startsWith('image/')?'image':f.type.startsWith('video/')?'video':null;if(!type){toast('Choose a supported photo or video.');return}await sendCloudAttachment(S.route.id,f,type);return}if(e.target.id!=='story-file')return;const f=e.target.files?.[0];if(!f)return;storyFile=f;const p=$('#story-preview');if(p){const u=URL.createObjectURL(f);p.innerHTML=f.type.startsWith('video/')?'<video src="'+u+'" muted controls playsinline style="width:100%;max-height:220px"></video>':'<img src="'+u+'" alt="Story preview" style="width:100%;max-height:220px;object-fit:contain">'}});
+document.addEventListener('change',async e=>{if(e.target.id!=='story-file')return;const f=e.target.files?.[0];if(!f)return;storyFile=f;const p=$('#story-preview');if(p){const u=URL.createObjectURL(f);p.innerHTML=f.type.startsWith('video/')?'<video src="'+u+'" muted controls playsinline style="width:100%;max-height:220px"></video>':'<img src="'+u+'" alt="Story preview" style="width:100%;max-height:220px;object-fit:contain">'}});
 /* saving: accounts, posts and everything else survive a reload */
 const STATE_KEY='vantoqe-prototype-state';
 let BOOTED=false,LATE=false,SAVE_T=null,WARNED=false;
