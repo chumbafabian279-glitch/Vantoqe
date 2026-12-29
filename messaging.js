@@ -119,7 +119,7 @@
     const list=inbox.filter(p=>(String(p.display_name||'')+' '+String(p.username||'')).toLowerCase().includes(searchText.toLowerCase()));
     root.innerHTML =
       '<section class="vq-msg-inbox">'+
-        '<header class="vq-msg-inbox-head"><div><p class="vq-msg-kicker">VANTOQE MESSAGES</p><h1>Messages</h1><p class="vq-msg-subtitle">Your creative conversations, all in one place.</p></div>'+
+        '<header class="vq-msg-inbox-head"><div><h1>Messages</h1></div>'+
         '<button class="vq-msg-icon-button" type="button" data-vqmsg="refresh" aria-label="Refresh messages">↻</button></header>'+
         '<label class="vq-msg-search"><span aria-hidden="true">⌕</span><input id="vq-msg-search" type="search" placeholder="Search people you follow" value="'+esc(searchText)+'" autocomplete="off"></label>'+
         '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div>'+
@@ -129,7 +129,7 @@
           '<span class="vq-msg-row-main"><span class="vq-msg-row-top"><b>'+esc(p.display_name||p.username)+'</b><time>'+esc(time(p.latest&&p.latest.created_at))+'</time></span>'+
           '<span class="vq-msg-row-bottom"><span class="vq-msg-preview">'+(p.latest && p.latest.sender_id===ctx().cloudUser.id?'You: ':'')+esc(previewText(p.latest))+'</span>'+
           (p.unread_count?'<i class="vq-msg-unread" aria-label="'+p.unread_count+' unread messages">'+(p.unread_count>99?'99+':p.unread_count)+'</i>':'')+'</span></span></button>').join('') :
-          '<div class="vq-msg-empty"><div class="vq-msg-empty-icon">✉</div><h2>'+(searchText?'No matching people':'Your inbox is ready')+'</h2><p>'+(searchText?'Try another name or username.':'Follow creators to see them here and start a conversation.')+'</p><button type="button" data-vqmsg="explore">Find creators</button></div>')+
+          '<div class="vq-msg-empty"><div class="vq-msg-empty-icon">✉</div><h2>'+(searchText?'No matching people':'Your inbox is ready')+'</h2><button type="button" data-vqmsg="explore">Find creators</button></div>')+
         '</div></section>';
     const input=$('#vq-msg-search'); if(input)input.addEventListener('input',e=>{searchText=e.target.value;const pos=e.target.selectionStart;paintInbox();const n=$('#vq-msg-search');if(n){n.focus();n.setSelectionRange(pos,pos);}});
   }
