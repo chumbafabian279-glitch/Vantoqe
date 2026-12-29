@@ -653,6 +653,15 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('pointermove',e=>{if(LP.t&&Math.hypot(e.clientX-LP.x,e.clientY-LP.y)>10)lpCancel()});
 ['pointerup','pointercancel','dragstart'].forEach(ev=>document.addEventListener(ev,lpCancel));
 document.addEventListener('contextmenu',e=>{const el=e.target.closest('[data-lp]');if(!el||e.target.closest('input,textarea'))return;e.preventDefault();if(!LP.fired){LP.fired=true;lpCancel();lpOpen(el)}});
+/* Desktop: double-click an owned feed post to open its existing management menu. */
+document.addEventListener('dblclick',e=>{
+  if(e.pointerType==='touch')return;
+  const el=e.target.closest('[data-lp="post"]');
+  if(!el||el.dataset.lpOwn!=='1'||e.target.closest('button,a,input,textarea,select,[contenteditable="true"]'))return;
+  e.preventDefault();
+  lpCancel();
+  lpOpen(el);
+});
 /* shorts */
 const SV={on:false,muted:true,obs:null};
 const fmtDur=s=>Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
