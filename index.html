@@ -212,6 +212,18 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .device-account-row .wt b{display:block;font-size:18px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
 .device-account-row .hd{font-size:15px;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
 .device-account-status{flex:none;margin-left:auto;font-size:14px;padding:8px 13px}
+/* Full-width, accessible settings rows and unclipped account portraits */
+.settings-action{display:flex!important;align-items:center;gap:16px;width:100%;min-width:0;min-height:76px;margin:12px 0 0;padding:18px 20px!important;border:1px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);text-align:left;box-sizing:border-box}
+.settings-action>.wt{display:flex;flex:1;min-width:0;align-items:flex-start}
+.settings-action>.wt>b{font-size:18px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.settings-action>svg,.settings-action>.ico{flex:none}
+.settings-action:active{background:var(--coral-soft)}
+.settings-account-row{display:flex;align-items:center;gap:16px;width:100%;min-width:0;min-height:88px;padding:16px 18px;border:1px solid var(--line);border-radius:22px;background:var(--card);box-sizing:border-box}
+.settings-account-row .av{width:56px;height:56px;flex:none}
+.settings-account-row .av img{width:100%;height:100%;object-fit:cover;display:block}
+.settings-account-row .wt{flex:1;min-width:0}
+.settings-account-row .wt b{display:block;font-size:18px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.settings-account-row .hd{font-size:14px;line-height:1.35;overflow-wrap:anywhere}
 @media(min-width:700px){.seg{grid-template-columns:repeat(2,minmax(0,1fr))}.device-account-row{padding:18px 22px!important;min-height:92px}}
 .empty{border:1.5px dashed var(--line);border-radius:28px;padding:34px 22px;text-align:center;background:var(--card)}
 .empty .ico{width:72px;height:72px;border-radius:22px;background:var(--gold);display:grid;place-items:center;margin:0 auto 16px;color:var(--pastel-ink)}
@@ -1060,7 +1072,8 @@ function readDeviceAccounts(){
 function rememberDeviceAccount(profile,id){
  if(!profile||!id)return;
  const list=readDeviceAccounts().filter(a=>a.id!==id);
- list.unshift({id,h:profile.username,n:profile.display_name||profile.username,img:profile.avatar_path?sb.storage.from('vantoqe-avatars').getPublicUrl(profile.avatar_path).data.publicUrl:null,avatarPath:profile.avatar_path||null});
+ const avatarUrl=profile.avatar_path?sb.storage.from('vantoqe-avatars').getPublicUrl(profile.avatar_path).data.publicUrl:(profile.avatar_url||null);
+ list.unshift({id,h:profile.username,n:profile.display_name||profile.username,img:avatarUrl,avatarPath:profile.avatar_path||null});
  try{localStorage.setItem(DEVICE_ACCOUNTS_KEY,JSON.stringify(list.slice(0,12)))}catch(e){console.warn('Could not save device account list',e)}
 }
 function deviceAccountRows(){
@@ -1278,21 +1291,22 @@ function vSettings(){
   return `<button class="back" data-act="back">${ic('back',20)}Profile</button>
   <h1 class="h1" style="margin-top:12px">Settings.</h1>
   <div class="card pcard row" style="gap:14px;margin-top:0">${avatar(ME,56)}<span class="wt" style="flex:1"><b style="font-size:18px">${esc(ME.n)}</b><span class="hd"><span class="hl">@${ME.h}</span></span></span><button class="btn sm ghost" data-act="editProfile">Edit profile</button></div>
-  <button class="card th mt" data-act="vantoqeBlockedList">${ic('ban',22)}<span class="wt"><b>Blocked accounts</b><span class="hd">Manage people you have blocked</span></span>${ic('chevron-right',18)}</button>\n  <button class="card th mt" data-act="savedPage">${ic('bookmark',22)}<span class="wt"><b>Saved posts</b><span class="hd">${[...S.posts,...S.relays,...S.shared,...S.projects].filter(x=>S.saved.has(x.id)).length} saved</span></span></button>
-  ${vantoqeIsAdmin?'<h2 class="sec mt2" style="font-size:22px">Owner tools</h2><button class="card th mt" data-act="moderationOpen">'+ic('shield-check',22)+'<span class="wt"><b>Moderation center</b><span class="hd">Reports, accounts, appeals and history</span></span>'+ic('chevron-right',18)+'</button>':''}\n  <h2 class="sec mt2" style="font-size:22px">Privacy</h2>
-  <button class="card th mt" data-act="privacyPage">${ic('shield',22)}<span class="wt"><b>Privacy</b><span class="hd">Account visibility, messages and activity</span></span>${ic('chevron-right',18)}</button>
+  <button class="settings-action" data-act="vantoqeBlockedList">${ic('ban',22)}<span class="wt"><b>Blocked accounts</b></span>${ic('chevron-right',18)}</button>
+  <button class="settings-action" data-act="savedPage">${ic('bookmark',22)}<span class="wt"><b>Saved posts</b></span><span class="pill">${[...S.posts,...S.relays,...S.shared,...S.projects].filter(x=>S.saved.has(x.id)).length}</span></button>
+  ${vantoqeIsAdmin?'<h2 class="sec mt2" style="font-size:22px">Owner tools</h2><button class="settings-action" data-act="moderationOpen">'+ic('shield-check',22)+'<span class="wt"><b>Moderation center</b></span>'+ic('chevron-right',18)+'</button>':''}\n  <h2 class="sec mt2" style="font-size:22px">Privacy</h2>
+  <button class="settings-action" data-act="privacyPage">${ic('shield',22)}<span class="wt"><b>Privacy</b></span>${ic('chevron-right',18)}</button>
   <h2 class="sec mt2" style="font-size:22px">Notifications</h2>
-  <button class="card th mt" data-act="notificationSettings">${ic('bell',22)}<span class="wt"><b>Notification preferences</b><span class="hd">Choose which updates appear in Activity</span></span>${ic('chevron-right',18)}</button>
+  <button class="settings-action" data-act="notificationSettings">${ic('bell',22)}<span class="wt"><b>Notifications</b></span>${ic('chevron-right',18)}</button>
   <h2 class="sec mt2" style="font-size:22px">Accounts</h2>
   <button class="btn ghost block mt" data-act="accounts">${ic('users',18)}Switch accounts</button>
-  <div class="gap mt" style="gap:10px">${S.accounts.map(a=>{const act=a.id===S.activeId;return `<div class="card pcard row" style="gap:12px;margin:0;padding:14px 16px"><span class="who" style="flex:1">${avatar(act?ME:person(a.h),44)}<span class="wt"><b>${esc(act?ME.n:a.profile.n)}</b><span class="hd"><span class="hl">@${a.h}</span></span></span></span>${act?'<span class="pill mint">Active</span>':`<button class="btn sm ${a.loggedIn?'':'ghost'}" data-act="pickAcct" data-id="${a.id}">Switch</button>`}</div>`}).join('')}</div>
+  <div class="device-account-list mt">${S.accounts.map(a=>{const act=a.id===S.activeId;const p=act?ME:{h:a.h,n:a.profile.n,img:a.profile.img||readDeviceAccounts().find(x=>x.id===a.id)?.img||null};return `<div class="settings-account-row">${avatar(p,56)}<span class="wt"><b>${esc(p.n)}</b><span class="hd">@${esc(a.h)}</span></span>${act?'<span class="pill mint">Active</span>':`<button class="btn sm" data-act="pickAcct" data-id="${a.id}">Switch</button>`}</div>`}).join('')}</div>
   <button class="btn ghost block mt" data-act="addAccount">${ic('plus',18)}Add another account</button>
   <h2 class="sec mt2" style="font-size:22px">Account access</h2>
-  <button type="button" class="card th mt" data-act="recoveryPage">${ic('shield-check',22)}<span class="wt"><b>Recovery options</b><span class="hd">Manage your recovery email and verification</span></span>${ic('chevron-right',18)}</button>
+  <button type="button" class="settings-action" data-act="recoveryPage">${ic('shield-check',22)}<span class="wt"><b>Recovery options</b></span>${ic('chevron-right',18)}</button>
   <h2 class="sec mt2" style="font-size:22px">Account</h2>
-  <button type="button" class="card th mt" data-act="deleteAccount" style="border-color:color-mix(in srgb,var(--err) 35%,transparent);color:var(--err)"><span class="wt"><b>Delete account</b><span class="hd">Permanently delete your account and its data</span></span>${ic('chevron-right',18)}</button>
+  <button type="button" class="settings-action" data-act="deleteAccount" style="border-color:color-mix(in srgb,var(--err) 35%,transparent);color:var(--err)"><span class="wt"><b>Delete account</b></span>${ic('chevron-right',18)}</button>
   <h2 class="sec mt2" style="font-size:22px">Contact</h2>
-  <a class="card th mt" href="mailto:contact.vantoqe@gmail.com" style="text-decoration:none;color:inherit">${ic('mail',22)}<span class="wt"><b>Contact Vantoqe</b><span class="hd">For any inquiries, questions or support</span><span class="hd" style="color:var(--accent)">contact.vantoqe@gmail.com</span></span>${ic('chevron-right',18)}</a>
+  <a class="settings-action" href="mailto:contact.vantoqe@gmail.com" style="text-decoration:none;color:inherit">${ic('mail',22)}<span class="wt"><b>Contact Vantoqe</b></span>${ic('chevron-right',18)}</a>
     <h2 class="sec mt2" style="font-size:22px">Creator tools</h2>
   <button class="btn ghost block mt2" data-act="logout" style="color:var(--err)">Log out of @${ME.h}</button>`;
 }
@@ -2648,7 +2662,7 @@ async function finishCloudSignIn(user,meta={}){
  if(cloud?.state){try{const o=typeof cloud.state==='string'?JSON.parse(cloud.state):cloud.state;applyCloudState(o);}catch(err){console.warn('Could not restore cloud state',err)}}
  S.privacy={account:profile.account_visibility||'Public',messages:profile.message_visibility||'Everyone',profile:profile.profile_visibility||'Everyone',activity:profile.show_activity!==false,activityVisibility:profile.activity_visibility||'Everyone'};
  const avatarPath=profile.avatar_path||null;
- const avatarUrl=avatarPath?sb.storage.from('vantoqe-avatars').getPublicUrl(avatarPath).data.publicUrl:null;
+ const avatarUrl=avatarPath?sb.storage.from('vantoqe-avatars').getPublicUrl(avatarPath).data.publicUrl:(profile.avatar_url||null);
  rememberDeviceAccount(profile,user.id);
  let a=S.accounts.find(x=>x.id===user.id);
  if(!a){a={id:user.id,h:profile.username,loggedIn:true,profile:{n:profile.display_name,bio:profile.bio||'',sp:profile.creative_categories||['Creator'],link:profile.website||'',img:null},data:freshData()};S.accounts=[...S.accounts,a];}
@@ -3733,6 +3747,7 @@ editTurn(d){
    if(error)throw error;
    ME.img=nextUrl;ME.avatarPath=nextPath;ME.n=n;ME.bio=bio;ME.sp=sp;ME.link=link;
    const a=S.accounts.find(x=>x.id===cloudUser.id);if(a){a.h=ME.h;a.profile={...a.profile,n,bio,sp,link,img:nextUrl,avatarPath:nextPath}}
+   rememberDeviceAccount({username:ME.h,display_name:ME.n,avatar_path:nextPath,avatar_url:nextUrl},cloudUser.id);
    if(oldPath&&oldPath!==nextPath)await sb.storage.from('vantoqe-avatars').remove([oldPath]);
    S.fileUrl=null;S.rmPhoto=false;closeModal();render();await saveCloudNow();toast('Saved');
   }catch(err){console.error('Profile save failed',err);$('#err').textContent='Could not save profile: '+(vantoqeExplainError(err,"Please try again."));if(b){b.disabled=false;b.textContent='Save changes'}}
