@@ -4285,7 +4285,7 @@ function shortCreatorPublishedOverlays(s){
  if(st.text)out+='<div class="sv-published-sticker" style="left:'+Number(st.position?.x??8)+'%;top:'+Number(st.position?.y??38)+'%;font-size:'+Number(st.size||42)+'px">'+esc(st.text)+'</div>';
  if(s.videoCaption)out+='<div class="sv-published-caption">'+esc(s.videoCaption)+'</div>';if(s.glitter)out+='<div class="sv-published-glitter">✦ · ✧ · ✦ · ✧</div>';return out;
 }
-window.vantoqeMessagingContext=()=>({sb,cloudUser,S,ME,go,render,isOnline:id=>canShowActiveStatus(id)&&cloudOnline.has(id)});
+window.vantoqeMessagingContext=()=>({sb,cloudUser,S,ME,go,render,isOnline:id=>canShowActiveStatus(id)&&cloudOnline.has(id),canSeeActivity:id=>canShowActiveStatus(id)});
 })();
 </script>
 <script>
