@@ -674,6 +674,35 @@ body.vq-msg-fullscreen #vq-message-root{height:100%;min-height:0;width:100%;}
 @media(min-width:700px){.vq-msg-inbox{max-width:680px;margin:0 auto}.vq-msg-conversation{max-width:760px;margin:0 auto;border-left:1px solid #efedf2;border-right:1px solid #efedf2}}
 
 
+
+/* Messages stage 1 — Home-aligned responsive visual system */
+.vq-msg-inbox,.vq-msg-conversation{background:var(--bg)!important;color:var(--ink)!important;font-family:var(--sans)!important}
+.vq-msg-inbox-head{padding:22px clamp(18px,3vw,38px) 18px!important;border-bottom:1px solid var(--line)!important}
+.vq-msg-inbox-head h1{font-family:var(--serif)!important;font-size:clamp(30px,3vw,38px)!important;line-height:1.12!important;font-weight:700!important;letter-spacing:-.03em!important;color:var(--plum)!important}
+.vq-msg-search{margin:18px clamp(16px,3vw,38px) 14px!important;min-height:48px!important;background:var(--card)!important;border:1px solid var(--line)!important;border-radius:16px!important;box-shadow:0 2px 10px rgba(63,43,99,.035)!important}
+.vq-msg-search input{font-family:var(--sans)!important;color:var(--ink)!important}
+.vq-msg-icon-button,.vq-msg-back,.vq-msg-attach,.vq-msg-voice,.vq-msg-send{display:inline-grid!important;place-items:center!important;flex:0 0 auto!important}
+.vq-msg-icon-button svg,.vq-msg-back svg,.vq-msg-attach svg,.vq-msg-voice svg,.vq-msg-send svg{display:block!important}
+.vq-msg-icon-button{border-radius:14px!important;background:var(--card)!important;color:var(--plum)!important;border:1px solid var(--line)!important}
+.vq-msg-list{padding:0 clamp(10px,2vw,26px) 24px!important}
+.vq-msg-row{min-height:82px!important;padding:14px clamp(8px,1vw,14px)!important;gap:14px!important;border-bottom:1px solid var(--line)!important;border-radius:12px!important;background:var(--card)!important;margin:3px 0!important}
+.vq-msg-row:hover{background:var(--coral-soft)!important}
+.vq-msg-row-top b{font-family:var(--sans)!important;font-size:14px!important;color:var(--ink)!important}
+.vq-msg-preview{font-size:13px!important;color:var(--mut)!important}
+.vq-msg-chat-head{min-height:76px!important;height:76px!important;flex-basis:76px!important;padding:0 clamp(12px,2vw,28px)!important;gap:12px!important;border-bottom:1px solid var(--line)!important}
+.vq-msg-peer b{font-family:var(--sans)!important;color:var(--plum)!important;font-size:15px!important}
+.vq-msg-thread{padding:22px clamp(14px,4vw,56px) 24px!important;gap:14px!important;background:var(--bg)!important}
+.vq-msg-line{max-width:min(78%,640px)!important}
+.vq-msg-bubble{padding:12px 15px 9px!important;border-radius:18px!important;font-family:var(--sans)!important;font-size:14px!important;box-shadow:0 2px 8px rgba(63,43,99,.045)!important}
+.vq-msg-bubble.mine{background:var(--plum)!important;color:var(--bg)!important}
+.vq-msg-bubble.theirs{background:var(--card)!important;color:var(--ink)!important;border:1px solid var(--line)!important}
+.vq-msg-composer{padding:12px clamp(10px,2vw,28px) calc(12px + env(safe-area-inset-bottom))!important;gap:9px!important;border-top:1px solid var(--line)!important;background:var(--card)!important}
+.vq-msg-composer textarea{min-height:44px!important;border-radius:22px!important;background:var(--bg)!important;border:1px solid var(--line)!important;padding:12px 15px!important}
+.vq-msg-attach,.vq-msg-voice{border:1px solid var(--line)!important;background:var(--gold-soft)!important;color:var(--plum)!important}
+.vq-msg-send{background:var(--coral)!important;color:#fff!important}
+.vq-msg-error{padding:8px clamp(16px,3vw,38px)!important}
+@media(min-width:900px){body.vq-msg-fullscreen #view{height:calc(100dvh - 76px)!important}.vq-msg-inbox{max-width:1120px!important;margin:0 auto!important}.vq-msg-conversation{max-width:1160px!important;margin:0 auto!important;border-left:1px solid var(--line)!important;border-right:1px solid var(--line)!important}}
+
 /* Vantoqe messaging visual alignment — scoped to messaging only */
 .vq-msg-inbox,.vq-msg-conversation{
   background:var(--bg)!important;color:var(--ink)!important;
