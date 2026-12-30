@@ -65,6 +65,13 @@
     if(!force && inboxLoadedFor===c.cloudUser.id)return;
     loadingInbox=true; inboxLoadedFor=c.cloudUser.id;
     try {
+      const requestsQ=await c.sb.from('message_requests').select('id,sender_id,body,created_at').eq('recipient_id',c.cloudUser.id).eq('status','pending').order('created_at',{ascending:false});
+      if(requestsQ.error)throw requestsQ.error;
+      const requestRows=requestsQ.data||[];
+      const requestProfiles=requestRows.length?await c.sb.from('profiles').select('id,username,display_name,avatar_path').in('id',[...new Set(requestRows.map(x=>x.sender_id))]):{data:[],error:null};
+      if(requestProfiles.error)throw requestProfiles.error;
+      const rp=new Map((requestProfiles.data||[]).map(x=>[x.id,mapProfile(x)]));
+      messageRequests=requestRows.map(x=>Object.assign(rp.get(x.sender_id)||{},x,{is_request:true})).filter(x=>x.id&&x.username);
       const mine=await c.sb.from('conversation_members').select('conversation_id').eq('user_id',c.cloudUser.id);
       if(mine.error)throw mine.error;
       const conversationIds=[...new Set((mine.data||[]).map(x=>x.conversation_id))];
@@ -121,13 +128,13 @@
   function paintInbox() {
     const root=$('#vq-message-root'); if(!root)return;
     const q=searchText.toLowerCase();
-    const list=inbox.filter(p=>{
+    const source=inboxFilter==='Requests'?messageRequests:inbox;\n    const list=source.filter(p=>{
       const text=String(p.display_name||'')+' '+String(p.username||'')+' '+String(p.latest&&p.latest.body||'');
       if(q&&!text.toLowerCase().includes(q)&&!messageSearchIds.has(p.conversation_id))return false;
       if(inboxFilter==='Unread')return p.unread_count>0&&!p.is_archived;
       if(inboxFilter==='Saved')return savedConversationIds.has(p.conversation_id);
       if(inboxFilter==='Archived')return p.is_archived;
-      if(inboxFilter==='Requests')return false;
+      if(inboxFilter==='Requests')return true;
       return !p.is_archived;
     });
     root.innerHTML='<section class="vq-msg-inbox">'+
@@ -135,7 +142,7 @@
       '<label class="vq-msg-search"><span aria-hidden="true">⌕</span><input id="vq-msg-search" type="search" placeholder="Search people and messages" value="'+esc(searchText)+'" autocomplete="off"></label>'+
       '<nav class="vq-msg-filters" aria-label="Message filters">'+['All','Unread','Saved','Archived','Requests'].map(x=>'<button type="button" class="vq-msg-filter '+(inboxFilter===x?'active':'')+'" data-vqmsg="filter" data-filter="'+x+'">'+x+'</button>').join('')+'</nav>'+
       '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div><div class="vq-msg-list" aria-label="Conversations">'+
-      (list.length?list.map(p=>'<div class="vq-msg-row-wrap"><button class="vq-msg-row" type="button" data-vqmsg="open" data-peer="'+esc(p.id)+'"><span class="vq-msg-avatar-wrap">'+avatar(p,54)+(online(p.id)?'<i class="vq-msg-online" aria-label="Online"></i>':'')+'</span><span class="vq-msg-row-main"><span class="vq-msg-row-top"><b>'+esc(p.display_name||p.username)+'</b><time>'+esc(time(p.latest&&p.latest.created_at))+'</time></span><span class="vq-msg-row-bottom"><span class="vq-msg-preview">'+(p.latest&&p.latest.sender_id===ctx().cloudUser.id?'You: ':'')+esc(previewText(p.latest))+'</span>'+(p.is_pinned?'<span aria-label="Pinned">⌖</span>':'')+(p.is_muted?'<span aria-label="Muted">◌</span>':'')+(p.unread_count?'<i class="vq-msg-unread">'+(p.unread_count>99?'99+':p.unread_count)+'</i>':'')+'</span></span></button><button type="button" class="vq-msg-row-menu" data-vqmsg="chat-actions" data-peer="'+esc(p.id)+'" aria-label="Conversation options">⋮</button></div>').join(''):
+      (list.length?list.map(p=>p.is_request?'<div class="vq-msg-row-wrap"><div class="vq-msg-row"><span class="vq-msg-avatar-wrap">'+avatar(p,54)+'</span><span class="vq-msg-row-main"><b>'+esc(p.display_name||p.username)+'</b><span class="vq-msg-preview">'+esc(p.body)+'</span><time>'+esc(time(p.created_at))+'</time><span><button type="button" data-vqmsg="accept-request" data-id="'+esc(p.id)+'" data-peer="'+esc(p.sender_id)+'">Accept</button> <button type="button" data-vqmsg="decline-request" data-id="'+esc(p.id)+'">Delete</button> <button type="button" data-vqmsg="block-request" data-peer="'+esc(p.sender_id)+'">Block</button></span></span></div></div>':'<div class="vq-msg-row-wrap"><button class="vq-msg-row" type="button" data-vqmsg="open" data-peer="'+esc(p.id)+'"><span class="vq-msg-avatar-wrap">'+avatar(p,54)+(online(p.id)?'<i class="vq-msg-online" aria-label="Online"></i>':'')+'</span><span class="vq-msg-row-main"><span class="vq-msg-row-top"><b>'+esc(p.display_name||p.username)+'</b><time>'+esc(time(p.latest&&p.latest.created_at))+'</time></span><span class="vq-msg-row-bottom"><span class="vq-msg-preview">'+(p.latest&&p.latest.sender_id===ctx().cloudUser.id?'You: ':'')+esc(previewText(p.latest))+'</span>'+(p.is_pinned?'<span aria-label="Pinned">⌖</span>':'')+(p.is_muted?'<span aria-label="Muted">◌</span>':'')+(p.unread_count?'<i class="vq-msg-unread">'+(p.unread_count>99?'99+':p.unread_count)+'</i>':'')+'</span></span></button><button type="button" class="vq-msg-row-menu" data-vqmsg="chat-actions" data-peer="'+esc(p.id)+'" aria-label="Conversation options">⋮</button></div>').join(''):
       '<div class="vq-msg-empty"><h2>'+(searchText?'No matching conversations':inboxFilter==='Requests'?'No message requests':inboxFilter==='Archived'?'No archived conversations':inboxFilter==='Unread'?'No unread messages':'Your inbox is ready')+'</h2><p>Search for a creator or start a conversation.</p><button type="button" data-vqmsg="new">New message</button></div>')+'</div></section>';
     const input=$('#vq-msg-search');if(input)input.addEventListener('input',async e=>{
       searchText=e.target.value;messageSearchIds.clear();
@@ -480,6 +487,10 @@
     const action=b.dataset.vqmsg,id=b.dataset.id;
     if(action==='open'){e.preventDefault();await openConversation(b.dataset.peer);return;}
     if(action==='filter'){e.preventDefault();inboxFilter=b.dataset.filter||'All';paintInbox();return;}
+    if(action==='accept-request'){e.preventDefault();const c=api();const q=await c.sb.rpc('accept_message_request',{p_request_id:id});if(q.error){showError('Could not accept this request.');return;}inboxLoadedFor=null;await loadInbox(true);await openConversation(b.dataset.peer);return;}
+    if(action==='decline-request'){e.preventDefault();const c=api();const q=await c.sb.from('message_requests').update({status:'declined',updated_at:new Date().toISOString()}).eq('id',id).eq('recipient_id',c.cloudUser.id);if(q.error){showError('Could not delete this request.');return;}messageRequests=messageRequests.filter(x=>x.id!==id);paintInbox();return;}
+    if(action==='block-request'){e.preventDefault();const c=api();if(!confirm('Block this account?'))return;const q=await c.sb.from('user_blocks').upsert({blocker_id:c.cloudUser.id,blocked_id:b.dataset.peer},{onConflict:'blocker_id,blocked_id'});if(q.error){showError('Could not block this account.');return;}const rq=messageRequests.find(x=>x.sender_id===b.dataset.peer);if(rq)await c.sb.from('message_requests').update({status:'declined'}).eq('id',rq.id);messageRequests=messageRequests.filter(x=>x.sender_id!==b.dataset.peer);paintInbox();return;}
+
     if(action==='new'){e.preventDefault();const c=ctx();if(c)c.go({name:'explore'},true);return;}
     if(action==='chat-actions'){e.preventDefault();await chatActions(b.dataset.peer);return;}
 
