@@ -955,7 +955,30 @@ function vantoqeModerationContentPrompt(d){const type=({post:'post',short:'short
 async function vantoqeModerationContentApply(d){const q=await sb.rpc('vantoqe_moderation_content_action',{p_content_type:d.type,p_content_id:d.id,p_action:d.action||'removed',p_reason:d.reason});if(q.error)return toast(q.error.message||'Could not update content.');toast(d.action==='restored'?'Content restored':'Content removed');await vantoqeRefreshModeration();}
 async function vantoqeModerationAppealReview(d){const reason=prompt('Write the reason for this appeal decision:');if(reason===null||reason.trim().length<3)return toast('A written decision reason is required.');const q=await sb.rpc('vantoqe_review_moderation_appeal',{p_appeal_id:d.id,p_decision:d.decision,p_reason:reason.trim()});if(q.error)return toast(q.error.message||'Could not review appeal.');toast(d.decision==='approved'?'Appeal approved; restriction lifted':'Appeal rejected');await vantoqeRefreshModeration();}
 async function vantoqeSubmitModerationAppeal(){if(!cloudUser||!vantoqeRestriction?.id)return toast('Appeal submission is unavailable.');const message=$('#v-appeal-message')?.value.trim()||'';if(message.length<10)return toast('Please explain your appeal in at least 10 characters.');const q=await sb.rpc('vantoqe_submit_moderation_appeal',{p_restriction_id:vantoqeRestriction.id,p_message:message});if(q.error)return toast(q.error.message||'Could not submit appeal.');toast('Appeal submitted for owner review.');}
-async function vantoqeCheckAccess(){const q=await sb.rpc('vantoqe_my_account_restriction');if(q.error){vantoqeRestriction={type:'verification_error',reason:'We could not verify your account status. Please retry or contact support.'};S.route={name:'accessRestricted'};render();return false;}if(q.data?.restricted){vantoqeRestriction=q.data;S.route={name:'accessRestricted'};render();return false;}vantoqeRestriction=null;return true;}
+let vantoqeAccessCheckRunning=false;
+async function vantoqeCheckAccess(){
+ if(!cloudUser||!sb)return true;
+ if(vantoqeAccessCheckRunning)return true;
+ vantoqeAccessCheckRunning=true;
+ try{
+  const q=await sb.rpc('vantoqe_my_account_restriction');
+  if(q.error){
+   console.warn('Vantoqe access check temporarily unavailable; continuing with the current session.',q.error);
+   return true;
+  }
+  if(q.data?.restricted===true){
+   vantoqeRestriction=q.data;
+   if(S.route.name!=='accessRestricted'){S.route={name:'accessRestricted'};render();}
+   return false;
+  }
+  vantoqeRestriction=null;
+  if(S.route.name==='accessRestricted'){S.route={name:'home'};render();}
+  return true;
+ }catch(error){
+  console.warn('Vantoqe access check failed temporarily; continuing with the current session.',error);
+  return true;
+ }finally{vantoqeAccessCheckRunning=false;}
+}
 
 
 let liveRoom=null, liveStreamId=null, liveChannel=null, liveHostMode=false, liveHostUserId=null, liveHostFollowed=false, liveRecorder=null, liveRecordChunks=[], liveFloatReaction=()=>{}, liveExitHandled=false;
