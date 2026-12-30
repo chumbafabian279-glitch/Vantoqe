@@ -1277,7 +1277,7 @@ function vAuth(){
    <button class="btn block lift" data-act="${up?'signUp':'signIn'}">${up?'Create account':'Log in'}</button>
 
   </div>
-  \${!up&&S.accounts.length?\`<h2 class="sec mt2" style="font-size:22px">On this device</h2><div class="device-account-list mt">\${S.accounts.map(x=>\`<button class="card th device-account-row" data-act="pickAcct" data-id="\${x.id}">\${avatar(x.id===S.activeId?ME:person(x.h),52)}<span class="wt"><b>\${esc(x.profile.n)}</b><span class="hd"><span class="hl">@\${x.h}</span></span></span><span class="pill \${x.loggedIn?'mint':''} device-account-status">\${x.loggedIn?'Active':'Log in'}</span></button>\`).join('')}</div>\`:''}
+  ${!up&&S.accounts.length? `<h2 class="sec mt2" style="font-size:22px">On this device</h2><div class="device-account-list mt">${S.accounts.map(x=>{const saved=readDeviceAccounts().find(a=>a.id===x.id);const p={h:x.h,n:x.profile?.n||x.h,img:x.profile?.img||saved?.img||person(x.h)?.img||null};return `<button class="card th device-account-row" data-act="pickAcct" data-id="${x.id}">${avatar(p,58)}<span class="wt"><b>${esc(p.n)}</b><span class="hd">@${esc(x.h)}</span></span><span class="pill ${x.loggedIn?'mint':''} device-account-status">${x.loggedIn?'Active':'Log in'}</span></button>`}).join('')}</div>` : ''}
   <p class="mt2" style="text-align:center"><button class="btn ghost" data-act="authCancel">${S.activeId?'Cancel':'Keep browsing'}</button></p>
 `;
 }
