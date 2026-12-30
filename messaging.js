@@ -1,23 +1,39 @@
 (() => {
   'use strict';
-  const EMOJIS = ['❤️','😂','🔥','👏','😮','👍','😍','🥰','🙏','🎉','💯','😢','🤔','😎','✨','💜','💙','🤝'];
+  const EMOJIS = ['❤️','😂','🔥','👏','😎','🤝'];
   let inbox = [], thread = [], activePeer = null, activeConversation = null;
   let loadingInbox = false, loadingThread = false, inboxLoadedFor = null, inboxRealtimeRefreshTimer = null;
   let searchText = '', replyTo = null, realtimeChannel = null, refreshTimer = null;
   let recorder = null, recorderStream = null, recorderChunks = [], recording = false;
   let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [];
   let inboxFilter='All', conversationSettings=new Map(), messageSearchIds=new Set(), draftByConversation=new Map(), messageRequests=[];
+  let storyGroups=[], storyUrls=new Map(), storiesLoadedFor=null, storyViewerNode=null;
   let remotePresenceStatus='idle', remotePresenceTimer=null, typingTimer=null, lastActiveAt=null, presenceRefreshTimer=null, presenceHeartbeatTimer=null;
 
   const ctx = () => window.vantoqeMessagingContext ? window.vantoqeMessagingContext() : null;
 
   const style=document.createElement('style');style.dataset.vantoqeMessageEnhancements='true';style.textContent=
-    '.vq-msg-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:3px 0 2px;position:relative}'+
-    '.vq-msg-reactions{display:flex;gap:4px;flex-wrap:wrap;margin:0!important}'+
-    '.vq-msg-reaction-chip,.vq-msg-reaction-add{border:1px solid #e7e2ef;background:#fff;color:#514965;border-radius:14px;padding:3px 8px;font-size:12px;min-height:28px;cursor:pointer}'+
-    '.vq-msg-reaction-chip.mine{background:#eee8fb;border-color:#9b83d0;color:#563b91}'+
-    '.vq-msg-reaction-add{font-size:15px;padding:2px 8px;color:#76629b}'+
-    '.vq-msg-line{position:relative}'+
+    '.vq-msg-line{position:relative;overflow:visible}'+
+    '.vq-msg-meta{display:flex;align-items:center;justify-content:flex-end;gap:6px}'+
+    '.vq-msg-meta .vq-msg-meta-left{display:inline-flex;align-items:center;gap:6px}'+
+    '.vq-msg-inline-reaction{font-size:13px;line-height:1;display:inline-block;margin-left:2px}'+
+    '.vq-msg-reaction-picker{position:absolute;z-index:20;top:-42px;display:flex;align-items:center;gap:4px;padding:6px 8px;background:#fdfbf9;border:1px solid #e6dfd6;border-radius:22px;box-shadow:0 5px 20px rgba(43,32,69,.16);white-space:nowrap}'+
+    '.vq-msg-line.mine .vq-msg-reaction-picker{right:8px}.vq-msg-line.theirs .vq-msg-reaction-picker{left:8px}'+
+    '.vq-msg-reaction-picker button{border:0;background:transparent;border-radius:50%;width:32px;height:32px;padding:0;font-size:19px;cursor:pointer}'+
+    '.vq-msg-reaction-picker button:active{background:#fce5de}'+
+    '.vq-msg-story-strip{display:flex;gap:14px;overflow-x:auto;padding:0 18px 15px;scrollbar-width:none}'+
+    '.vq-msg-story-strip::-webkit-scrollbar{display:none}'+
+    '.vq-msg-story{flex:0 0 70px;width:70px;border:0;background:transparent;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;color:#2b2045;font:500 11px inherit;cursor:pointer}'+
+    '.vq-msg-story-ring{width:66px;height:66px;border-radius:50%;padding:3px;border:2px solid #e0503a;display:grid;place-items:center;background:#fdfbf9;position:relative}'+
+    '.vq-msg-story-ring .vq-msg-avatar{width:56px!important;height:56px!important;border:0!important}'+
+    '.vq-msg-story-add{position:absolute;right:-1px;bottom:0;width:21px;height:21px;border-radius:50%;background:#e0503a;color:#fff;border:2px solid #fdfbf9;font-size:15px;line-height:17px}'+
+    '.vq-msg-story-name{max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+    '.vq-msg-story-viewer{position:fixed;inset:0;z-index:99999;background:#08070b;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center}'+
+    '.vq-msg-story-viewer img,.vq-msg-story-viewer video{max-width:100%;max-height:82dvh;object-fit:contain}'+
+    '.vq-msg-story-viewer-head{position:absolute;top:env(safe-area-inset-top,0);left:0;right:0;display:flex;align-items:center;gap:10px;padding:14px;z-index:2;background:linear-gradient(#0008,transparent)}'+
+    '.vq-msg-story-viewer-head .vq-msg-avatar{width:38px!important;height:38px!important}'+
+    '.vq-msg-story-viewer-close{margin-left:auto;border:0;background:transparent;color:#fff;font-size:28px;padding:5px 10px}'+
+    '.vq-msg-story-caption{position:absolute;bottom:env(safe-area-inset-bottom,0);left:0;right:0;text-align:center;padding:18px;color:#fff;background:linear-gradient(transparent,#0008)}'+
     '.vq-msg-peer-status{display:inline-flex;align-items:center;gap:5px;min-height:16px;color:#766d7e;font-size:11px;font-weight:500}'+
     '.vq-msg-peer-status .vq-msg-online-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#26a66a;box-shadow:0 0 0 2px #e7f5ec}'+
     '.vq-msg-peer-status.is-live{color:#4d3a70}';
@@ -153,6 +169,73 @@
     return m.body || 'Message';
   }
 
+  async function loadStories(){
+    const c=ctx();if(!c||!c.sb||!c.cloudUser)return;
+    const userId=c.cloudUser.id;
+    try{
+      const q=await c.sb.from('stories').select('id,user_id,media_path,media_type,caption,audience,created_at,expires_at').is('deleted_at',null).eq('moderation_hidden',false).gt('expires_at',new Date().toISOString()).order('created_at',{ascending:true}).limit(120);
+      if(q.error)throw q.error;
+      const rows=q.data||[],ids=[...new Set(rows.map(x=>x.user_id))];
+      const profilesQ=ids.length?await c.sb.from('profiles').select('id,username,display_name,avatar_path').in('id',ids):{data:[],error:null};
+      if(profilesQ.error)throw profilesQ.error;
+      const profiles=new Map((profilesQ.data||[]).map(p=>[p.id,mapProfile(p)]));
+      const paths=[...new Set(rows.map(x=>x.media_path).filter(Boolean))];
+      const signed=paths.length?await c.sb.storage.from('story-media').createSignedUrls(paths,3600):{data:[],error:null};
+      const urls=new Map((signed.data||[]).map(x=>[x.path,x.signedUrl]));
+      storyUrls=urls;
+      const groups=new Map();
+      rows.forEach(story=>{
+        const user=profiles.get(story.user_id);if(!user||!urls.get(story.media_path))return;
+        if(!groups.has(story.user_id))groups.set(story.user_id,{user,stories:[]});
+        groups.get(story.user_id).stories.push(story);
+      });
+      storyGroups=[...groups.values()];
+      storiesLoadedFor=userId;
+    }catch(err){console.warn('Vantoqe stories could not be loaded',err&&err.message);storyGroups=[];}
+  }
+  function chooseStoryFile(){
+    const c=ctx();if(!c||!c.cloudUser)return;
+    const input=document.createElement('input');input.type='file';input.accept='image/*,video/*';
+    input.onchange=()=>{const file=input.files&&input.files[0];if(file)uploadStory(file);};
+    input.click();
+  }
+  async function uploadStory(file){
+    try{
+      const c=api(),mime=file.type||'';
+      const type=mime.startsWith('video/')?'video':mime.startsWith('image/')?'image':'';
+      if(!type)throw new Error('Choose a photo or video for your story.');
+      if(file.size>50*1024*1024)throw new Error('Choose a story smaller than 50 MB.');
+      const ext=(file.name.split('.').pop()|| (type==='video'?'mp4':'jpg')).replace(/[^a-z0-9]/gi,'').toLowerCase()||'jpg';
+      const path=c.cloudUser.id+'/'+crypto.randomUUID()+'.'+ext;
+      const uploaded=await c.sb.storage.from('story-media').upload(path,file,{contentType:mime,cacheControl:'3600',upsert:false});
+      if(uploaded.error)throw uploaded.error;
+      const saved=await c.sb.from('stories').insert({user_id:c.cloudUser.id,media_path:path,media_type:type,caption:'',audience:'followers'}).select('id').single();
+      if(saved.error){await c.sb.storage.from('story-media').remove([path]);throw saved.error;}
+      storiesLoadedFor=null;await loadStories();paintInbox();
+    }catch(err){console.warn('Vantoqe story upload failed',err&&err.message);showError(err&&err.message&&err.message.includes('50 MB')?'Choose a story smaller than 50 MB.':'Your story could not be uploaded. Please try again.');}
+  }
+  function closeStoryViewer(){if(storyViewerNode){storyViewerNode.remove();storyViewerNode=null;}}
+  function showStoryGroup(userId,index=0){
+    const group=storyGroups.find(g=>g.user.id===userId);if(!group||!group.stories.length)return;
+    closeStoryViewer();
+    let at=Math.max(0,Math.min(index,group.stories.length-1));
+    const viewer=document.createElement('div');viewer.className='vq-msg-story-viewer';storyViewerNode=viewer;
+    const render=()=>{
+      const story=group.stories[at],url=storyUrls.get(story.media_path);
+      viewer.innerHTML='<div class="vq-msg-story-viewer-head">'+avatar(group.user,38)+'<span><b>'+esc(group.user.display_name||group.user.username)+'</b><br><small>'+esc(relative(story.created_at))+'</small></span><button type="button" class="vq-msg-story-viewer-close" data-vqmsg="close-story" aria-label="Close story">×</button></div>'+
+        (story.media_type==='video'?'<video src="'+esc(url)+'" controls autoplay playsinline></video>':'<img src="'+esc(url)+'" alt="Story">')+
+        (story.caption?'<div class="vq-msg-story-caption">'+esc(story.caption)+'</div>':'')+
+        '<button type="button" class="vq-msg-story-prev" aria-label="Previous story">‹</button><button type="button" class="vq-msg-story-next" aria-label="Next story">›</button>';
+      const prev=viewer.querySelector('.vq-msg-story-prev'),next=viewer.querySelector('.vq-msg-story-next');
+      prev.onclick=e=>{e.stopPropagation();if(at>0){at--;render();}};
+      next.onclick=e=>{e.stopPropagation();if(at<group.stories.length-1){at++;render();}else closeStoryViewer();};
+      if(group.user.id!==(ctx()&&ctx().cloudUser&&ctx().cloudUser.id)){
+        const c=ctx();if(c&&c.sb&&c.cloudUser)c.sb.from('story_viewers').upsert({story_id:story.id,viewer_id:c.cloudUser.id,creator_id:group.user.id},{onConflict:'story_id,viewer_id'}).then(()=>{}).catch(()=>{});
+      }
+    };
+    viewer.addEventListener('click',e=>{if(e.target===viewer)closeStoryViewer();});
+    document.body.appendChild(viewer);render();
+  }
   function paintInbox() {
     const root=$('#vq-message-root'); if(!root)return;
     const q=searchText.toLowerCase();
@@ -167,6 +250,10 @@
     });
     root.innerHTML='<section class="vq-msg-inbox">'+
       '<header class="vq-msg-inbox-head"><div><h1>Messages</h1></div><button class="vq-msg-icon-button" type="button" data-vqmsg="new" aria-label="New message">＋</button></header>'+
+      '<div class="vq-msg-story-strip" aria-label="Stories">'+
+        '<button type="button" class="vq-msg-story" data-vqmsg="my-story"><span class="vq-msg-story-ring">'+avatar(ctx()&&ctx().cloudUser?{display_name:'You'}:null,56)+'<i class="vq-msg-story-add">+</i></span><span class="vq-msg-story-name">My story</span></button>'+
+        storyGroups.filter(g=>g.user.id!==(ctx()&&ctx().cloudUser&&ctx().cloudUser.id)).map(g=>'<button type="button" class="vq-msg-story" data-vqmsg="story" data-peer="'+esc(g.user.id)+'"><span class="vq-msg-story-ring">'+avatar(g.user,56)+'</span><span class="vq-msg-story-name">'+esc((g.user.display_name||g.user.username||'').split(' ')[0])+'</span></button>').join('')+
+      '</div>'+
       '<label class="vq-msg-search"><span aria-hidden="true">⌕</span><input id="vq-msg-search" type="search" placeholder="Search people and messages" value="'+esc(searchText)+'" autocomplete="off"></label>'+
       '<nav class="vq-msg-filters" aria-label="Message filters">'+['All','Unread','Archived','Requests'].map(x=>'<button type="button" class="vq-msg-filter '+(inboxFilter===x?'active':'')+'" data-vqmsg="filter" data-filter="'+x+'">'+x+'</button>').join('')+'</nav>'+
       '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div><div class="vq-msg-list" aria-label="Conversations">'+
@@ -316,27 +403,22 @@
     const c=ctx(),me=c.cloudUser.id,peerOnline=online(activePeer.id);
     root.innerHTML =
       '<section class="vq-msg-conversation">'+
-        '<header class="vq-msg-chat-head"><button type="button" class="vq-msg-back" data-vqmsg="back" aria-label="Back to inbox">'+msgIcon('back',22)+'</button>'+
+        '<header class="vq-msg-chat-head"><button type="button" class="vq-msg-back" data-vqmsg="back" aria-label="Back to inbox">←</button>'+
           '<button type="button" class="vq-msg-peer" data-vqmsg="profile">'+avatar(activePeer,42)+'<span><b>'+esc(activePeer.display_name||activePeer.username)+'</b><small id="vq-msg-peer-status" class="vq-msg-peer-status">'+(peerOnline?'<i class="vq-msg-online-dot"></i> Active now':'@'+esc(activePeer.username))+'</small></span></button>'+
           '<button type="button" class="vq-msg-icon-button" data-vqmsg="refresh-thread" aria-label="Refresh conversation">'+msgIcon('more')+'</button></header>'+ 
         '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div>'+
         '<div class="vq-msg-thread" id="vq-msg-thread">'+
           (thread.length?thread.map(m=>{
             const mine=m.sender_id===me;
-            const reactions=reactionRows.filter(r=>r.message_id===m.id);
-            const grouped=new Map();reactions.forEach(r=>grouped.set(r.emoji,(grouped.get(r.emoji)||0)+1));
-            const myReaction=reactions.find(r=>r.user_id===me)?.emoji||'';
+            const myReaction=reactionRows.find(r=>r.message_id===m.id&&r.user_id===me)?.emoji||'';
             const seen=mine && messageReadRows.some(r=>r.message_id===m.id&&r.user_id===activePeer.id);
             const reply=m.reply_to_message_id?thread.find(x=>x.id===m.reply_to_message_id):null;
             return '<article class="vq-msg-line '+(mine?'mine':'theirs')+'" data-message-id="'+esc(m.id)+'">'+
-              '<div class="vq-msg-bubble '+(mine?'mine':'theirs')+'">'+
+              '<div class="vq-msg-bubble '+(mine?'mine':'theirs')+'" data-id="'+esc(m.id)+'">'+
                 (reply?'<div class="vq-msg-reply-preview">'+esc(reply.body||'Attachment')+'</div>':'')+
                 messageBody(m)+
-                '<div class="vq-msg-meta"><time>'+esc(time(m.created_at))+'</time>'+(mine?'<span>'+(seen?'Seen':'Sent')+'</span>':'')+'</div>'+
+                '<div class="vq-msg-meta"><span class="vq-msg-meta-left"><time>'+esc(time(m.created_at))+'</time>'+(mine?'<span>'+(seen?'Seen':'Sent')+'</span>':'')+'</span>'+(myReaction?'<span class="vq-msg-inline-reaction" aria-label="Your reaction">'+esc(myReaction)+'</span>':'')+'</div>'+
               '</div>'+
-              '<div class="vq-msg-actions">'+(grouped.size?'<div class="vq-msg-reactions">'+[...grouped.entries()].map(x=>'<button type="button" class="vq-msg-reaction-chip '+(x[0]===myReaction?'mine':'')+'" data-vqmsg="react" data-id="'+esc(m.id)+'" data-emoji="'+esc(x[0])+'" aria-label="React with '+esc(x[0])+'">'+esc(x[0])+' '+x[1]+'</button>').join('')+'</div>':'')+
-                '<button type="button" class="vq-msg-reaction-add" data-vqmsg="reaction-menu" data-id="'+esc(m.id)+'" aria-label="Add reaction">☺</button>'+
-                '<button type="button" class="vq-msg-reply-action" data-vqmsg="reply" data-id="'+esc(m.id)+'">Reply</button></div>'+ 
             '</article>';
           }).join(''):'<div class="vq-msg-first"><div>✦</div><b>Start the conversation</b><span>Send a message to '+esc(activePeer.display_name||activePeer.username)+'.</span></div>')+
         '</div>'+
@@ -432,10 +514,10 @@
   }
 
   function openReactionPicker(id) {
-    const old=$('.vq-msg-reaction-picker');if(old)old.remove();
+    const old=$('.vq-msg-reaction-picker');if(old){old.remove();if(old.dataset.id===id)return;}
     const line=document.querySelector('[data-message-id="'+CSS.escape(id)+'"]');if(!line)return;
-    const picker=document.createElement('div');picker.className='vq-msg-reaction-picker';
-    picker.innerHTML=EMOJIS.map(e=>'<button type="button" data-vqmsg="react" data-id="'+esc(id)+'" data-emoji="'+esc(e)+'">'+e+'</button>').join('');
+    const picker=document.createElement('div');picker.className='vq-msg-reaction-picker';picker.dataset.id=id;
+    picker.innerHTML=EMOJIS.map(e=>'<button type="button" data-vqmsg="react" data-id="'+esc(id)+'" data-emoji="'+esc(e)+'" aria-label="React '+esc(e)+'">'+e+'</button>').join('');
     line.appendChild(picker);
   }
 
@@ -481,7 +563,9 @@
     if(!route || !['messages','conversation'].includes(route.name))return;
     if(route.name==='messages'){
       stopSubscription();activePeer=null;
-      if(!inboxLoadedFor || inboxLoadedFor!==(ctx()&&ctx().cloudUser&&ctx().cloudUser.id))loadInbox();
+      const c=ctx(),userId=c&&c.cloudUser&&c.cloudUser.id;
+      if(userId&&storiesLoadedFor!==userId)loadStories().then(paintInbox);
+      if(!inboxLoadedFor || inboxLoadedFor!==userId)loadInbox();
       paintInbox();
       return;
     }
@@ -499,6 +583,9 @@
     const b=e.target.closest('[data-vqmsg]');if(!b)return;
     const action=b.dataset.vqmsg,id=b.dataset.id;
     if(action==='open'){e.preventDefault();await openConversation(b.dataset.peer);return;}
+    if(action==='my-story'){e.preventDefault();const mine=storyGroups.find(g=>g.user.id===(ctx()&&ctx().cloudUser&&ctx().cloudUser.id));if(mine)showStoryGroup(mine.user.id);else chooseStoryFile();return;}
+    if(action==='story'){e.preventDefault();showStoryGroup(b.dataset.peer);return;}
+    if(action==='close-story'){e.preventDefault();closeStoryViewer();return;}
     if(action==='filter'){e.preventDefault();inboxFilter=b.dataset.filter||'All';paintInbox();return;}
     if(action==='accept-request'){e.preventDefault();const c=api();const q=await c.sb.rpc('accept_message_request',{p_request_id:id});if(q.error){showError('Could not accept this request.');return;}inboxLoadedFor=null;await loadInbox(true);await openConversation(b.dataset.peer);return;}
     if(action==='decline-request'){e.preventDefault();const c=api();const q=await c.sb.from('message_requests').update({status:'declined',updated_at:new Date().toISOString()}).eq('id',id).eq('recipient_id',c.cloudUser.id);if(q.error){showError('Could not delete this request.');return;}messageRequests=messageRequests.filter(x=>x.id!==id);paintInbox();return;}
@@ -515,7 +602,7 @@
     if(action==='record'){e.preventDefault();await startRecording();return;}
     if(action==='stop-record'){e.preventDefault();stopRecording();return;}
     if(action==='reaction-menu'){e.preventDefault();openReactionPicker(id);return;}
-    if(action==='react'){e.preventDefault();await toggleReaction(id,b.dataset.emoji);return;}
+    if(action==='react'){e.preventDefault();await toggleReaction(id,b.dataset.emoji);const picker=$('.vq-msg-reaction-picker');if(picker)picker.remove();return;}
     if(action==='reply'){e.preventDefault();replyTo=id;paintThread();$('#vq-msg-input')&&$('#vq-msg-input').focus();return;}
     if(action==='cancel-reply'){e.preventDefault();replyTo=null;paintThread();return;}
     if(action==='profile'){e.preventDefault();const c=ctx();if(c&&activePeer)c.go({name:'creator',id:activePeer.username},true);return;}
