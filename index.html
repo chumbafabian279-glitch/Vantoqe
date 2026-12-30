@@ -1389,7 +1389,7 @@ async function accountsModal(){
   }catch(e){console.warn('Saved account verification failed',e)}
  }
  openModal(`<h2>Switch accounts</h2><p class="sub" style="margin-bottom:14px">Choose an account saved on this device.</p>
- <div class="device-account-list">\${rows.length?rows.map(a=>{const active=a.id===cloudUser?.id;const p={h:a.h,n:a.n||a.h,img:a.img||null};return \`<div class="card device-account-row"><span class="who" style="flex:1;min-width:0">\${avatar(p,52)}<span class="wt"><b>\${esc(p.n)}</b><span class="hd"><span class="hl">@\${esc(a.h)}</span></span></span></span>\${active?'<span class="pill mint device-account-status">Active</span>':\`<button class="btn sm" data-act="pickAcct" data-id="\${esc(a.id)}">Switch</button>\`}</div>\`}).join(''):'<div class="empty"><p>No other accounts saved on this device yet.</p></div>'}</div>
+ <div class="device-account-list">${rows.length?rows.map(a=>{const active=a.id===cloudUser?.id;const p={h:a.h,n:a.n||a.h,img:a.img||null};return `<div class="settings-account-row">${avatar(p,56)}<span class="wt"><b>${esc(p.n)}</b><span class="hd">@${esc(a.h)}</span></span>${active?'<span class="pill mint device-account-status">Active</span>':`<button class="btn sm" data-act="pickAcct" data-id="${esc(a.id)}">Switch</button>`}</div>`}).join(''):'<div class="empty"><p>No other accounts saved on this device yet.</p></div>'}</div>
  <div class="gap mt2" style="gap:10px"><button class="btn ghost block" data-act="addAccount">${ic('plus',18)}Add another account</button>${cloudUser?'<button class="btn ghost block" data-act="logout">Log out of @'+esc(ME.h)+'</button>':''}</div>`);
 }
 
