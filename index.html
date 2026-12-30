@@ -2664,7 +2664,7 @@ async function loadCloudOpenCalls(){
  const local=(S.opps||[]).filter(x=>!x.cloud&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(x.id)));
  S.opps=[...mapped,...local.filter(x=>!mapped.some(y=>String(y.id)===String(x.id)))];
 }
-const VANTOQE_REALTIME_TABLES=['posts','comments','post_likes','follows','follow_requests','profiles','shorts','stories','story_viewers','collab_projects','project_roles','collaboration_requests','open_calls','call_responses','relays','relay_turns','shared_posts','shared_post_layers','community_interactions','comment_likes','comment_replies','content_reactions','live_streams','user_blocks','saved_posts','notifications','message_requests','conversation_user_settings'];
+const VANTOQE_REALTIME_TABLES=['posts','comments','post_likes','follows','follow_requests','profiles','shorts','stories','story_viewers','collab_projects','project_roles','collaboration_requests','open_calls','call_responses','relays','relay_turns','shared_posts','shared_post_layers','community_interactions','comment_likes','comment_replies','content_reactions','live_streams','user_blocks','saved_posts','notifications','message_requests','conversation_user_settings','messages','conversation_members','conversations','message_reads','message_reactions'];
 function queueCloudRealtimeRefresh(table){cloudRealtimePending.add(table);if(cloudRealtimeRefreshTimer)clearTimeout(cloudRealtimeRefreshTimer);cloudRealtimeRefreshTimer=setTimeout(runCloudRealtimeRefresh,420)}
 async function runCloudRealtimeRefresh(){
  cloudRealtimeRefreshTimer=null;if(cloudRealtimeBusy||!sb)return;const tables=[...cloudRealtimePending];cloudRealtimePending.clear();cloudRealtimeBusy=true;
