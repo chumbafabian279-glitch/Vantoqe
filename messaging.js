@@ -129,7 +129,7 @@
     const root=$('#vq-message-root'); if(!root)return;
     const q=searchText.toLowerCase();
     const source=inboxFilter==='Requests'?messageRequests:inbox;\n    const list=source.filter(p=>{
-      const text=String(p.display_name||'')+' '+String(p.username||'')+' '+String(p.latest&&p.latest.body||'');
+      const text=String(p.display_name||'')+' '+String(p.username||'')+' '+String(p.latest&&p.latest.body||'')+' '+String(p.body||'');
       if(q&&!text.toLowerCase().includes(q)&&!messageSearchIds.has(p.conversation_id))return false;
       if(inboxFilter==='Unread')return p.unread_count>0&&!p.is_archived;
       if(inboxFilter==='Saved')return savedConversationIds.has(p.conversation_id);
