@@ -7,6 +7,7 @@
   let recorder = null, recorderStream = null, recorderChunks = [], recording = false;
   let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [];
   let inboxFilter='All', conversationSettings=new Map(), messageSearchIds=new Set(), draftByConversation=new Map(), messageRequests=[];
+  let remotePresenceStatus='idle', remotePresenceTimer=null, typingTimer=null, lastActiveAt=null, presenceRefreshTimer=null;
 
   const ctx = () => window.vantoqeMessagingContext ? window.vantoqeMessagingContext() : null;
 
@@ -16,7 +17,10 @@
     '.vq-msg-reaction-chip,.vq-msg-reaction-add{border:1px solid #e7e2ef;background:#fff;color:#514965;border-radius:14px;padding:3px 8px;font-size:12px;min-height:28px;cursor:pointer}'+
     '.vq-msg-reaction-chip.mine{background:#eee8fb;border-color:#9b83d0;color:#563b91}'+
     '.vq-msg-reaction-add{font-size:15px;padding:2px 8px;color:#76629b}'+
-    '.vq-msg-line{position:relative}';
+    '.vq-msg-line{position:relative}'+
+    '.vq-msg-peer-status{display:inline-flex;align-items:center;gap:5px;min-height:16px;color:#766d7e;font-size:11px;font-weight:500}'+
+    '.vq-msg-peer-status .vq-msg-online-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#26a66a;box-shadow:0 0 0 2px #e7f5ec}'+
+    '.vq-msg-peer-status.is-live{color:#4d3a70}';
   if(!document.querySelector('style[data-vantoqe-message-enhancements]'))document.head.appendChild(style);
 
   const $ = (s, root=document) => root.querySelector(s);
@@ -28,6 +32,30 @@
       (url ? '<img src="'+esc(url)+'" alt="" loading="lazy">' : '<span>'+esc(initials(p))+'</span>')+'</span>';
   };
   const online = id => { const c=ctx(); try{return !!(c && c.isOnline && c.isOnline(id));}catch(_){return false;} };
+  const canSeeActivity = id => { const c=ctx(); try{return !!(c && c.canSeeActivity && c.canSeeActivity(id));}catch(_){return false;} };
+  function peerStatusText(){
+    if(remotePresenceStatus==='recording')return 'Recording a voice note…';
+    if(remotePresenceStatus==='typing')return 'Typing…';
+    if(online(activePeer&&activePeer.id))return 'Active now';
+    if(lastActiveAt&&canSeeActivity(activePeer&&activePeer.id))return 'Active '+relative(lastActiveAt);
+    return '@'+esc(activePeer&&activePeer.username||'');
+  }
+  function updatePeerStatus(){const el=$('#vq-msg-peer-status');if(!el||!activePeer)return;const live=remotePresenceStatus==='typing'||remotePresenceStatus==='recording'||online(activePeer.id);el.classList.toggle('is-live',live);el.innerHTML=(online(activePeer.id)&&remotePresenceStatus==='idle'?'<i class="vq-msg-online-dot"></i>':'')+peerStatusText();}
+  function broadcastPresence(status){
+    const c=ctx();if(!c||!c.cloudUser||!realtimeChannel||!activeConversation||String(activeConversation).startsWith('request:'))return;
+    try{realtimeChannel.send({type:'broadcast',event:'vq_presence',payload:{user_id:c.cloudUser.id,status:status,at:Date.now()}});}catch(_){ }
+  }
+  function setRemotePresence(status){remotePresenceStatus=status||'idle';clearTimeout(remotePresenceTimer);if(remotePresenceStatus!=='idle')remotePresenceTimer=setTimeout(()=>{remotePresenceStatus='idle';updatePeerStatus();},remotePresenceStatus==='recording'?12000:3500);updatePeerStatus();}
+  async function loadPeerLastActive(peerId){
+    const c=ctx();lastActiveAt=null;if(!c||!c.sb||!peerId||!canSeeActivity(peerId)){updatePeerStatus();return;}
+    const q=await c.sb.from('user_presence').select('updated_at').eq('user_id',peerId).maybeSingle();
+    if(!q.error&&q.data&&q.data.updated_at)lastActiveAt=q.data.updated_at;
+    updatePeerStatus();
+  }
+  function sendTyping(){
+    broadcastPresence('typing');clearTimeout(typingTimer);
+    typingTimer=setTimeout(()=>broadcastPresence('idle'),1800);
+  }
   const time = v => {
     if(!v)return '';
     const d=new Date(v);
@@ -289,7 +317,7 @@
     root.innerHTML =
       '<section class="vq-msg-conversation">'+
         '<header class="vq-msg-chat-head"><button type="button" class="vq-msg-back" data-vqmsg="back" aria-label="Back to inbox">'+msgIcon('back',22)+'</button>'+
-          '<button type="button" class="vq-msg-peer" data-vqmsg="profile">'+avatar(activePeer,42)+'<span><b>'+esc(activePeer.display_name||activePeer.username)+'</b><small>'+(peerOnline?'<i class="vq-msg-online-dot"></i> Active now':'@'+esc(activePeer.username))+'</small></span></button>'+
+          '<button type="button" class="vq-msg-peer" data-vqmsg="profile">'+avatar(activePeer,42)+'<span><b>'+esc(activePeer.display_name||activePeer.username)+'</b><small id="vq-msg-peer-status" class="vq-msg-peer-status">'+(peerOnline?'<i class="vq-msg-online-dot"></i> Active now':'@'+esc(activePeer.username))+'</small></span></button>'+
           '<button type="button" class="vq-msg-icon-button" data-vqmsg="refresh-thread" aria-label="Refresh conversation">'+msgIcon('more')+'</button></header>'+ 
         '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div>'+
         '<div class="vq-msg-thread" id="vq-msg-thread">'+
@@ -323,7 +351,7 @@
     const sc=$('#vq-msg-thread');if(sc)sc.scrollTop=sc.scrollHeight;
     const input=$('#vq-msg-input');if(input)input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText();}});
     const file=$('#vq-msg-file');if(file)file.addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)uploadAttachment(f);});
-    if(input)input.addEventListener('input',()=>{draftByConversation.set(activeConversation,input.value);});
+    if(input)input.addEventListener('input',()=>{draftByConversation.set(activeConversation,input.value);if(input.value.trim())sendTyping();else broadcastPresence('idle');});
   }
 
   async function sendText() {
@@ -418,6 +446,7 @@
       recorderChunks=[];recorder=new MediaRecorder(recorderStream);recording=true;
       recorder.ondataavailable=e=>{if(e.data&&e.data.size)recorderChunks.push(e.data);};
       recorder.onstop=async()=>{
+        broadcastPresence('idle');
         const blob=new Blob(recorderChunks,{type:recorder.mimeType||'audio/webm'});
         recorderStream&&recorderStream.getTracks().forEach(t=>t.stop());recorderStream=null;recording=false;recorder=null;
         const ext=(blob.type.split('/')[1]||'webm').split(';')[0];
@@ -425,9 +454,9 @@
         await uploadAttachment(file);
         paintThread();
       };
-      recorder.start();paintThread();
+      recorder.start();broadcastPresence('recording');paintThread();
     } catch(err) {
-      recording=false;showError('Could not start voice recording. Check microphone permission.');
+      recording=false;broadcastPresence('idle');showError('Could not start voice recording. Check microphone permission.');
     }
   }
   function stopRecording(){if(recorder&&recorder.state!=='inactive')recorder.stop();}
@@ -435,14 +464,18 @@
   function subscribeConversation(id) {
     const c=ctx();if(!c||!c.sb)return;
     if(realtimeChannel){c.sb.removeChannel(realtimeChannel);realtimeChannel=null;}
+    remotePresenceStatus='idle';lastActiveAt=null;clearTimeout(remotePresenceTimer);clearTimeout(typingTimer);
     realtimeChannel=c.sb.channel('vq-message-'+id)
+      .on('broadcast',{event:'vq_presence'},({payload})=>{if(payload&&payload.user_id!==c.cloudUser.id){setRemotePresence(payload.status);}})
       .on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+id},()=>scheduleThreadRefresh())
       .on('postgres_changes',{event:'*',schema:'public',table:'message_reads'},()=>scheduleThreadRefresh())
       .on('postgres_changes',{event:'*',schema:'public',table:'message_reactions'},()=>scheduleThreadRefresh())
       .subscribe();
+    loadPeerLastActive(activePeer&&activePeer.id).catch(()=>{});
+    clearInterval(presenceRefreshTimer);presenceRefreshTimer=setInterval(()=>{if(activePeer)loadPeerLastActive(activePeer.id).catch(()=>{});},45000);
   }
   function scheduleThreadRefresh(){clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(activeConversation&&activePeer&&!loadingThread)loadThread(activeConversation,activePeer.id);},300);}
-  function stopSubscription(){const c=ctx();if(realtimeChannel&&c&&c.sb)c.sb.removeChannel(realtimeChannel);realtimeChannel=null;activeConversation=null;activePeer=null;thread=[];}
+  function stopSubscription(){const c=ctx();broadcastPresence('idle');if(realtimeChannel&&c&&c.sb)c.sb.removeChannel(realtimeChannel);realtimeChannel=null;activeConversation=null;activePeer=null;thread=[];remotePresenceStatus='idle';lastActiveAt=null;clearTimeout(remotePresenceTimer);clearTimeout(typingTimer);clearInterval(presenceRefreshTimer);}
 
   function mount(route) {
     if(!route || !['messages','conversation'].includes(route.name))return;
