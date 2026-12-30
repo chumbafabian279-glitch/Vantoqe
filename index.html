@@ -863,6 +863,16 @@ body.vq-msg-fullscreen #vq-message-root{height:100%;min-height:0;width:100%;}
 .vq-msg-empty button{background:#3d2a63!important}
 .vq-msg-story-prev,.vq-msg-story-next{border-radius:8px}
 </style>
+
+<style id="vantoqe-message-music">
+.vq-msg-music{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#fdfbf9;border-bottom:1px solid #e6dfd6;color:#2b2045}
+.vq-msg-music>button{width:34px;height:34px;border:0;border-radius:50%;background:#3d2a63;color:#fbf6ee;flex:0 0 auto}
+.vq-msg-music-info{min-width:0;flex:1;display:grid;grid-template-columns:1fr auto;gap:2px 10px}
+.vq-msg-music-info b{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vq-msg-music-info input{width:100%;grid-column:1/-1;accent-color:#e0503a}
+.vq-msg-music-info small{font-size:10px;color:#7a7090;grid-column:2;grid-row:1}
+.vq-msg-music audio{display:none}
+</style>
 </head>
 <body>
 <div id="app-loader" role="status" aria-label="Loading Vantoqe"><div class="loader-mark"><img id="app-loader-icon" alt="Vantoqe"><span class="loader-orbit" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
