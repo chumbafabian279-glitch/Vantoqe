@@ -43,7 +43,7 @@
     '.vq-msg-action-sheet header{display:flex;align-items:center;justify-content:space-between;padding:8px 4px 14px;border-bottom:1px solid #e6dfd6;font-size:16px}'+
     '.vq-msg-action-sheet header button{border:0;background:transparent;color:#2b2045;font-size:28px;width:42px;height:42px}'+
     '.vq-msg-action-options{display:flex;flex-direction:column}'+
-    '.vq-msg-action-option{min-height:50px;text-align:left;border:0;border-bottom:1px solid #eee8e1;background:transparent;color:#2b2045;font:500 15px inherit;padding:12px 8px;cursor:pointer}'+
+    '.vq-msg-action-option{min-height:50px;text-align:left;border:0;border-bottom:1px solid #eee8e1;background:transparent;color:#2b2045;font:500 15px sans-serif;padding:12px 8px;cursor:pointer}'+
     '.vq-msg-action-option:active{background:#fce5de}'+
     '.vq-msg-action-reactions{display:flex;justify-content:space-around;gap:8px;padding:14px 2px 4px}'+
     '.vq-msg-action-reactions button{width:42px;height:42px;border:0;border-radius:50%;background:#f5eee8;font-size:22px}'+
@@ -396,7 +396,8 @@
       if(peerQ.error)throw peerQ.error;
       if(activeConversation!==conversationId)return;
       activePeer=mapProfile(peerQ.data);
-      thread=(m.data||[]).slice().reverse();
+      const locallyHidden=readLocalSet(hiddenMessageKey());
+      thread=(m.data||[]).slice().reverse().filter(row=>!locallyHidden.has(row.id));
       if(signedMediaUserId!==c.cloudUser.id){signedMedia=new Map();signedMediaExpiry=new Map();signedMediaUserId=c.cloudUser.id;}
       messageReadRows=[];reactionRows=[];
       loadingThread=false;
@@ -489,6 +490,13 @@
       if(!body)return;
       if(body.length>5000)return showError('Messages must be 5,000 characters or fewer.');
       failedBody=body;
+      if(editingMessageId){
+        const editingId=editingMessageId;
+        const q=await c.sb.from('messages').update({body}).eq('id',editingId).eq('sender_id',c.cloudUser.id).select().single();
+        if(q.error)throw q.error;
+        const at=thread.findIndex(m=>m.id===editingId);if(at>=0)thread[at]=q.data;
+        editingMessageId=null;input.value='';paintThread();showError('Message updated.');return;
+      }
       if(String(activeConversation||'').startsWith('request:')){
         const peerId=String(activeConversation).slice(8);
         const req=await c.sb.from('message_requests').insert({sender_id:c.cloudUser.id,recipient_id:peerId,body}).select().single();
