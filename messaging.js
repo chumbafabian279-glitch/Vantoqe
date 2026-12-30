@@ -5,7 +5,8 @@
   let loadingInbox = false, loadingThread = false, inboxLoadedFor = null;
   let searchText = '', replyTo = null, realtimeChannel = null, refreshTimer = null;
   let recorder = null, recorderStream = null, recorderChunks = [], recording = false;
-  let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [], pinnedRows = [], showPinnedOnly = false;\n  let inboxFilter='All', conversationSettings=new Map(), messageSearchIds=new Set(), draftByConversation=new Map(), savedConversationIds=new Set(), messageRequests=[];
+  let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [], pinnedRows = [], showPinnedOnly = false;
+  let inboxFilter='All', conversationSettings=new Map(), messageSearchIds=new Set(), draftByConversation=new Map(), savedConversationIds=new Set(), messageRequests=[];
 
   const ctx = () => window.vantoqeMessagingContext ? window.vantoqeMessagingContext() : null;
 
@@ -120,7 +121,8 @@
     if(!m)return 'Start a conversation';
     if(m.message_type==='image')return 'Photo';
     if(m.message_type==='video')return 'Video';
-    if(m.message_type==='audio')return 'Voice message';\n    if(m.message_type==='file')return m.body||'File';
+    if(m.message_type==='audio')return 'Voice message';
+    if(m.message_type==='file')return m.body||'File';
     if(m.message_type==='collaboration')return 'Collaboration request';
     return m.body || 'Message';
   }
@@ -128,7 +130,8 @@
   function paintInbox() {
     const root=$('#vq-message-root'); if(!root)return;
     const q=searchText.toLowerCase();
-    const source=inboxFilter==='Requests'?messageRequests:inbox;\n    const list=source.filter(p=>{
+    const source=inboxFilter==='Requests'?messageRequests:inbox;
+    const list=source.filter(p=>{
       const text=String(p.display_name||'')+' '+String(p.username||'')+' '+String(p.latest&&p.latest.body||'')+' '+String(p.body||'');
       if(q&&!text.toLowerCase().includes(q)&&!messageSearchIds.has(p.conversation_id))return false;
       if(inboxFilter==='Unread')return p.unread_count>0&&!p.is_archived;
@@ -327,7 +330,8 @@
       '</section>';
     const sc=$('#vq-msg-thread');if(sc)sc.scrollTop=sc.scrollHeight;
     const input=$('#vq-msg-input');if(input)input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText();}});
-    const file=$('#vq-msg-file');if(file)file.addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)uploadAttachment(f);});\n    if(input)input.addEventListener('input',()=>{draftByConversation.set(activeConversation,input.value);});
+    const file=$('#vq-msg-file');if(file)file.addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)uploadAttachment(f);});
+    if(input)input.addEventListener('input',()=>{draftByConversation.set(activeConversation,input.value);});
   }
 
   async function sendText() {
