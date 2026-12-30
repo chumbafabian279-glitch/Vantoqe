@@ -703,7 +703,19 @@ body.vq-msg-fullscreen #vq-message-root{height:100%;min-height:0;width:100%;}
 .vq-msg-error{padding:8px clamp(16px,3vw,38px)!important}
 @media(min-width:900px){body.vq-msg-fullscreen #view{height:calc(100dvh - 76px)!important}.vq-msg-inbox{max-width:1120px!important;margin:0 auto!important}.vq-msg-conversation{max-width:1160px!important;margin:0 auto!important;border-left:1px solid var(--line)!important;border-right:1px solid var(--line)!important}}
 
-/* Vantoqe messaging visual alignment — scoped to messaging only */
+
+/* Messages inbox filters and conversation actions */
+.vq-msg-filters{display:flex;gap:8px;overflow-x:auto;padding:2px clamp(16px,3vw,38px) 14px;scrollbar-width:none}
+.vq-msg-filters::-webkit-scrollbar{display:none}
+.vq-msg-filter{white-space:nowrap;border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:999px;padding:8px 14px;font:600 12px var(--sans);cursor:pointer}
+.vq-msg-filter.active{background:var(--plum);border-color:var(--plum);color:var(--bg)}
+.vq-msg-row-wrap{position:relative;display:flex;align-items:center;gap:4px}
+.vq-msg-row-wrap .vq-msg-row{flex:1;min-width:0}
+.vq-msg-row-menu{width:38px;height:42px;flex:0 0 38px;border:0;border-radius:12px;background:transparent;color:var(--mut);font-size:22px;cursor:pointer}
+.vq-msg-row-menu:hover{background:var(--coral-soft);color:var(--plum)}
+.vq-msg-file-link{display:inline-flex;max-width:100%;padding:10px 13px;border:1px solid var(--line);border-radius:12px;color:var(--plum);background:var(--card);overflow-wrap:anywhere}
+.vq-msg-attachment-label{display:inline-block;padding:10px 12px;border-radius:10px;background:var(--coral-soft);color:var(--plum)}
+\n/* Vantoqe messaging visual alignment — scoped to messaging only */
 .vq-msg-inbox,.vq-msg-conversation{
   background:var(--bg)!important;color:var(--ink)!important;
   font-family:var(--sans)!important;
