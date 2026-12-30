@@ -117,6 +117,11 @@
     }
   }
 
+  const msgIcon = (name,size=20) => {
+    const paths={back:'<path d="m15 18-6-6 6-6"/><path d="M9 12h12"/>',more:'<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',refresh:'<path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/>',bookmark:'<path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4z"/>',send:'<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',plus:'<path d="M12 5v14M5 12h14"/>'};
+    return '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(paths[name]||'')+'</svg>';
+  };
+
   function previewText(m) {
     if(!m)return 'Start a conversation';
     if(m.message_type==='image')return 'Photo';
@@ -132,7 +137,7 @@
     root.innerHTML =
       '<section class="vq-msg-inbox">'+
         '<header class="vq-msg-inbox-head"><div><h1>Messages</h1></div>'+
-        '<button class="vq-msg-icon-button" type="button" data-vqmsg="refresh" aria-label="Refresh messages">↻</button></header>'+
+        '<button class="vq-msg-icon-button" type="button" data-vqmsg="refresh" aria-label="Refresh messages">'+msgIcon('refresh')+</button></header>'+
         '<label class="vq-msg-search"><span aria-hidden="true">⌕</span><input id="vq-msg-search" type="search" placeholder="Search people you follow" value="'+esc(searchText)+'" autocomplete="off"></label>'+
         '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div>'+
         '<div class="vq-msg-list" aria-label="People you follow">'+
@@ -235,10 +240,10 @@
     const c=ctx(),me=c.cloudUser.id,peerOnline=online(activePeer.id);
     root.innerHTML =
       '<section class="vq-msg-conversation">'+
-        '<header class="vq-msg-chat-head"><button type="button" class="vq-msg-back" data-vqmsg="back" aria-label="Back to inbox">‹</button>'+
+        '<header class="vq-msg-chat-head"><button type="button" class="vq-msg-back" data-vqmsg="back" aria-label="Back to inbox">'+msgIcon('back',22)+</button>'+
           '<button type="button" class="vq-msg-peer" data-vqmsg="profile">'+avatar(activePeer,42)+'<span><b>'+esc(activePeer.display_name||activePeer.username)+'</b><small>'+(peerOnline?'<i class="vq-msg-online-dot"></i> Active now':'@'+esc(activePeer.username))+'</small></span></button>'+
-          '<button type="button" class="vq-msg-icon-button vq-msg-saved-toggle '+(showPinnedOnly?'active':'')+'" data-vqmsg="toggle-saved" aria-label="'+(showPinnedOnly?'Show all messages':'View saved messages')+'" title="Saved messages">▣</button>'+
-          '<button type="button" class="vq-msg-icon-button" data-vqmsg="refresh-thread" aria-label="Refresh conversation">↻</button></header>'+ 
+          '<button type="button" class="vq-msg-icon-button vq-msg-saved-toggle '+(showPinnedOnly?'active':'')+'" data-vqmsg="toggle-saved" aria-label="'+(showPinnedOnly?'Show all messages':'View saved messages')+'" title="Saved messages">'+msgIcon('bookmark')+</button>'+
+          '<button type="button" class="vq-msg-icon-button" data-vqmsg="refresh-thread" aria-label="Refresh conversation">'+msgIcon('more')+</button></header>'+ 
         '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div>'+
         '<div class="vq-msg-thread" id="vq-msg-thread">'+
           ((showPinnedOnly?thread.filter(m=>pinnedRows.some(p=>p.message_id===m.id)):thread).length?(showPinnedOnly?thread.filter(m=>pinnedRows.some(p=>p.message_id===m.id)):thread).map(m=>{
@@ -265,7 +270,7 @@
         (replyTo?'<div class="vq-msg-replying"><span>Replying to a message</span><button type="button" data-vqmsg="cancel-reply">×</button></div>':'')+
         '<div class="vq-msg-composer"><button type="button" class="vq-msg-attach" data-vqmsg="attach" aria-label="Attach media">＋</button>'+
           '<textarea id="vq-msg-input" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea>'+
-          '<button type="button" class="vq-msg-send" data-vqmsg="send" aria-label="Send message">➤</button>'+
+          '<button type="button" class="vq-msg-send" data-vqmsg="send" aria-label="Send message">'+msgIcon('send')+</button>'+
           '<button type="button" class="vq-msg-voice" data-vqmsg="'+(recording?'stop-record':'record')+'" aria-label="'+(recording?'Stop voice recording':'Record voice message')+'">'+(recording?'■':'🎙')+'</button>'+
           '<input id="vq-msg-file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/webm,audio/ogg" hidden>'+
         '</div>'+
