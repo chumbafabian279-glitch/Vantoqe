@@ -5,7 +5,7 @@
   let loadingInbox = false, loadingThread = false, inboxLoadedFor = null;
   let searchText = '', replyTo = null, realtimeChannel = null, refreshTimer = null;
   let recorder = null, recorderStream = null, recorderChunks = [], recording = false;
-  let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [], pinnedRows = [], showPinnedOnly = false;\n  let inboxFilter='All', conversationSettings=new Map(), messageSearchIds=new Set(), draftByConversation=new Map();
+  let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [], pinnedRows = [], showPinnedOnly = false;\n  let inboxFilter='All', conversationSettings=new Map(), messageSearchIds=new Set(), draftByConversation=new Map(), savedConversationIds=new Set();
 
   const ctx = () => window.vantoqeMessagingContext ? window.vantoqeMessagingContext() : null;
 
@@ -125,7 +125,7 @@
       const text=String(p.display_name||'')+' '+String(p.username||'')+' '+String(p.latest&&p.latest.body||'');
       if(q&&!text.toLowerCase().includes(q)&&!messageSearchIds.has(p.conversation_id))return false;
       if(inboxFilter==='Unread')return p.unread_count>0&&!p.is_archived;
-      if(inboxFilter==='Saved')return false;
+      if(inboxFilter==='Saved')return savedConversationIds.has(p.conversation_id);
       if(inboxFilter==='Archived')return p.is_archived;
       if(inboxFilter==='Requests')return false;
       return !p.is_archived;
@@ -142,6 +142,49 @@
       if(searchText.trim().length>=2){const c=ctx(),ids=inbox.map(p=>p.conversation_id);if(c&&ids.length){const r=await c.sb.from('messages').select('conversation_id').in('conversation_id',ids).ilike('body','%'+searchText.trim().replace(/[%_]/g,'')+'%').limit(100);if(!r.error)(r.data||[]).forEach(x=>messageSearchIds.add(x.conversation_id));}}
       paintInbox();const n=$('#vq-msg-search');if(n){n.focus();n.setSelectionRange(searchText.length,searchText.length);}
     });
+  }
+  async function setConversationSetting(peerId,patch) {
+    const c=api(),peer=inbox.find(x=>x.id===peerId);if(!peer||!peer.conversation_id)return;
+    const cid=peer.conversation_id,old=conversationSettings.get(cid)||{conversation_id:cid,user_id:c.cloudUser.id};
+    const next=Object.assign({},old,patch,{conversation_id:cid,user_id:c.cloudUser.id,updated_at:new Date().toISOString()});
+    conversationSettings.set(cid,next);
+    Object.assign(peer,{is_pinned:!!next.is_pinned,is_muted:!!next.is_muted,is_archived:!!next.is_archived,is_hidden:!!next.is_hidden});
+    paintInbox();
+    const q=await c.sb.from('conversation_user_settings').upsert(next,{onConflict:'conversation_id,user_id'});
+    if(q.error){conversationSettings.set(cid,old);Object.assign(peer,{is_pinned:!!old.is_pinned,is_muted:!!old.is_muted,is_archived:!!old.is_archived,is_hidden:!!old.is_hidden});paintInbox();showError('Could not update this conversation.');throw q.error;}
+  }
+  async function chatActions(peerId) {
+    const p=inbox.find(x=>x.id===peerId);if(!p)return;
+    const choices=['Pin / unpin','Mute / unmute','Archive / unarchive','Mark read / unread','Delete for me','Block account','Report account'];
+    const picked=window.prompt('Conversation options:\\n'+choices.map((x,i)=>(i+1)+'. '+x).join('\\n')+'\\n\\nEnter a number (1–7):');
+    if(!picked)return;
+    const c=api(),n=Number(picked);
+    try{
+      if(n===1)await setConversationSetting(peerId,{is_pinned:!p.is_pinned});
+      else if(n===2)await setConversationSetting(peerId,{is_muted:!p.is_muted});
+      else if(n===3)await setConversationSetting(peerId,{is_archived:!p.is_archived});
+      else if(n===4){
+        const latest=p.latest;if(!latest)return;
+        if(p.unread_count){await c.sb.from('message_reads').upsert({message_id:latest.id,user_id:c.cloudUser.id,read_at:new Date().toISOString()},{onConflict:'message_id,user_id'});}
+        else await c.sb.from('message_reads').delete().eq('message_id',latest.id).eq('user_id',c.cloudUser.id);
+        inboxLoadedFor=null;await loadInbox(true);
+      }else if(n===5){
+        if(!window.confirm('Delete this conversation from your inbox? This only hides it for you; it does not delete the other person’s copy.'))return;
+        await setConversationSetting(peerId,{is_hidden:true});
+        inbox=inbox.filter(x=>x.id!==peerId);paintInbox();
+      }else if(n===6){
+        if(!window.confirm('Block this account? They will no longer be able to message you.'))return;
+        const q=await c.sb.from('user_blocks').upsert({blocker_id:c.cloudUser.id,blocked_id:peerId},{onConflict:'blocker_id,blocked_id'});
+        if(q.error)throw q.error;
+        await setConversationSetting(peerId,{is_hidden:true});
+        inbox=inbox.filter(x=>x.id!==peerId);paintInbox();
+      }else if(n===7){
+        const reason=window.prompt('Why are you reporting this account?');if(!reason)return;
+        const q=await c.sb.from('content_reports').insert({reporter_id:c.cloudUser.id,reported_user_id:peerId,content_type:'user',content_id:peerId,reason:'other',details:reason});
+        if(q.error)throw q.error;
+        window.alert('Report submitted. Thank you for helping keep Vantoqe safe.');
+      }
+    }catch(err){console.warn('Conversation action failed',err&&err.message);showError('That action could not be completed. Please try again.');}
   }
   async function openConversation(peerId) {
     try {
@@ -419,6 +462,10 @@
     const b=e.target.closest('[data-vqmsg]');if(!b)return;
     const action=b.dataset.vqmsg,id=b.dataset.id;
     if(action==='open'){e.preventDefault();await openConversation(b.dataset.peer);return;}
+    if(action==='filter'){e.preventDefault();inboxFilter=b.dataset.filter||'All';paintInbox();return;}
+    if(action==='new'){e.preventDefault();const c=ctx();if(c)c.go({name:'explore'},true);return;}
+    if(action==='chat-actions'){e.preventDefault();await chatActions(b.dataset.peer);return;}
+
     if(action==='back'){e.preventDefault();const c=ctx();if(c)c.go({name:'messages'},false);return;}
     if(action==='refresh'){e.preventDefault();inboxLoadedFor=null;await loadInbox(true);return;}
     if(action==='refresh-thread'){e.preventDefault();if(activeConversation&&activePeer)await loadThread(activeConversation,activePeer.id);return;}
