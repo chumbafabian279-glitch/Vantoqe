@@ -290,6 +290,10 @@
       if(activeConversation===conversationId){const at=thread.findIndex(x=>x.id===tempId);if(at>=0)thread[at]=q.data;paintThread();loadThread(conversationId,peerId).catch(()=>{});}
       loadInbox(true).catch(()=>{});
     } catch(err) {
+      const tempIndex=thread.findIndex(x=>String(x.id).startsWith('tmp-')&&x.body===body);
+      if(tempIndex>=0)thread.splice(tempIndex,1);
+      const input=$('#vq-msg-input');if(input&&!input.value)input.value=body;
+      paintThread();
       console.warn('Message send failed',err && err.message);
       showError('Your message was not sent. Please check your connection and try again.');
     }
@@ -321,13 +325,14 @@
   async function toggleReaction(messageId, emoji) {
     const c=api(),userId=c.cloudUser.id;
     const previous=reactionRows.find(r=>r.message_id===messageId&&r.user_id===userId);
+    const wasSame=!!(previous&&previous.emoji===emoji);
     const snapshot=reactionRows.slice();
     try {
-      if(previous&&previous.emoji===emoji)reactionRows=reactionRows.filter(r=>r!==previous);
+      if(wasSame)reactionRows=reactionRows.filter(r=>r!==previous);
       else if(previous)previous.emoji=emoji;
       else reactionRows.push({id:'local-'+messageId,message_id:messageId,user_id:userId,emoji});
       paintThread();
-      const q=previous&&previous.emoji===emoji
+      const q=wasSame
         ? await c.sb.from('message_reactions').delete().eq('message_id',messageId).eq('user_id',userId)
         : await c.sb.from('message_reactions').upsert({message_id:messageId,user_id:userId,emoji},{onConflict:'message_id,user_id'});
       if(q.error)throw q.error;
