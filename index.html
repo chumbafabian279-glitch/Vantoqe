@@ -882,6 +882,7 @@ const SUPABASE_URL='https://irbtmqolheahmonekddy.supabase.co';
 const SUPABASE_KEY='sb_publishable_iQ_Ttxae5i2QTRj0jUZSfw_9DG131Du';
 const sb=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let cloudUser=null, cloudSaveBusy=false;
+let cloudRealtimeChannel=null,cloudRealtimeRetry=null,cloudRealtimeRefreshTimer=null,cloudRealtimePending=new Set(),cloudRealtimeBusy=false;
 const DEFAULT_CLOUD_NOTIFICATION_PREFERENCES={follow_requests:true,follows:true,likes:true,comments:true,collaborations:true,messages:true,live:true};
 let cloudNotificationPreferences={...DEFAULT_CLOUD_NOTIFICATION_PREFERENCES};
 
@@ -1437,11 +1438,10 @@ function postCard(p){
    <button class="act" data-act="like" data-id="${p.id}" aria-pressed="${liked}" aria-label="Like">${ic('heart')}${p.likes}</button>
    <button class="act" data-act="toggleC" data-id="${p.id}" aria-pressed="${open}" aria-label="Comments">${ic('comment')}${p.cm.length}</button>
    <button class="act" data-act="sharePost" data-id="${p.id}" aria-label="Share post">${ic('share',22)}</button>
-   <button class="act end" data-act="save" data-id="${p.id}" aria-pressed="${saved}" aria-label="Save">${ic('bookmark')}</button>
+   <button class="act end" data-act="postMenu" data-id="${esc(p.id)}" aria-label="More post options" aria-haspopup="dialog">${ic('ellipsis-vertical',24)}</button>
   </div>
   <p class="cap"><b>${esc(p.title||'')}</b>${p.title&&p.cap?' · ':''}${esc(p.cap||'')}</p>
   <p class="tags">${p.tags.map(t=>'#'+esc(t)).join('  ')}</p>
-  <div class="visit"><button class="post-footer-more" data-act="postMenu" data-id="${esc(p.id)}" aria-label="More post options" title="More post options" aria-haspopup="dialog">${ic('ellipsis-vertical',24)}</button></div>
   ${open?`<div class="comments">${p.cm.map(m=>`<div class="cmt" data-lp="comment" data-id="${m.id}" data-pid="${p.id}" data-copy="${esc(m.t)}"${S.activeId&&m.h===ME.h?' data-lp-own="1"':''}><p><button class="ulink" data-act="creator" data-id="${esc(m.h)}">@${esc(m.h)}</button> ${esc(m.t)}${m.edited?' <span class="sub">(edited)</span>':''}</p></div>`).join('')||'<p class="sub">No comments yet. Say something specific about the work.</p>'}
    ${!S.activeId?'<button class="btn ghost block" data-act="addComment">Sign in to comment</button>':`<div class="inline"><input id="cm-${p.id}" data-enter="addComment" data-id="${p.id}" placeholder="Add a comment" aria-label="Add a comment" maxlength="240"><button class="btn sm" data-act="addComment" data-id="${p.id}">Post</button></div>`}</div>`:''}
   </article>`;
@@ -2664,9 +2664,41 @@ async function loadCloudOpenCalls(){
  const local=(S.opps||[]).filter(x=>!x.cloud&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(x.id)));
  S.opps=[...mapped,...local.filter(x=>!mapped.some(y=>String(y.id)===String(x.id)))];
 }
+const VANTOQE_REALTIME_TABLES=['posts','comments','post_likes','follows','follow_requests','profiles','shorts','stories','story_viewers','collab_projects','project_roles','collaboration_requests','open_calls','call_responses','relays','relay_turns','shared_posts','shared_post_layers','community_interactions','comment_likes','comment_replies','content_reactions','live_streams','user_blocks','saved_posts','notifications','message_requests','conversation_user_settings'];
+function queueCloudRealtimeRefresh(table){cloudRealtimePending.add(table);if(cloudRealtimeRefreshTimer)clearTimeout(cloudRealtimeRefreshTimer);cloudRealtimeRefreshTimer=setTimeout(runCloudRealtimeRefresh,420)}
+async function runCloudRealtimeRefresh(){
+ cloudRealtimeRefreshTimer=null;if(cloudRealtimeBusy||!sb)return;const tables=[...cloudRealtimePending];cloudRealtimePending.clear();cloudRealtimeBusy=true;
+ const has=(...names)=>names.some(n=>tables.includes(n)),jobs=[],full=has('reconnect','visibility');
+ if(full){jobs.push(loadCloudPosts(),loadCloudShorts(),loadCloudProjects(),loadCloudOpenCalls(),loadCloudRelays(),loadCloudStories(),loadCommunityInteractions());if(cloudUser)jobs.push(loadCloudFollows(),loadCloudRelayNotifications())}
+ else{
+  if(has('posts','comments','post_likes','profiles'))jobs.push(loadCloudPosts());
+  if(has('shorts','profiles'))jobs.push(loadCloudShorts());
+  if(has('stories','story_viewers','profiles'))jobs.push(loadCloudStories());
+  if(has('collab_projects','project_roles','collaboration_requests','profiles'))jobs.push(loadCloudProjects());
+  if(has('open_calls','call_responses','profiles'))jobs.push(loadCloudOpenCalls());
+  if(has('relays','relay_turns','profiles'))jobs.push(loadCloudRelays());
+  if(has('community_interactions','comment_likes','comment_replies','comments','post_likes','content_reactions'))jobs.push(loadCommunityInteractions(),refreshCloudReactions());
+  if(has('follows','follow_requests','profiles')&&cloudUser)jobs.push(loadCloudFollows());
+  if(has('notifications','follow_requests','message_requests')&&cloudUser)jobs.push(loadCloudRelayNotifications());
+  if(has('user_blocks')&&cloudUser)jobs.push(vantoqeLoadSafety());
+ }
+ try{await Promise.all(jobs)}catch(e){console.warn('Automatic updates could not be fully refreshed',e)}cloudRealtimeBusy=false;
+ try{window.dispatchEvent(new CustomEvent('vantoqe:realtime-updated',{detail:{tables}}));const route=S&&S.route&&S.route.name,active=document.activeElement,editing=active&&active.matches&&active.matches('input,textarea,select,[contenteditable="true"]'),modal=$('#modal'),modalOpen=!!(modal&&modal.innerHTML&&modal.innerHTML.trim());if(route!=='messages'&&route!=='conversation'&&!editing&&!modalOpen)renderInner()}catch(e){console.warn('Automatic UI refresh skipped',e)}
+ if(cloudRealtimePending.size&&!cloudRealtimeRefreshTimer)cloudRealtimeRefreshTimer=setTimeout(runCloudRealtimeRefresh,250);
+}
+async function startCloudRealtime(force=false){
+ if(!sb)return;if(cloudRealtimeRetry){clearTimeout(cloudRealtimeRetry);cloudRealtimeRetry=null}if(cloudRealtimeChannel&&!force)return;
+ if(cloudRealtimeChannel){const old=cloudRealtimeChannel;cloudRealtimeChannel=null;try{await sb.removeChannel(old)}catch(e){console.warn('Realtime channel cleanup failed',e)}}
+ try{const channel=sb.channel('vantoqe-platform-sync');VANTOQE_REALTIME_TABLES.forEach(table=>channel.on('postgres_changes',{event:'*',schema:'public',table},()=>queueCloudRealtimeRefresh(table)));cloudRealtimeChannel=channel;
+ channel.subscribe(status=>{if(cloudRealtimeChannel!==channel)return;if(status==='SUBSCRIBED'){if(cloudRealtimeRetry){clearTimeout(cloudRealtimeRetry);cloudRealtimeRetry=null}}else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){console.warn('Platform live updates temporarily unavailable:',status);if(cloudRealtimeRetry)clearTimeout(cloudRealtimeRetry);cloudRealtimeRetry=setTimeout(()=>startCloudRealtime(true),5000)}})
+ }catch(e){console.warn('Platform live updates could not start',e);cloudRealtimeRetry=setTimeout(()=>startCloudRealtime(true),5000)}
+}
+window.addEventListener('online',()=>{startCloudRealtime(true);queueCloudRealtimeRefresh('reconnect')});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){startCloudRealtime();queueCloudRealtimeRefresh('visibility')}});
 async function loadPublicCloudContent(){
  if(!sb)return;
  await Promise.all([loadCloudPosts(),loadCloudShorts(),loadCloudProjects(),loadCloudOpenCalls(),loadCloudRelays(),loadCloudStories(),loadCommunityInteractions()]);
+ startCloudRealtime();
 }
 async function loadCloudFollows(){
  if(!sb||!cloudUser)return;
@@ -2712,7 +2744,7 @@ async function finishCloudSignIn(user,meta={}){
  await loadCloudFollows();
  await loadCloudPosts();await loadCloudShorts();await loadCloudProjects();await loadCloudOpenCalls();
  try{await loadCloudPresenceProfiles();await startCloudPresence()}catch(presenceError){console.warn('Presence setup skipped; sign-in will continue.',presenceError)}
- await refreshCloudReactions();await loadCloudStories();await loadCommunityInteractions();activate(a);await loadCloudRelays();await loadCloudNotificationPreferences();await loadCloudRelayNotifications();await loadCloudOpenCalls();scheduleCloudSave();toast('Welcome to Vantoqe, '+a.profile.n.split(' ')[0]);
+ await refreshCloudReactions();await loadCloudStories();await loadCommunityInteractions();activate(a);startCloudRealtime(true);await loadCloudRelays();await loadCloudNotificationPreferences();await loadCloudRelayNotifications();await loadCloudOpenCalls();scheduleCloudSave();toast('Welcome to Vantoqe, '+a.profile.n.split(' ')[0]);
 }
 async function refreshCloudReactions(){
  if(!sb)return;
