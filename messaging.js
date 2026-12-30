@@ -247,7 +247,7 @@
       await loadThread(conversationId,peerId);
     } catch(err) {
       console.warn('Could not open Vantoqe conversation',err && err.message);
-      showError(err && err.message ? err.message : 'Could not start this conversation. Check message privacy and try again.');
+      showError(window.vantoqeExplainError?window.vantoqeExplainError(err,'Could not start this conversation. Check message privacy and try again.'):'Could not start this conversation. Check message privacy and try again.');
     }
   }
 
