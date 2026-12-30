@@ -37,7 +37,18 @@
     '.vq-msg-story-prev,.vq-msg-story-next{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:0;background:#0002;color:#fff;font-size:38px;z-index:3}.vq-msg-story-prev{left:0}.vq-msg-story-next{right:0}'+
     '.vq-msg-peer-status{display:inline-flex;align-items:center;gap:5px;min-height:16px;color:#766d7e;font-size:11px;font-weight:500}'+
     '.vq-msg-peer-status .vq-msg-online-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#26a66a;box-shadow:0 0 0 2px #e7f5ec}'+
-    '.vq-msg-peer-status.is-live{color:#4d3a70}';
+    '.vq-msg-peer-status.is-live{color:#4d3a70}'+
+    '.vq-msg-action-veil{position:fixed;inset:0;z-index:100000;background:rgba(15,12,20,.48);display:flex;align-items:flex-end;justify-content:center}'+
+    '.vq-msg-action-sheet{width:min(100%,560px);max-height:82dvh;overflow:auto;background:#fdfbf9;color:#2b2045;border-radius:22px 22px 0 0;padding:12px 16px calc(18px + env(safe-area-inset-bottom,0));box-shadow:0 -8px 30px #0002}'+
+    '.vq-msg-action-sheet header{display:flex;align-items:center;justify-content:space-between;padding:8px 4px 14px;border-bottom:1px solid #e6dfd6;font-size:16px}'+
+    '.vq-msg-action-sheet header button{border:0;background:transparent;color:#2b2045;font-size:28px;width:42px;height:42px}'+
+    '.vq-msg-action-options{display:flex;flex-direction:column}'+
+    '.vq-msg-action-option{min-height:50px;text-align:left;border:0;border-bottom:1px solid #eee8e1;background:transparent;color:#2b2045;font:500 15px inherit;padding:12px 8px;cursor:pointer}'+
+    '.vq-msg-action-option:active{background:#fce5de}'+
+    '.vq-msg-action-reactions{display:flex;justify-content:space-around;gap:8px;padding:14px 2px 4px}'+
+    '.vq-msg-action-reactions button{width:42px;height:42px;border:0;border-radius:50%;background:#f5eee8;font-size:22px}'+
+    '.vq-msg-fullscreen{position:fixed;inset:0;z-index:100001;background:#08070b;display:grid;place-items:center}'+
+    '.vq-msg-fullscreen img{max-width:100%;max-height:100%;object-fit:contain}';
   if(!document.querySelector('style[data-vantoqe-message-enhancements]'))document.head.appendChild(style);
 
   const $ = (s, root=document) => root.querySelector(s);
