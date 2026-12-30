@@ -5,7 +5,7 @@
   let loadingInbox = false, loadingThread = false, inboxLoadedFor = null;
   let searchText = '', replyTo = null, realtimeChannel = null, refreshTimer = null;
   let recorder = null, recorderStream = null, recorderChunks = [], recording = false;
-  let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [], pinnedRows = [], showPinnedOnly = false;
+  let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [], pinnedRows = [], showPinnedOnly = false;\n  let inboxFilter='All', conversationSettings=new Map(), messageSearchIds=new Set(), draftByConversation=new Map();
 
   const ctx = () => window.vantoqeMessagingContext ? window.vantoqeMessagingContext() : null;
 
@@ -65,58 +65,45 @@
     if(!force && inboxLoadedFor===c.cloudUser.id)return;
     loadingInbox=true; inboxLoadedFor=c.cloudUser.id;
     try {
-      const follows=await c.sb.from('follows').select('following_id').eq('follower_id',c.cloudUser.id);
-      if(follows.error)throw follows.error;
-      const ids=[...new Set((follows.data||[]).map(x=>x.following_id).filter(Boolean))];
-      if(!ids.length){inbox=[];loadingInbox=false;paintInbox();return;}
-      const [profilesQ,membersQ]=await Promise.all([
-        c.sb.from('profiles').select('id,username,display_name,avatar_path,message_visibility,show_activity,activity_visibility').in('id',ids),
-        c.sb.from('conversation_members').select('conversation_id,user_id').eq('user_id',c.cloudUser.id)
+      const mine=await c.sb.from('conversation_members').select('conversation_id').eq('user_id',c.cloudUser.id);
+      if(mine.error)throw mine.error;
+      const conversationIds=[...new Set((mine.data||[]).map(x=>x.conversation_id))];
+      if(!conversationIds.length){inbox=[];conversationSettings.clear();loadingInbox=false;paintInbox();return;}
+      const [membersQ,settingsQ]=await Promise.all([
+        c.sb.from('conversation_members').select('conversation_id,user_id').in('conversation_id',conversationIds),
+        c.sb.from('conversation_user_settings').select('*').eq('user_id',c.cloudUser.id).in('conversation_id',conversationIds)
+      ]);
+      if(membersQ.error)throw membersQ.error;
+      if(settingsQ.error)throw settingsQ.error;
+      conversationSettings=new Map((settingsQ.data||[]).map(x=>[x.conversation_id,x]));
+      const peerByConv=new Map(),peerIds=[];
+      (membersQ.data||[]).forEach(x=>{if(x.user_id!==c.cloudUser.id){peerByConv.set(x.conversation_id,x.user_id);peerIds.push(x.user_id);}});
+      const uniquePeerIds=[...new Set(peerIds)];
+      const [profilesQ,messagesQ]=await Promise.all([
+        uniquePeerIds.length?c.sb.from('profiles').select('id,username,display_name,avatar_path,message_visibility,show_activity,activity_visibility').in('id',uniquePeerIds):Promise.resolve({data:[],error:null}),
+        c.sb.from('messages').select('id,conversation_id,sender_id,body,message_type,created_at,attachment_path').in('conversation_id',conversationIds).order('created_at',{ascending:false}).limit(2500)
       ]);
       if(profilesQ.error)throw profilesQ.error;
-      if(membersQ.error)throw membersQ.error;
-      const conversationIds=[...new Set((membersQ.data||[]).map(x=>x.conversation_id))];
-      let members=[],messages=[],reads=[];
-      if(conversationIds.length){
-        const [memberQ,convQ]=await Promise.all([
-          c.sb.from('conversation_members').select('conversation_id,user_id').in('conversation_id',conversationIds),
-          c.sb.from('conversations').select('id,updated_at').in('id',conversationIds)
-        ]);
-        if(memberQ.error)throw memberQ.error;
-        if(convQ.error)throw convQ.error;
-        members=memberQ.data||[];
-        const m=await c.sb.from('messages').select('id,conversation_id,sender_id,body,message_type,created_at,attachment_path').in('conversation_id',conversationIds).order('created_at',{ascending:false}).limit(1500);
-        if(m.error)throw m.error;
-        messages=m.data||[];
-        const messageIds=messages.map(x=>x.id);
-        if(messageIds.length){
-          const rd=await c.sb.from('message_reads').select('message_id,user_id,read_at').in('message_id',messageIds);
-          if(!rd.error)reads=rd.data||[];
-        }
-        const memberByConv=new Map();
-        members.forEach(x=>{if(x.user_id!==c.cloudUser.id)memberByConv.set(x.conversation_id,x.user_id)});
-        const convByPeer=new Map();
-        (convQ.data||[]).forEach(x=>{const peer=memberByConv.get(x.id);if(peer)convByPeer.set(peer,x.id)});
-        const msgByConv=new Map();
-        messages.forEach(x=>{const a=msgByConv.get(x.conversation_id)||[];a.push(x);msgByConv.set(x.conversation_id,a)});
-        const readSet=new Set(reads.filter(x=>x.user_id===c.cloudUser.id).map(x=>x.message_id));
-        inbox=(profilesQ.data||[]).map(raw=>{
-          const p=mapProfile(raw),conv=convByPeer.get(p.id),list=conv?(msgByConv.get(conv)||[]):[];
-          const latest=list[0]||null;
-          const unread=list.filter(x=>x.sender_id!==c.cloudUser.id&&!readSet.has(x.id)).length;
-          return Object.assign(p,{conversation_id:conv||null,message_count:list.length,latest,unread_count:unread,last_activity:latest?latest.created_at:null});
-        });
-      } else {
-        inbox=(profilesQ.data||[]).map(raw=>Object.assign(mapProfile(raw),{conversation_id:null,message_count:0,latest:null,unread_count:0,last_activity:null}));
-      }
-      inbox.sort((a,b)=>(b.message_count-a.message_count)||((b.last_activity?new Date(b.last_activity).getTime():0)-(a.last_activity?new Date(a.last_activity).getTime():0))||String(a.username).localeCompare(String(b.username)));
+      if(messagesQ.error)throw messagesQ.error;
+      const profiles=new Map((profilesQ.data||[]).map(x=>[x.id,mapProfile(x)]));
+      const msgByConv=new Map();
+      (messagesQ.data||[]).forEach(m=>{const a=msgByConv.get(m.conversation_id)||[];a.push(m);msgByConv.set(m.conversation_id,a);});
+      const ids=(messagesQ.data||[]).map(x=>x.id);
+      let reads=[];
+      if(ids.length){const rd=await c.sb.from('message_reads').select('message_id,user_id').in('message_id',ids);if(!rd.error)reads=rd.data||[];}
+      const readSet=new Set(reads.filter(x=>x.user_id===c.cloudUser.id).map(x=>x.message_id));
+      inbox=conversationIds.map(cid=>{
+        const p=profiles.get(peerByConv.get(cid));if(!p)return null;
+        const list=msgByConv.get(cid)||[],latest=list[0]||null,settings=conversationSettings.get(cid)||{};
+        return Object.assign(p,{conversation_id:cid,message_count:list.length,latest,unread_count:list.filter(x=>x.sender_id!==c.cloudUser.id&&!readSet.has(x.id)).length,last_activity:latest?latest.created_at:null,is_pinned:!!settings.is_pinned,is_muted:!!settings.is_muted,is_archived:!!settings.is_archived,is_hidden:!!settings.is_hidden});
+      }).filter(Boolean).filter(p=>!p.is_hidden);
+      inbox.sort((a,b)=>(Number(b.is_pinned)-Number(a.is_pinned))||((b.last_activity?new Date(b.last_activity).getTime():0)-(a.last_activity?new Date(a.last_activity).getTime():0)));
       loadingInbox=false;paintInbox();
     } catch(err) {
       console.warn('Vantoqe messaging inbox failed',err && err.message);
       loadingInbox=false;inboxLoadedFor=null;showError('Your messages could not be loaded. Please try again.');
     }
   }
-
   const msgIcon = (name,size=20) => {
     const paths={back:'<path d="m15 18-6-6 6-6"/><path d="M9 12h12"/>',more:'<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',refresh:'<path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/>',bookmark:'<path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4z"/>',send:'<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',plus:'<path d="M12 5v14M5 12h14"/>'};
     return '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(paths[name]||'')+'</svg>';
@@ -133,24 +120,29 @@
 
   function paintInbox() {
     const root=$('#vq-message-root'); if(!root)return;
-    const list=inbox.filter(p=>(String(p.display_name||'')+' '+String(p.username||'')).toLowerCase().includes(searchText.toLowerCase()));
-    root.innerHTML =
-      '<section class="vq-msg-inbox">'+
-        '<header class="vq-msg-inbox-head"><div><h1>Messages</h1></div>'+
-        '<button class="vq-msg-icon-button" type="button" data-vqmsg="refresh" aria-label="Refresh messages">'+msgIcon('refresh')+'</button></header>'+
-        '<label class="vq-msg-search"><span aria-hidden="true">⌕</span><input id="vq-msg-search" type="search" placeholder="Search people you follow" value="'+esc(searchText)+'" autocomplete="off"></label>'+
-        '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div>'+
-        '<div class="vq-msg-list" aria-label="People you follow">'+
-        (list.length ? list.map(p=>'<button class="vq-msg-row" type="button" data-vqmsg="open" data-peer="'+esc(p.id)+'">'+
-          '<span class="vq-msg-avatar-wrap">'+avatar(p,54)+(online(p.id)?'<i class="vq-msg-online" aria-label="Online"></i>':'')+'</span>'+
-          '<span class="vq-msg-row-main"><span class="vq-msg-row-top"><b>'+esc(p.display_name||p.username)+'</b><time>'+esc(time(p.latest&&p.latest.created_at))+'</time></span>'+
-          '<span class="vq-msg-row-bottom"><span class="vq-msg-preview">'+(p.latest && p.latest.sender_id===ctx().cloudUser.id?'You: ':'')+esc(previewText(p.latest))+'</span>'+
-          (p.unread_count?'<i class="vq-msg-unread" aria-label="'+p.unread_count+' unread messages">'+(p.unread_count>99?'99+':p.unread_count)+'</i>':'')+'</span></span></button>').join('') :
-          '<div class="vq-msg-empty"><div class="vq-msg-empty-icon">✉</div><h2>'+(searchText?'No matching people':'Your inbox is ready')+'</h2><button type="button" data-vqmsg="explore">Find creators</button></div>')+
-        '</div></section>';
-    const input=$('#vq-msg-search'); if(input)input.addEventListener('input',e=>{searchText=e.target.value;const pos=e.target.selectionStart;paintInbox();const n=$('#vq-msg-search');if(n){n.focus();n.setSelectionRange(pos,pos);}});
+    const q=searchText.toLowerCase();
+    const list=inbox.filter(p=>{
+      const text=String(p.display_name||'')+' '+String(p.username||'')+' '+String(p.latest&&p.latest.body||'');
+      if(q&&!text.toLowerCase().includes(q)&&!messageSearchIds.has(p.conversation_id))return false;
+      if(inboxFilter==='Unread')return p.unread_count>0&&!p.is_archived;
+      if(inboxFilter==='Saved')return false;
+      if(inboxFilter==='Archived')return p.is_archived;
+      if(inboxFilter==='Requests')return false;
+      return !p.is_archived;
+    });
+    root.innerHTML='<section class="vq-msg-inbox">'+
+      '<header class="vq-msg-inbox-head"><div><h1>Messages</h1></div><button class="vq-msg-icon-button" type="button" data-vqmsg="new" aria-label="New message">＋</button></header>'+
+      '<label class="vq-msg-search"><span aria-hidden="true">⌕</span><input id="vq-msg-search" type="search" placeholder="Search people and messages" value="'+esc(searchText)+'" autocomplete="off"></label>'+
+      '<nav class="vq-msg-filters" aria-label="Message filters">'+['All','Unread','Saved','Archived','Requests'].map(x=>'<button type="button" class="vq-msg-filter '+(inboxFilter===x?'active':'')+'" data-vqmsg="filter" data-filter="'+x+'">'+x+'</button>').join('')+'</nav>'+
+      '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div><div class="vq-msg-list" aria-label="Conversations">'+
+      (list.length?list.map(p=>'<div class="vq-msg-row-wrap"><button class="vq-msg-row" type="button" data-vqmsg="open" data-peer="'+esc(p.id)+'"><span class="vq-msg-avatar-wrap">'+avatar(p,54)+(online(p.id)?'<i class="vq-msg-online" aria-label="Online"></i>':'')+'</span><span class="vq-msg-row-main"><span class="vq-msg-row-top"><b>'+esc(p.display_name||p.username)+'</b><time>'+esc(time(p.latest&&p.latest.created_at))+'</time></span><span class="vq-msg-row-bottom"><span class="vq-msg-preview">'+(p.latest&&p.latest.sender_id===ctx().cloudUser.id?'You: ':'')+esc(previewText(p.latest))+'</span>'+(p.is_pinned?'<span aria-label="Pinned">⌖</span>':'')+(p.is_muted?'<span aria-label="Muted">◌</span>':'')+(p.unread_count?'<i class="vq-msg-unread">'+(p.unread_count>99?'99+':p.unread_count)+'</i>':'')+'</span></span></button><button type="button" class="vq-msg-row-menu" data-vqmsg="chat-actions" data-peer="'+esc(p.id)+'" aria-label="Conversation options">⋮</button></div>').join(''):
+      '<div class="vq-msg-empty"><h2>'+(searchText?'No matching conversations':inboxFilter==='Requests'?'No message requests':inboxFilter==='Archived'?'No archived conversations':inboxFilter==='Unread'?'No unread messages':'Your inbox is ready')+'</h2><p>Search for a creator or start a conversation.</p><button type="button" data-vqmsg="new">New message</button></div>')+'</div></section>';
+    const input=$('#vq-msg-search');if(input)input.addEventListener('input',async e=>{
+      searchText=e.target.value;messageSearchIds.clear();
+      if(searchText.trim().length>=2){const c=ctx(),ids=inbox.map(p=>p.conversation_id);if(c&&ids.length){const r=await c.sb.from('messages').select('conversation_id').in('conversation_id',ids).ilike('body','%'+searchText.trim().replace(/[%_]/g,'')+'%').limit(100);if(!r.error)(r.data||[]).forEach(x=>messageSearchIds.add(x.conversation_id));}}
+      paintInbox();const n=$('#vq-msg-search');if(n){n.focus();n.setSelectionRange(searchText.length,searchText.length);}
+    });
   }
-
   async function openConversation(peerId) {
     try {
       const c=api();
