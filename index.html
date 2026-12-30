@@ -3672,7 +3672,7 @@ editTurn(d){
  async sendRecoveryEmail(){
   const email=$('#recovery-email')?.value.trim().toLowerCase();
   if(!sb||!cloudUser){toast('Sign in to manage recovery options.');return}
-  if(!email||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){toast('Enter a valid email address.');return}
+  if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast('Enter a valid email address.');return}
   const {data,error}=await sb.functions.invoke('vantoqe-recovery',{body:{action:'send_code',email}});
   if(error||!data?.success){toast(data?.error||'Could not send the verification code. Please try again.');return}
   if(data.already_verified){S.recoveryEmail=email;S.recoveryEmailVerified=true;render();toast('This recovery email is already verified.');return}
