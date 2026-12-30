@@ -408,6 +408,7 @@
           '<button type="button" class="vq-msg-peer" data-vqmsg="profile">'+avatar(activePeer,42)+'<span><b>'+esc(activePeer.display_name||activePeer.username)+'</b><small id="vq-msg-peer-status" class="vq-msg-peer-status">'+(peerOnline?'<i class="vq-msg-online-dot"></i> Active now':'@'+esc(activePeer.username))+'</small></span></button>'+
           '<button type="button" class="vq-msg-icon-button" data-vqmsg="refresh-thread" aria-label="Refresh conversation">'+msgIcon('more')+'</button></header>'+ 
         '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div>'+
+        (function(){const music=[...thread].reverse().find(x=>x.message_type==='audio'&&x.attachment_path&&signedMedia.get(x.attachment_path));if(!music)return '';const url=signedMedia.get(music.attachment_path),name=String(music.attachment_path).split('/').pop().replace(/^[0-9a-f-]{20,}_?/i,'')||'Audio message';return '<div class="vq-msg-music" data-music-id="'+esc(music.id)+'"><button type="button" data-vqmsg="music-toggle" aria-label="Play audio">▶</button><div class="vq-msg-music-info"><b>'+esc(name)+'</b><input type="range" min="0" max="100" value="0" aria-label="Seek audio"><small>0:00</small></div><audio preload="metadata" src="'+esc(url)+'"></audio></div>';})()+
         '<div class="vq-msg-thread" id="vq-msg-thread">'+
           (thread.length?thread.map(m=>{
             const mine=m.sender_id===me;
@@ -599,6 +600,7 @@
     if(action==='refresh'){e.preventDefault();inboxLoadedFor=null;await loadInbox(true);return;}
     if(action==='refresh-thread'){e.preventDefault();if(activeConversation&&activePeer)await loadThread(activeConversation,activePeer.id);return;}
     if(action==='send'){e.preventDefault();await sendText();return;}
+    if(action==='music-toggle'){e.preventDefault();const box=b.closest('.vq-msg-music'),audio=box&&box.querySelector('audio');if(audio){if(audio.paused)audio.play().catch(()=>showError('This audio could not be played.'));else audio.pause();}return;}
     if(action==='attach'){e.preventDefault();$('#vq-msg-file')&&$('#vq-msg-file').click();return;}
     if(action==='record'){e.preventDefault();await startRecording();return;}
     if(action==='stop-record'){e.preventDefault();stopRecording();return;}
@@ -619,6 +621,9 @@
     clearTimeout(pressTimer);pressTimer=setTimeout(()=>openReactionPicker(bubble.dataset.id),520);
   });
   ['pointerup','pointercancel','pointerleave'].forEach(t=>document.addEventListener(t,()=>clearTimeout(pressTimer)));
+  document.addEventListener('input',e=>{if(e.target.matches('.vq-msg-music input[type="range"]')){const box=e.target.closest('.vq-msg-music'),audio=box&&box.querySelector('audio');if(audio&&audio.duration)e.target.value=String(Math.min(100,Math.max(0,audio.currentTime/audio.duration*100)));}});
+  document.addEventListener('change',e=>{if(e.target.matches('.vq-msg-music input[type="range"]')){const box=e.target.closest('.vq-msg-music'),audio=box&&box.querySelector('audio');if(audio&&audio.duration)audio.currentTime=audio.duration*(Number(e.target.value)/100);}});
+  document.addEventListener('timeupdate',e=>{const audio=e.target;if(!(audio instanceof HTMLAudioElement)||!audio.closest('.vq-msg-music'))return;const box=audio.closest('.vq-msg-music'),range=box.querySelector('input[type="range"]'),time=box.querySelector('small'),button=box.querySelector('button');if(range&&audio.duration)range.value=String(audio.currentTime/audio.duration*100);if(time){const n=Math.floor(audio.currentTime||0);time.textContent=Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}if(button)button.textContent=audio.paused?'▶':'Ⅱ';});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden && activeConversation && activePeer)scheduleThreadRefresh();});
   window.addEventListener('vantoqe:realtime-updated',event=>{
     const tables=event&&event.detail&&event.detail.tables||[];
