@@ -2813,7 +2813,7 @@ function scheduleCloudSave(){if(!cloudUser)return;clearTimeout(cloudTimer);cloud
 sb?.auth.onAuthStateChange((event,session)=>{
  if(session?.user?.id&&session.refresh_token)rememberDeviceSession(session.user.id,session.refresh_token);
  if(event==='SIGNED_IN'&&session?.user&&!cloudUser){setTimeout(()=>finishCloudSignIn(session.user),0)}
- if(event==='SIGNED_OUT'){stopCloudPresence();cloudUser=null;setTimeout(async()=>{enterGuest();await loadPublicCloudContent();render()},0)}
+ if(event==='SIGNED_OUT'){stopCloudPresence();cloudUser=null;setTimeout(async()=>{enterGuest();await loadPublicCloudContent();startCloudRealtime(true);render()},0)}
 });
 setInterval(()=>{if(cloudUser&&S.route.name!=='accessRestricted')vantoqeCheckAccess()},45000);
 async function openLiveRoom(payload,isHost){
