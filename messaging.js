@@ -276,10 +276,12 @@
   }
 
   async function sendText() {
+    let failedBody='';
     try {
       const c=api(),input=$('#vq-msg-input'),body=(input&&input.value||'').trim();
       if(!body)return;
       if(body.length>5000)return showError('Messages must be 5,000 characters or fewer.');
+      failedBody=body;
       const payload={conversation_id:activeConversation,sender_id:c.cloudUser.id,body:body,message_type:'text',client_nonce:crypto.randomUUID()};
       if(replyTo)payload.reply_to_message_id=replyTo;
       const tempId='tmp-'+crypto.randomUUID(),conversationId=activeConversation,peerId=activePeer.id;
@@ -290,9 +292,9 @@
       if(activeConversation===conversationId){const at=thread.findIndex(x=>x.id===tempId);if(at>=0)thread[at]=q.data;paintThread();loadThread(conversationId,peerId).catch(()=>{});}
       loadInbox(true).catch(()=>{});
     } catch(err) {
-      const tempIndex=thread.findIndex(x=>String(x.id).startsWith('tmp-')&&x.body===body);
+      const tempIndex=thread.findIndex(x=>String(x.id).startsWith('tmp-')&&x.body===failedBody);
       if(tempIndex>=0)thread.splice(tempIndex,1);
-      const input=$('#vq-msg-input');if(input&&!input.value)input.value=body;
+      const input=$('#vq-msg-input');if(input&&!input.value)input.value=failedBody;
       paintThread();
       console.warn('Message send failed',err && err.message);
       showError('Your message was not sent. Please check your connection and try again.');
@@ -326,7 +328,7 @@
     const c=api(),userId=c.cloudUser.id;
     const previous=reactionRows.find(r=>r.message_id===messageId&&r.user_id===userId);
     const wasSame=!!(previous&&previous.emoji===emoji);
-    const snapshot=reactionRows.slice();
+    const snapshot=reactionRows.map(r=>Object.assign({},r));
     try {
       if(wasSame)reactionRows=reactionRows.filter(r=>r!==previous);
       else if(previous)previous.emoji=emoji;
