@@ -7,7 +7,7 @@
   let recorder = null, recorderStream = null, recorderChunks = [], recording = false;
   let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [];
   let inboxFilter='All', conversationSettings=new Map(), messageSearchIds=new Set(), draftByConversation=new Map(), messageRequests=[];
-  let remotePresenceStatus='idle', remotePresenceTimer=null, typingTimer=null, lastActiveAt=null, presenceRefreshTimer=null;
+  let remotePresenceStatus='idle', remotePresenceTimer=null, typingTimer=null, lastActiveAt=null, presenceRefreshTimer=null, presenceHeartbeatTimer=null;
 
   const ctx = () => window.vantoqeMessagingContext ? window.vantoqeMessagingContext() : null;
 
@@ -446,7 +446,7 @@
       recorderChunks=[];recorder=new MediaRecorder(recorderStream);recording=true;
       recorder.ondataavailable=e=>{if(e.data&&e.data.size)recorderChunks.push(e.data);};
       recorder.onstop=async()=>{
-        broadcastPresence('idle');
+        broadcastPresence('idle');clearInterval(presenceHeartbeatTimer);presenceHeartbeatTimer=null;
         const blob=new Blob(recorderChunks,{type:recorder.mimeType||'audio/webm'});
         recorderStream&&recorderStream.getTracks().forEach(t=>t.stop());recorderStream=null;recording=false;recorder=null;
         const ext=(blob.type.split('/')[1]||'webm').split(';')[0];
@@ -454,9 +454,9 @@
         await uploadAttachment(file);
         paintThread();
       };
-      recorder.start();broadcastPresence('recording');paintThread();
+      recorder.start();broadcastPresence('recording');clearInterval(presenceHeartbeatTimer);presenceHeartbeatTimer=setInterval(()=>broadcastPresence('recording'),5000);paintThread();
     } catch(err) {
-      recording=false;broadcastPresence('idle');showError('Could not start voice recording. Check microphone permission.');
+      recording=false;broadcastPresence('idle');clearInterval(presenceHeartbeatTimer);presenceHeartbeatTimer=null;showError('Could not start voice recording. Check microphone permission.');
     }
   }
   function stopRecording(){if(recorder&&recorder.state!=='inactive')recorder.stop();}
@@ -475,7 +475,7 @@
     clearInterval(presenceRefreshTimer);presenceRefreshTimer=setInterval(()=>{if(activePeer)loadPeerLastActive(activePeer.id).catch(()=>{});},45000);
   }
   function scheduleThreadRefresh(){clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(activeConversation&&activePeer&&!loadingThread)loadThread(activeConversation,activePeer.id);},300);}
-  function stopSubscription(){const c=ctx();broadcastPresence('idle');if(realtimeChannel&&c&&c.sb)c.sb.removeChannel(realtimeChannel);realtimeChannel=null;activeConversation=null;activePeer=null;thread=[];remotePresenceStatus='idle';lastActiveAt=null;clearTimeout(remotePresenceTimer);clearTimeout(typingTimer);clearInterval(presenceRefreshTimer);}
+  function stopSubscription(){const c=ctx();broadcastPresence('idle');if(realtimeChannel&&c&&c.sb)c.sb.removeChannel(realtimeChannel);realtimeChannel=null;activeConversation=null;activePeer=null;thread=[];remotePresenceStatus='idle';lastActiveAt=null;clearTimeout(remotePresenceTimer);clearTimeout(typingTimer);clearInterval(presenceRefreshTimer);clearInterval(presenceHeartbeatTimer);presenceHeartbeatTimer=null;}
 
   function mount(route) {
     if(!route || !['messages','conversation'].includes(route.name))return;
