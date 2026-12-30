@@ -230,9 +230,6 @@
       const prev=viewer.querySelector('.vq-msg-story-prev'),next=viewer.querySelector('.vq-msg-story-next');
       prev.onclick=e=>{e.stopPropagation();if(at>0){at--;render();}};
       next.onclick=e=>{e.stopPropagation();if(at<group.stories.length-1){at++;render();}else closeStoryViewer();};
-      if(group.user.id!==(ctx()&&ctx().cloudUser&&ctx().cloudUser.id)){
-        const c=ctx();if(c&&c.sb&&c.cloudUser)c.sb.from('story_viewers').upsert({story_id:story.id,viewer_id:c.cloudUser.id,creator_id:group.user.id},{onConflict:'story_id,viewer_id'}).then(()=>{}).catch(()=>{});
-      }
     };
     viewer.addEventListener('click',e=>{if(e.target===viewer)closeStoryViewer();});
     document.body.appendChild(viewer);render();
@@ -566,7 +563,7 @@
     if(route.name==='messages'){
       stopSubscription();activePeer=null;
       const c=ctx(),userId=c&&c.cloudUser&&c.cloudUser.id;
-      if(userId&&storiesLoadedFor!==userId)loadStories().then(paintInbox);
+      if(userId){storiesLoadedFor=null;loadStories().then(paintInbox);}
       if(!inboxLoadedFor || inboxLoadedFor!==userId)loadInbox();
       paintInbox();
       return;
@@ -621,9 +618,9 @@
     clearTimeout(pressTimer);pressTimer=setTimeout(()=>openReactionPicker(bubble.dataset.id),520);
   });
   ['pointerup','pointercancel','pointerleave'].forEach(t=>document.addEventListener(t,()=>clearTimeout(pressTimer)));
-  document.addEventListener('input',e=>{if(e.target.matches('.vq-msg-music input[type="range"]')){const box=e.target.closest('.vq-msg-music'),audio=box&&box.querySelector('audio');if(audio&&audio.duration)e.target.value=String(Math.min(100,Math.max(0,audio.currentTime/audio.duration*100)));}});
+  document.addEventListener('input',e=>{if(e.target.matches('.vq-msg-music input[type="range"]')){const box=e.target.closest('.vq-msg-music'),audio=box&&box.querySelector('audio');if(audio&&audio.duration)audio.currentTime=audio.duration*(Number(e.target.value)/100);}});
   document.addEventListener('change',e=>{if(e.target.matches('.vq-msg-music input[type="range"]')){const box=e.target.closest('.vq-msg-music'),audio=box&&box.querySelector('audio');if(audio&&audio.duration)audio.currentTime=audio.duration*(Number(e.target.value)/100);}});
-  document.addEventListener('timeupdate',e=>{const audio=e.target;if(!(audio instanceof HTMLAudioElement)||!audio.closest('.vq-msg-music'))return;const box=audio.closest('.vq-msg-music'),range=box.querySelector('input[type="range"]'),time=box.querySelector('small'),button=box.querySelector('button');if(range&&audio.duration)range.value=String(audio.currentTime/audio.duration*100);if(time){const n=Math.floor(audio.currentTime||0);time.textContent=Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}if(button)button.textContent=audio.paused?'▶':'Ⅱ';});
+  document.addEventListener('timeupdate',e=>{const audio=e.target;if(!(audio instanceof HTMLAudioElement)||!audio.closest('.vq-msg-music'))return;const box=audio.closest('.vq-msg-music'),range=box.querySelector('input[type="range"]'),time=box.querySelector('small'),button=box.querySelector('button');if(range&&audio.duration)range.value=String(audio.currentTime/audio.duration*100);if(time){const n=Math.floor(audio.currentTime||0);time.textContent=Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}if(button)button.textContent=audio.paused?'▶':'Ⅱ';},true);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden && activeConversation && activePeer)scheduleThreadRefresh();});
   window.addEventListener('vantoqe:realtime-updated',event=>{
     const tables=event&&event.detail&&event.detail.tables||[];
