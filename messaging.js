@@ -113,7 +113,7 @@
     if(!m)return 'Start a conversation';
     if(m.message_type==='image')return 'Photo';
     if(m.message_type==='video')return 'Video';
-    if(m.message_type==='audio')return 'Voice message';
+    if(m.message_type==='audio')return 'Voice message';\n    if(m.message_type==='file')return m.body||'File';
     if(m.message_type==='collaboration')return 'Collaboration request';
     return m.body || 'Message';
   }
@@ -265,6 +265,8 @@
     if(m.message_type==='image' && url)return '<a href="'+esc(url)+'" target="_blank" rel="noopener"><img class="vq-msg-media" src="'+esc(url)+'" alt="Shared photo" loading="lazy" decoding="async"></a>';
     if(m.message_type==='video' && url)return '<video class="vq-msg-media" src="'+esc(url)+'" controls playsinline preload="metadata"></video>';
     if(m.message_type==='audio' && url)return '<audio class="vq-msg-audio" src="'+esc(url)+'" controls preload="metadata"></audio>';
+    if(m.message_type==='file' && url)return '<a class="vq-msg-file-link" href="'+esc(url)+'" target="_blank" rel="noopener" download>'+esc(m.body||'Download file')+'</a>';
+    if((m.message_type==='image'||m.message_type==='video'||m.message_type==='audio')&&!url)return '<span class="vq-msg-attachment-label">Loading attachment…</span>';
     if(m.message_type==='collaboration')return '<span class="vq-msg-attachment-label">Collaboration request</span><p>'+esc(m.body||'A collaboration request was shared.')+'</p>';
     return '<p>'+esc(m.body||'')+'</p>';
   }
@@ -304,15 +306,15 @@
         '</div>'+
         (replyTo?'<div class="vq-msg-replying"><span>Replying to a message</span><button type="button" data-vqmsg="cancel-reply">×</button></div>':'')+
         '<div class="vq-msg-composer"><button type="button" class="vq-msg-attach" data-vqmsg="attach" aria-label="Attach media">＋</button>'+
-          '<textarea id="vq-msg-input" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea>'+
+          '<textarea id="vq-msg-input" rows="1" placeholder="Write a message…" aria-label="Write a message">'+esc(draftByConversation.get(activeConversation)||'')+'</textarea>'+
           '<button type="button" class="vq-msg-send" data-vqmsg="send" aria-label="Send message">'+msgIcon('send')+'</button>'+
           '<button type="button" class="vq-msg-voice" data-vqmsg="'+(recording?'stop-record':'record')+'" aria-label="'+(recording?'Stop voice recording':'Record voice message')+'">'+(recording?'■':'🎙')+'</button>'+
-          '<input id="vq-msg-file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/webm,audio/ogg" hidden>'+
+          '<input id="vq-msg-file" type="file" accept="image/*,video/*,audio/*,*/*" hidden>'+
         '</div>'+
       '</section>';
     const sc=$('#vq-msg-thread');if(sc)sc.scrollTop=sc.scrollHeight;
     const input=$('#vq-msg-input');if(input)input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText();}});
-    const file=$('#vq-msg-file');if(file)file.addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)uploadAttachment(f);});
+    const file=$('#vq-msg-file');if(file)file.addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)uploadAttachment(f);});\n    if(input)input.addEventListener('input',()=>{draftByConversation.set(activeConversation,input.value);});
   }
 
   async function sendText() {
@@ -326,7 +328,7 @@
       if(replyTo)payload.reply_to_message_id=replyTo;
       const tempId='tmp-'+crypto.randomUUID(),conversationId=activeConversation,peerId=activePeer.id;
       const optimistic={id:tempId,conversation_id:conversationId,sender_id:c.cloudUser.id,body,message_type:'text',created_at:new Date().toISOString()};
-      thread.push(optimistic);replyTo=null;input.value='';paintThread();
+      thread.push(optimistic);replyTo=null;input.value='';draftByConversation.delete(conversationId);paintThread();
       const q=await c.sb.from('messages').insert(payload).select().single();
       if(q.error)throw q.error;
       if(activeConversation===conversationId){const at=thread.findIndex(x=>x.id===tempId);if(at>=0)thread[at]=q.data;paintThread();loadThread(conversationId,peerId).catch(()=>{});}
