@@ -2401,7 +2401,42 @@ function openModal(html){
   const f=$('#modal input:not([type=file]),#modal textarea,#modal select');if(f)f.focus({preventScroll:true});
 }
 function closeModal(){$('#modal').classList.remove('on','story-mode','live-fullscreen');$('#modal').innerHTML='';document.body.style.overflow='';S.file=null;S.fileUrl=null}
-let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800)}
+
+function vantoqeExplainError(error,fallback='Something went wrong. Please try again.'){
+ const raw=typeof error==='string'?error:String(error?.message||error?.error_description||error?.error||'');
+ const code=String(error?.code||error?.status||error?.statusCode||'').toUpperCase();
+ const s=(raw+' '+code).toLowerCase();
+ if(/profile (does not|doesn't|could not) exist|profile not found/.test(s))return "Profile doesn't exist.";
+ if(/invalid login credentials|wrong password|invalid password/.test(s))return 'Wrong password.';
+ if(/user.*already.*(registered|exists)|already registered|duplicate key|23505|username.*taken/.test(s))return 'That username or account is already in use. Try another one.';
+ if(/invalid.*email|email.*invalid|email_address_invalid/.test(s))return 'Enter a valid email address.';
+ if(/jwt expired|refresh token|session.*expired|401|unauthorized/.test(s))return 'Your session has expired. Please sign in again.';
+ if(/too many requests|rate limit|429/.test(s))return 'Too many attempts. Please wait a little and try again.';
+ if(/failed to fetch|networkerror|network request failed|load failed|offline|err_internet_disconnected|timeout|timed out/.test(s))return 'You appear to be offline. Check your connection and try again.';
+ if(/permission denied|row-level security|row level security|not authorized|forbidden|42501|403/.test(s))return "You don't have permission to do that.";
+ if(/not found|no rows|pgrst116|404/.test(s))return 'The item could not be found. It may have been removed.';
+ if(/payload too large|file too large|file size|entity too large/.test(s))return 'This file is too large. Choose a smaller file and try again.';
+ if(/storage|bucket|object.*not found/.test(s))return 'Your file could not be uploaded or opened. Please try again.';
+ if(/23503|foreign key/.test(s))return 'This item is still being used elsewhere and cannot be changed yet.';
+ if(/23502|not-null constraint/.test(s))return 'Please complete all required fields.';
+ if(/invalid input syntax|22p02|400 bad request/.test(s))return 'Some of the information is invalid. Check it and try again.';
+ if(/500|502|503|504|internal server|edge function|functionshttp|service unavailable/.test(s))return 'Vantoqe is having a temporary problem. Please try again shortly.';
+ if(!raw)return fallback;
+ // Never show database, HTTP, SQL, stack trace, or provider implementation details.
+ if(/postgres|postgrest|supabase|sqlstate|exception|stack| at .*\(|\.ts:\d+|\.js:\d+|http\s*\d{3}|\bselect\b|\binsert\b|\bupdate\b|\bdelete\b|constraint|column .* does not exist/i.test(raw))return fallback;
+ return raw.length>150?fallback:raw;
+}
+function vantoqeCleanErrorText(value){
+ const text=String(value??'');
+ if(!/postgres|postgrest|supabase|sqlstate|exception|stack| at .*\(|\.ts:\d+|\.js:\d+|http\s*\d{3}|\bselect\b|\binsert\b|\bupdate\b|\bdelete\b|constraint|column .* does not exist|failed to fetch|networkerror|row-level security|permission denied|pgrst\d+|\b235\d{2}\b/i.test(text))return text;
+ const prefix=text.match(/^(Could not [^:]+|Unable to [^:]+|Your [^:]+ could not [^:]+):/i)?.[0];
+ return prefix ? prefix.replace(/:$/,'')+'. Please try again.' : vantoqeExplainError(text);
+}
+window.vantoqeExplainError=vantoqeExplainError;
+window.addEventListener('error',event=>{console.error('[Vantoqe error]',event.error||event.message);if(!event.defaultPrevented)toast('Something went wrong. Please reload Vantoqe and try again.')});
+window.addEventListener('unhandledrejection',event=>{console.error('[Vantoqe async error]',event.reason);toast(vantoqeExplainError(event.reason,'That action could not be completed. Please try again.'))});
+
+let tt;function toast(m){const t=$('#toast');t.textContent=vantoqeCleanErrorText(m);t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)}
 const drop=(prev)=>`<label class="drop" for="file"><div id="prev" style="width:100%;display:grid;justify-items:center;gap:6px">${prev?`<img src="${prev}" alt="Preview of your upload">`:`<div class="ico">${ic('image',30)}</div><b>Choose an image</b>`}</div><input id="file" type="file" accept="image/jpeg,image/png,image/webp"></label>`;
 const catOpts=(sel)=>CATS.map(c=>`<option ${c===sel?'selected':''}>${esc(c)}</option>`).join('');
 
