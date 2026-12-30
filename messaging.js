@@ -137,7 +137,7 @@
     root.innerHTML =
       '<section class="vq-msg-inbox">'+
         '<header class="vq-msg-inbox-head"><div><h1>Messages</h1></div>'+
-        '<button class="vq-msg-icon-button" type="button" data-vqmsg="refresh" aria-label="Refresh messages">'+msgIcon('refresh')+</button></header>'+
+        '<button class="vq-msg-icon-button" type="button" data-vqmsg="refresh" aria-label="Refresh messages">'+msgIcon('refresh')+'</button></header>'+
         '<label class="vq-msg-search"><span aria-hidden="true">⌕</span><input id="vq-msg-search" type="search" placeholder="Search people you follow" value="'+esc(searchText)+'" autocomplete="off"></label>'+
         '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div>'+
         '<div class="vq-msg-list" aria-label="People you follow">'+
@@ -240,10 +240,10 @@
     const c=ctx(),me=c.cloudUser.id,peerOnline=online(activePeer.id);
     root.innerHTML =
       '<section class="vq-msg-conversation">'+
-        '<header class="vq-msg-chat-head"><button type="button" class="vq-msg-back" data-vqmsg="back" aria-label="Back to inbox">'+msgIcon('back',22)+</button>'+
+        '<header class="vq-msg-chat-head"><button type="button" class="vq-msg-back" data-vqmsg="back" aria-label="Back to inbox">'+msgIcon('back',22)+'</button>'+
           '<button type="button" class="vq-msg-peer" data-vqmsg="profile">'+avatar(activePeer,42)+'<span><b>'+esc(activePeer.display_name||activePeer.username)+'</b><small>'+(peerOnline?'<i class="vq-msg-online-dot"></i> Active now':'@'+esc(activePeer.username))+'</small></span></button>'+
-          '<button type="button" class="vq-msg-icon-button vq-msg-saved-toggle '+(showPinnedOnly?'active':'')+'" data-vqmsg="toggle-saved" aria-label="'+(showPinnedOnly?'Show all messages':'View saved messages')+'" title="Saved messages">'+msgIcon('bookmark')+</button>'+
-          '<button type="button" class="vq-msg-icon-button" data-vqmsg="refresh-thread" aria-label="Refresh conversation">'+msgIcon('more')+</button></header>'+ 
+          '<button type="button" class="vq-msg-icon-button vq-msg-saved-toggle '+(showPinnedOnly?'active':'')+'" data-vqmsg="toggle-saved" aria-label="'+(showPinnedOnly?'Show all messages':'View saved messages')+'" title="Saved messages">'+msgIcon('bookmark')+'</button>'+
+          '<button type="button" class="vq-msg-icon-button" data-vqmsg="refresh-thread" aria-label="Refresh conversation">'+msgIcon('more')+'</button></header>'+ 
         '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div>'+
         '<div class="vq-msg-thread" id="vq-msg-thread">'+
           ((showPinnedOnly?thread.filter(m=>pinnedRows.some(p=>p.message_id===m.id)):thread).length?(showPinnedOnly?thread.filter(m=>pinnedRows.some(p=>p.message_id===m.id)):thread).map(m=>{
@@ -270,7 +270,7 @@
         (replyTo?'<div class="vq-msg-replying"><span>Replying to a message</span><button type="button" data-vqmsg="cancel-reply">×</button></div>':'')+
         '<div class="vq-msg-composer"><button type="button" class="vq-msg-attach" data-vqmsg="attach" aria-label="Attach media">＋</button>'+
           '<textarea id="vq-msg-input" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea>'+
-          '<button type="button" class="vq-msg-send" data-vqmsg="send" aria-label="Send message">'+msgIcon('send')+</button>'+
+          '<button type="button" class="vq-msg-send" data-vqmsg="send" aria-label="Send message">'+msgIcon('send')+'</button>'+
           '<button type="button" class="vq-msg-voice" data-vqmsg="'+(recording?'stop-record':'record')+'" aria-label="'+(recording?'Stop voice recording':'Record voice message')+'">'+(recording?'■':'🎙')+'</button>'+
           '<input id="vq-msg-file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/webm,audio/ogg" hidden>'+
         '</div>'+
