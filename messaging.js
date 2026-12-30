@@ -48,7 +48,22 @@
     '.vq-msg-action-reactions{display:flex;justify-content:space-around;gap:8px;padding:14px 2px 4px}'+
     '.vq-msg-action-reactions button{width:42px;height:42px;border:0;border-radius:50%;background:#f5eee8;font-size:22px}'+
     '.vq-msg-fullscreen{position:fixed;inset:0;z-index:100001;background:#08070b;display:grid;place-items:center}'+
-    '.vq-msg-fullscreen img{max-width:100%;max-height:100%;object-fit:contain}';
+    '.vq-msg-fullscreen img{max-width:100%;max-height:100%;object-fit:contain}'+
+    'body.vq-msg-chat-open{overflow:hidden!important}'+
+    'body.vq-msg-chat-open #top,body.vq-msg-chat-open #nav{display:none!important}'+
+    'body.vq-msg-chat-open #app,body.vq-msg-chat-open #view{position:relative!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important}'+
+    'body.vq-msg-chat-open #view{height:100dvh!important;min-height:100dvh!important;overflow:hidden!important}'+
+    'body.vq-msg-chat-open #vq-message-root{position:fixed!important;inset:0!important;z-index:90!important;width:100vw!important;height:100dvh!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#fff!important}'+
+    'body.vq-msg-chat-open .vq-msg-conversation{position:absolute!important;inset:0!important;display:flex!important;flex-direction:column!important;width:100%!important;max-width:none!important;height:100%!important;min-height:0!important;margin:0!important;border:0!important;overflow:hidden!important;background:#fff!important}'+
+    'body.vq-msg-chat-open .vq-msg-chat-head{flex:0 0 calc(62px + env(safe-area-inset-top,0px))!important;height:calc(62px + env(safe-area-inset-top,0px))!important;padding:env(safe-area-inset-top,0px) 14px 0!important;box-sizing:border-box!important}'+
+    'body.vq-msg-chat-open .vq-msg-thread{flex:1 1 0!important;min-height:0!important;height:auto!important;overflow-y:auto!important;padding:16px 14px 18px!important;-webkit-overflow-scrolling:touch!important}'+
+    'body.vq-msg-chat-open .vq-msg-composer{position:relative!important;z-index:2!important;display:flex!important;flex:0 0 auto!important;align-items:flex-end!important;gap:8px!important;width:100%!important;box-sizing:border-box!important;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px))!important;background:#fff!important;border-top:1px solid #dedbe5!important;box-shadow:0 -4px 14px rgba(34,28,48,.06)!important}'+
+    'body.vq-msg-chat-open .vq-msg-composer textarea{display:block!important;flex:1 1 auto!important;min-width:0!important;min-height:46px!important;max-height:120px!important;box-sizing:border-box!important;border:1.5px solid #b9b1ca!important;border-radius:16px!important;background:#f4f2f8!important;color:#24202d!important;padding:12px 14px!important;font-size:16px!important;line-height:1.35!important;opacity:1!important;outline:none!important}'+
+    'body.vq-msg-chat-open .vq-msg-composer textarea::placeholder{color:#777181!important;opacity:1!important}'+
+    'body.vq-msg-chat-open .vq-msg-composer textarea:focus{border-color:#7658b9!important;box-shadow:0 0 0 3px rgba(118,88,185,.14)!important}'+
+    'body.vq-msg-chat-open .vq-msg-attach,body.vq-msg-chat-open .vq-msg-voice,body.vq-msg-chat-open .vq-msg-send{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important}'+
+    'body.vq-msg-chat-open .vq-msg-replying{flex:0 0 auto!important}'+
+    '@media(min-width:700px){body.vq-msg-chat-open #vq-message-root{inset:0!important}body.vq-msg-chat-open .vq-msg-conversation{max-width:none!important}}';
   if(!document.querySelector('style[data-vantoqe-message-enhancements]'))document.head.appendChild(style);
 
   const $ = (s, root=document) => root.querySelector(s);
@@ -614,7 +629,9 @@
   function stopSubscription(){const c=ctx();broadcastPresence('idle');if(realtimeChannel&&c&&c.sb)c.sb.removeChannel(realtimeChannel);realtimeChannel=null;activeConversation=null;activePeer=null;thread=[];remotePresenceStatus='idle';lastActiveAt=null;clearTimeout(remotePresenceTimer);clearTimeout(typingTimer);clearInterval(presenceRefreshTimer);clearInterval(presenceHeartbeatTimer);presenceHeartbeatTimer=null;}
 
   function mount(route) {
-    if(!route || !['messages','conversation'].includes(route.name))return;
+    if(!route)return;
+    document.body.classList.toggle('vq-msg-chat-open',route.name==='conversation');
+    if(!['messages','conversation'].includes(route.name))return;
     if(route.name==='messages'){
       stopSubscription();activePeer=null;
       const c=ctx(),userId=c&&c.cloudUser&&c.cloudUser.id;
