@@ -2850,6 +2850,27 @@ async function openLiveRoom(payload,isHost){
  liveChannel=sb.channel('live-reactions-'+liveStreamId).on('postgres_changes',{event:'INSERT',schema:'public',table:'live_reactions',filter:'stream_id=eq.'+liveStreamId},payload=>appendReaction(payload.new)).subscribe((status,error)=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Live reaction updates unavailable:',error?.message||status)});
  }
 }
+async function vantoqeAuthErrorMessage(invokeError,data,action){
+ let message=String(data?.error||data?.message||data?.msg||'').trim();
+ let status=Number(invokeError?.context?.status||invokeError?.status||data?.status||0);
+ try{
+  const response=invokeError?.context;
+  if(response&&typeof response.clone==='function'){
+   const raw=await response.clone().text();
+   if(raw){try{const parsed=JSON.parse(raw);message=String(parsed?.error||parsed?.message||parsed?.msg||message);status=status||Number(parsed?.status||0)}catch(_){}}
+  }
+ }catch(_){}
+ const value=(message+' '+String(invokeError?.message||'')).toLowerCase();
+ if(/profile (does not|doesn't) exist|profile not found|user not found/.test(value)||status===404)return "Profile doesn't exist.";
+ if(/wrong password|invalid login credentials|invalid password|incorrect password/.test(value)||status===401)return 'Wrong password.';
+ if(/already taken|already registered|already exists|duplicate key|username.*in use|email.*in use/.test(value)||status===409||status===422&&action==='signup')return 'Account already exists. Try another username.';
+ if(/invalid.*email|email.*invalid/.test(value))return 'Enter a valid email address.';
+ if(/too many requests|rate limit/.test(value)||status===429)return 'Too many attempts. Please wait a little and try again.';
+ if(/failed to fetch|network|offline|timeout|timed out/.test(value))return 'Connection problem. Check your internet and try again.';
+ if(status>=500||/edge function|non-2xx|http error|internal server|exception|supabase|postgrest|sqlstate|postgres/.test(value))return 'Vantoqe is temporarily unavailable. Please try again shortly.';
+ if(message&&message.length<100&&!/\\b(?:http|error code|status code|2xx|4xx|5xx)\\b/i.test(message))return message;
+ return action==='signup'?'Account creation could not be completed. Please try again.':'Login could not be completed. Please try again.';
+}
 const ACT={
  profileMenu(d){
   const handle=String(d.id||'');if(!handle||handle===ME.h)return;
@@ -3977,34 +3998,20 @@ editTurn(d){
   try{
    const {data,error:invokeError}=await sb.functions.invoke('vantoqe-auth',{body:{action:'login',username:u,password:pw,device_id:vantoqeDeviceId(),device_name:vantoqeDeviceLabel()}});
    if(invokeError||!data?.session?.access_token||!data?.session?.refresh_token){
-    let message=data?.error||data?.message||'';
-    let status=invokeError?.context?.status||invokeError?.status||0;
-    let raw='';
-    try{
-     const response=invokeError?.context;
-     if(response&&typeof response.clone==='function'){
-      raw=await response.clone().text();
-      if(raw){
-       try{const parsed=JSON.parse(raw);message=parsed?.error||parsed?.message||parsed?.msg||message}catch(e){message=raw}
-      }
-     }
-    }catch(e){}
-     if(!message||/edge function returned a non-2xx status code/i.test(message))message='Sign-in could not be completed. Please try again.';
-     message=message.replace(/\\s*\\(HTTP\\s+\\d{3}[^)]*\\)/gi,'').trim();
-     e.textContent=message;
-    if(button){button.disabled=false;button.textContent='Sign in'}
+    e.textContent=await vantoqeAuthErrorMessage(invokeError,data,'login');
+    if(button){button.disabled=false;button.textContent='Log in'}
     return;
    }
    const {data:sessionData,error:sessionError}=await sb.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});
    if(sessionError){
-    e.textContent=sessionError.message||'The credentials were accepted, but the session could not be started.';
-    if(button){button.disabled=false;button.textContent='Sign in'}
+    e.textContent=await vantoqeAuthErrorMessage(sessionError,null,'login');
+    if(button){button.disabled=false;button.textContent='Log in'}
     return;
    }
    await finishCloudSignIn(sessionData.user||data.user);
   }catch(err){
-   e.textContent=err?.message||'Sign-in request failed before the server returned a response. Check your connection and try again.';
-   if(button){button.disabled=false;button.textContent='Sign in'}
+   e.textContent=await vantoqeAuthErrorMessage(err,null,'login');
+   if(button){button.disabled=false;button.textContent='Log in'}
   }
  },
  async signUp(){
@@ -4013,10 +4020,18 @@ editTurn(d){
   if(!/^[a-z0-9_]{3,30}$/.test(u)){e.textContent='Usernames are 3 to 30 letters, numbers or underscores.';return}
   if(!pw||pw.length<8){e.textContent='Choose a password of at least 8 characters.';return}
   if(!sb){e.textContent='Authentication is unavailable. Please reload and try again.';return}
-  const {data,error}=await sb.functions.invoke('vantoqe-auth',{body:{action:'signup',username:u,password:pw,display_name:n}});
-  if(error||!data?.session?.access_token||!data?.session?.refresh_token){e.textContent=data?.error||error?.message||'Account creation could not be completed. Please try again.';return}
-  const {data:sessionData,error:sessionError}=await sb.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});
-  if(sessionError){e.textContent='Your account was created, but login could not be completed. Please log in with your username and password.';return}
+  const button=$('#modal [data-act="signUp"], [data-act="signUp"]');
+  if(button){button.disabled=true;button.textContent='Creating account…'}
+  try{
+   const {data,error}=await sb.functions.invoke('vantoqe-auth',{body:{action:'signup',username:u,password:pw,display_name:n}});
+   if(error||!data?.session?.access_token||!data?.session?.refresh_token){e.textContent=await vantoqeAuthErrorMessage(error,data,'signup');if(button){button.disabled=false;button.textContent='Create account'}return}
+   const {data:sessionData,error:sessionError}=await sb.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});
+   if(sessionError){e.textContent=await vantoqeAuthErrorMessage(sessionError,null,'signup');if(button){button.disabled=false;button.textContent='Create account'}return}
+   await finishCloudSignIn(sessionData.user||data.user,{username:u,display_name:n});
+  }catch(err){
+   e.textContent=await vantoqeAuthErrorMessage(err,null,'signup');
+   if(button){button.disabled=false;button.textContent='Create account'}
+  }
   await finishCloudSignIn(sessionData.user||data.user,{username:u,display_name:n});
  },
  async logout(){
