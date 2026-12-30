@@ -2142,12 +2142,11 @@ function noteText(n){
 function noteCard(n){
  const k=noteKind(n),q=n.from&&person(n.from),ago=n.ago==='now'?'Just now':(n.ago||'Recently')+' ago';
  const isFollow=n.notificationType==='follow_request';
- const actor=q?'<button class="activity-actor" data-act="creator" data-id="'+esc(q.h)+'" aria-label="Open @'+esc(q.h)+' profile">'+avatar(q,46)+'<span><b>'+esc(q.n||q.h)+'</b><small>@'+esc(q.h)+'</small></span></button>':'<span class="activity-kind-icon">'+ic(k.i,22)+'</span>';
- const title=isFollow?'Follow request':k.g==='likes'?'New like':k.g==='comments'?'New comment':k.g==='follows'?'New follower':k.g==='calls'?'Open call':'Vantoqe update';
+ const actor=q?'<button class="activity-actor" data-act="creator" data-id="'+esc(q.h)+'" aria-label="Open @'+esc(q.h)+' profile">'+avatar(q,44)+'</button>':'<span class="activity-kind-icon">'+ic(k.i,22)+'</span>';
  const description=isFollow?(q?'<b>@'+esc(q.h)+'</b> requested to follow you.':'Someone requested to follow you.'):noteText(n);
  const actions=isFollow&&n.pending?'<div class="activity-item-actions"><button class="activity-approve" data-act="vantoqeDecideActivityFollowRequest" data-id="'+esc(n.targetId||'')+'" data-note="'+esc(n.notificationId||'')+'" data-accept="true">Approve</button><button class="activity-decline" data-act="vantoqeDecideActivityFollowRequest" data-id="'+esc(n.targetId||'')+'" data-note="'+esc(n.notificationId||'')+'" data-accept="false">Decline</button></div>':'';
  const remove=!n.synthetic?'<button class="activity-dismiss" data-act="deleteActivityNotification" data-id="'+esc(n.id)+'" aria-label="Dismiss notification">'+ic('x',16)+'</button>':'';
- return '<article class="activity-item '+(n.unread?'is-unread':'')+(isFollow?' is-request':'')+'"><div class="activity-item-top">'+actor+'<button class="activity-item-copy" data-act="goNote" data-id="'+esc(n.id)+'"><b>'+title+'</b><span>'+description+'</span><small>'+ago+(n.status?' · '+esc(n.status):'')+'</small></button>'+remove+'</div>'+actions+'</article>';
+ return '<article class="activity-item '+(n.unread?'is-unread':'')+(isFollow?' is-request':'')+'"><div class="activity-item-top">'+actor+'<button class="activity-item-copy" data-act="goNote" data-id="'+esc(n.id)+'"><span>'+description+'</span><small>'+ago+'</small></button>'+(n.unread?'<span class="activity-unread-dot" aria-label="Unread"></span>':'')+remove+'</div>'+actions+'</article>';
 }
 /* the Edit hub: everything you've posted, with edit, delete and add */
 function studioItems(){
@@ -2194,10 +2193,10 @@ function vActivity(){
  const other=list.filter(n=>noteKind(n).g!=='requests');
  const fresh=other.filter(n=>n.unread),earlier=other.filter(n=>!n.unread);
  const chips=filters.map(([id,label])=>'<button class="activity-filter '+(f===id?'active':'')+'" data-act="actFilter" data-id="'+id+'" aria-pressed="'+(f===id)+'">'+label+'</button>').join('');
- const section=(label,rows)=>rows.length?'<section class="activity-section"><div class="activity-section-head"><h2>'+label+'</h2><span>'+rows.length+'</span></div>'+rows.map(noteCard).join('')+'</section>':'';
- let body=section('Follow requests',requests)+section('New',fresh)+section(earlier.length?(fresh.length?'Earlier':'All activity'):'',earlier);
- if(!list.length)body='<div class="activity-empty"><span class="activity-empty-icon">'+ic('bell',28)+'</span><h3>'+(f==='all'?'Your activity will appear here':'Nothing here yet')+'</h3><p>'+(f==='all'?'Real follows, likes, comments, collaboration requests and other Vantoqe updates will appear here.':'There are no notifications in this category yet.')+'</p></div>';
- return '<section class="activity-screen"><header class="activity-head"><div><h1>Activity</h1><p>'+(u?u+' unread':'Your latest updates')+'</p></div>'+(u?'<button class="activity-mark-read" data-act="markAllActivityRead">Mark all as read</button>':'')+'</header><div class="activity-filters" role="group" aria-label="Filter activity">'+chips+'</div><div class="activity-list">'+body+'</div></section>';
+ const section=(label,rows,kind)=>rows.length?'<section class="activity-section '+(kind||'')+'"><h2>'+label+'</h2>'+rows.map(noteCard).join('')+'</section>':'';
+ let body=section('Follow requests',requests,'activity-requests')+section('New',fresh)+section(earlier.length?(fresh.length?'Earlier':'All activity'):'',earlier);
+ if(!list.length)body='<div class="activity-empty"><h3>'+(f==='all'?'Nothing here yet':'Nothing here yet')+'</h3><p>'+(f==='all'?'Your activity will appear here. Post a piece and reactions will show up here.':'There are no notifications in this category yet.')+'</p></div>';
+ return '<section class="activity-screen"><header class="activity-head"><div><h1>Activity</h1><p>'+(u?u+' unread':'All caught up')+'</p></div><button class="activity-mark-read" data-act="markAllActivityRead">Mark all as read</button></header><div class="activity-filters" role="group" aria-label="Filter activity">'+chips+'</div><div class="activity-list">'+body+'</div></section>';
 }
 function vNotificationSettings(){
  const rows=[
@@ -5372,85 +5371,83 @@ window.addEventListener('pagehide',()=>{if(shortRecorder&&shortRecorder.state!==
 <script src="messaging.js"></script>
 
 <style id="vantoqe-new-activity-messaging-design">
-/* Activity tab — production data is rendered from Supabase notifications and follow_requests. */
-.activity-screen{max-width:760px;margin:0 auto;padding:22px 16px calc(112px + env(safe-area-inset-bottom));color:var(--ink);font-family:var(--sans,system-ui,sans-serif)}
-.activity-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin:8px 0 12px}
-.activity-head h1{font-family:var(--serif,Georgia,serif);font-size:clamp(32px,7vw,40px);line-height:1.1;margin:0;color:var(--ink)}
-.activity-head p{margin:7px 0 0;color:var(--mut);font-size:13px}
-.activity-mark-read{border:0;background:transparent;color:var(--coral);padding:8px 0;font-size:12px;font-weight:750;white-space:nowrap}
-.activity-filters{display:flex;gap:8px;overflow-x:auto;padding:12px 0 17px;scrollbar-width:none}
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,700&display=swap');
+/* Activity: reproduce the supplied compact, flat notification layout. */
+.activity-screen{width:100%;max-width:520px;margin:0 auto;padding:20px 18px calc(110px + env(safe-area-inset-bottom));background:#f8f4ee;color:#2a2040;font:15px/1.4 'DM Sans',system-ui,sans-serif}
+.activity-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 2px}
+.activity-head h1{font:700 38px/1.12 'Fraunces',Georgia,serif;letter-spacing:0;margin:0;color:#2a2040}
+.activity-head p{font-size:13px;color:#746b8a;margin:5px 0 0}
+.activity-mark-read{border:0;background:transparent;color:#d9472f;padding:6px 0;font:700 13px 'DM Sans',sans-serif;white-space:nowrap}
+.activity-filters{display:flex;gap:8px;overflow-x:auto;padding:10px 0;scrollbar-width:none}
 .activity-filters::-webkit-scrollbar{display:none}
-.activity-filter{flex:none;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);padding:9px 15px;font-size:12px;font-weight:700}
-.activity-filter.active{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-.activity-list{display:grid;gap:12px}
-.activity-section{display:grid;gap:8px}
-.activity-section-head{display:flex;align-items:center;justify-content:space-between;padding:8px 2px 2px}
-.activity-section-head h2{font-family:var(--serif,Georgia,serif);font-size:20px;margin:0;color:var(--ink)}
-.activity-section-head span{font-size:11px;color:var(--mut);font-weight:700}
-.activity-item{position:relative;border:1px solid var(--line);border-radius:20px;background:var(--card);padding:13px 14px;box-shadow:0 2px 10px rgba(42,32,69,.035)}
-.activity-item.is-unread{border-color:color-mix(in srgb,var(--coral) 35%,var(--line));background:color-mix(in srgb,var(--card) 90%,var(--soft))}
-.activity-item-top{display:flex;align-items:center;gap:11px;min-width:0}
-.activity-actor{display:flex;align-items:center;gap:9px;min-width:0;flex:0 0 auto;max-width:46%;border:0;background:transparent;padding:0;color:var(--ink);text-align:left}
-.activity-actor .av{flex:none}
-.activity-actor>span:last-child{display:grid;gap:2px;min-width:0}
-.activity-actor b{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.activity-actor small{font-size:10px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.activity-kind-icon{width:46px;height:46px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--coral)}
-.activity-item-copy{flex:1;min-width:0;display:grid;gap:4px;border:0;background:transparent;padding:0;color:var(--ink);text-align:left}
-.activity-item-copy>b{font-size:12px}
-.activity-item-copy>span{font-size:13px;line-height:1.4;overflow-wrap:anywhere}
-.activity-item-copy>small{font-size:10px;color:var(--mut)}
-.activity-dismiss{flex:none;border:0;background:transparent;color:var(--mut);padding:5px}
-.activity-item-actions{display:flex;gap:8px;margin:11px 0 0 56px}
-.activity-approve,.activity-decline{border-radius:999px;padding:8px 16px;font-size:12px;font-weight:750}
-.activity-approve{border:1px solid var(--coral);background:var(--coral);color:#fff}
-.activity-decline{border:1px solid var(--line);background:transparent;color:var(--ink)}
-.activity-empty{border:1px dashed var(--line);border-radius:22px;background:var(--card);padding:34px 22px;text-align:center;color:var(--mut)}
-.activity-empty-icon{width:54px;height:54px;margin:0 auto 13px;border-radius:18px;background:var(--soft);color:var(--coral);display:grid;place-items:center}
-.activity-empty h3{margin:0 0 7px;color:var(--ink);font-family:var(--serif,Georgia,serif);font-size:21px}
-.activity-empty p{margin:0 auto;max-width:340px;font-size:13px;line-height:1.55}
-@media(min-width:760px){.activity-screen{padding:30px 22px 70px}.activity-item{padding:15px 17px}.activity-item-copy>span{font-size:14px}}
-/* Messages tab — same cream, plum and coral visual language as the supplied design,
-   while all conversations, messages and attachments remain Supabase-backed. */
-.vq-msg-inbox,.vq-msg-conversation{background:var(--bg)!important;color:var(--ink)!important;font-family:var(--sans,system-ui,sans-serif)!important}
-.vq-msg-inbox{padding:18px 0 28px!important;min-height:calc(100dvh - 100px)!important}
-.vq-msg-inbox-head{padding:8px 18px 16px!important;align-items:center!important}
-.vq-msg-inbox-head h1{font-family:var(--serif,Georgia,serif)!important;font-size:clamp(32px,7vw,40px)!important;color:var(--ink)!important;letter-spacing:-.025em!important}
-.vq-msg-inbox-head p,.vq-msg-subtitle{color:var(--mut)!important}
-.vq-msg-icon-button{background:var(--card)!important;border:1px solid var(--line)!important;color:var(--ink)!important;border-radius:50%!important}
-.vq-msg-search{background:var(--card)!important;border:1px solid var(--line)!important;border-radius:999px!important;color:var(--mut)!important;box-shadow:none!important}
-.vq-msg-search input{color:var(--ink)!important}
-.vq-msg-filters{padding:4px 18px 14px!important;gap:8px!important}
-.vq-msg-filter{border:1px solid var(--line)!important;background:var(--card)!important;color:var(--ink)!important;border-radius:999px!important;padding:8px 14px!important;font-size:12px!important}
-.vq-msg-filter.active{background:var(--ink)!important;border-color:var(--ink)!important;color:var(--bg)!important}
-.vq-msg-list{padding:0 12px 24px!important;max-height:calc(100dvh - 270px)!important}
-.vq-msg-row-wrap{background:var(--card)!important;border-bottom:1px solid var(--line)!important;border-radius:17px!important;margin:0 0 8px!important;overflow:hidden!important}
-.vq-msg-row{background:transparent!important;color:var(--ink)!important;border-bottom:0!important;padding:12px 10px!important;min-height:76px!important}
-.vq-msg-row:active{background:var(--soft)!important}
-.vq-msg-avatar{background:var(--soft)!important;color:var(--ink)!important}
-.vq-msg-row-top b,.vq-msg-peer b{color:var(--ink)!important}
-.vq-msg-row-top time,.vq-msg-preview,.vq-msg-peer small{color:var(--mut)!important}
-.vq-msg-unread{background:var(--coral)!important;color:#fff!important}
-.vq-msg-row-menu{background:transparent!important;color:var(--mut)!important;border:0!important}
-.vq-msg-empty,.vq-msg-loading{color:var(--mut)!important}
-.vq-msg-empty h2{font-family:var(--serif,Georgia,serif)!important;color:var(--ink)!important}
-.vq-msg-empty button{background:var(--coral)!important;color:#fff!important;border-radius:999px!important}
-.vq-msg-error{color:var(--coral)!important}
-.vq-msg-conversation{height:100dvh!important;min-height:100dvh!important}
-.vq-msg-chat-head{background:var(--card)!important;border-bottom:1px solid var(--line)!important}
-.vq-msg-back{color:var(--coral)!important}
-.vq-msg-peer{color:var(--ink)!important}
-.vq-msg-thread{background:var(--bg)!important}
-.vq-msg-bubble.mine{background:var(--ink)!important;color:#fff!important;border-bottom-right-radius:5px!important}
-.vq-msg-bubble.theirs{background:var(--card)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-bottom-left-radius:5px!important}
-.vq-msg-composer{background:var(--card)!important;border-top:1px solid var(--line)!important}
-.vq-msg-composer textarea,.vq-msg-composer input{background:var(--bg)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:20px!important}
-.vq-msg-attach,.vq-msg-voice{background:var(--soft)!important;color:var(--ink)!important;border:1px solid var(--line)!important}
-.vq-msg-send{background:var(--coral)!important;color:#fff!important;border:0!important}
-.vq-msg-reaction-chip,.vq-msg-reaction-add{background:var(--card)!important;border-color:var(--line)!important;color:var(--ink)!important}
-.vq-msg-reaction-chip.mine{background:var(--soft)!important;border-color:var(--coral)!important;color:var(--ink)!important}
-.vq-msg-replying{background:var(--soft)!important;color:var(--ink)!important}
-@media(min-width:1100px){.activity-screen{max-width:900px}.vq-msg-inbox{min-height:100dvh!important}.vq-msg-list{max-height:none!important}}
+.activity-filter{flex:none;border:1px solid #e8e0d6;border-radius:99px;background:#fcfbf9;color:#2a2040;padding:8px 15px;font:700 14px 'DM Sans',sans-serif}
+.activity-filter.active{background:#2a2040;border-color:#2a2040;color:#f8f4ee}
+.activity-list{display:block}
+.activity-section{display:block;margin:12px 0 0}
+.activity-section>h2{font:700 21px 'Fraunces',Georgia,serif;margin:22px 0 10px;color:#2a2040}
+.activity-requests{background:#f6e3b4;border-radius:24px;padding:4px 14px 5px;margin-top:12px}
+.activity-requests>h2{margin:14px 0 5px}
+.activity-item{display:flex;flex-direction:column;position:relative;padding:11px 0;border:0;border-bottom:1px solid #e8e0d6;border-radius:0;background:transparent;box-shadow:none}
+.activity-item:last-child{border-bottom:0}
+.activity-item.is-unread{background:transparent;border-color:#e8e0d6}
+.activity-item-top{display:flex;align-items:center;gap:12px;min-width:0}
+.activity-actor{display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;border-radius:50%;background:transparent;padding:0}
+.activity-actor .av{width:44px!important;height:44px!important;border:0!important;flex:none}
+.activity-kind-icon{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;background:#fce5de;color:#d9472f}
+.activity-item-copy{flex:1;min-width:0;display:grid;gap:3px;border:0;background:transparent;padding:0;color:#2a2040;text-align:left;font:15px/1.4 'DM Sans',sans-serif}
+.activity-item-copy>span{font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.activity-item-copy>small{font-size:12px;color:#746b8a}
+.activity-unread-dot{width:9px;height:9px;border-radius:50%;background:#d9472f;flex:none}
+.activity-dismiss{flex:none;border:0;background:transparent;color:#746b8a;padding:0 3px;font-size:20px;align-self:flex-start}
+.activity-item-actions{display:flex;gap:8px;margin:8px 0 0 56px;flex-wrap:wrap}
+.activity-approve,.activity-decline{border-radius:99px;padding:8px 15px;font:700 14px 'DM Sans',sans-serif}
+.activity-approve{border:1px solid #d9472f;background:#d9472f;color:#fff}
+.activity-decline{border:1px solid #e8e0d6;background:#fcfbf9;color:#2a2040}
+.activity-empty{border:2px dashed #e8e0d6;border-radius:24px;padding:30px;text-align:center;color:#746b8a;background:transparent}
+.activity-empty h3{font:700 21px 'Fraunces',Georgia,serif;color:#2a2040;margin:0 0 7px}
+.activity-empty p{font-size:14px;margin:0}
+@media(prefers-color-scheme:dark){body:not([data-theme=light]) .activity-screen{background:#18132a;color:#f6f1ea}body:not([data-theme=light]) .activity-head h1,body:not([data-theme=light]) .activity-section>h2,body:not([data-theme=light]) .activity-empty h3{color:#f6f1ea}body:not([data-theme=light]) .activity-head p,body:not([data-theme=light]) .activity-item-copy>small{color:#b3abc8}body:not([data-theme=light]) .activity-filter{background:#221b38;border-color:#3a3154;color:#f6f1ea}body:not([data-theme=light]) .activity-filter.active{background:#f6f1ea;color:#18132a}body:not([data-theme=light]) .activity-requests{background:#54441f}body:not([data-theme=light]) .activity-item{border-color:#3a3154}body:not([data-theme=light]) .activity-item-copy{color:#f6f1ea}body:not([data-theme=light]) .activity-kind-icon{background:#44263a;color:#ff7a62}body:not([data-theme=light]) .activity-decline{background:#221b38;color:#f6f1ea;border-color:#3a3154}}
+/* Messaging: phone-width layout, exact cream/plum/coral palette and simple rows. */
+.vq-msg-inbox,.vq-msg-conversation{width:100%!important;max-width:430px!important;margin:0 auto!important;background:#f8f5f0!important;color:#2b2045!important;font-family:'DM Sans',system-ui,sans-serif!important}
+.vq-msg-inbox{height:100%!important;min-height:0!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;padding:0 0 8px!important}
+.vq-msg-inbox-head{flex:0 0 auto!important;padding:12px 16px!important;align-items:center!important;background:#f8f5f0!important;border-bottom:1px solid #e6dfd6!important}
+.vq-msg-inbox-head h1{font:700 27px 'Fraunces',Georgia,serif!important;letter-spacing:0!important;color:#2b2045!important}
+.vq-msg-icon-button{width:40px;height:40px;border:1px solid #e6dfd6!important;border-radius:50%!important;background:#fdfbf9!important;color:#2b2045!important}
+.vq-msg-search{margin:12px 14px 8px!important;min-height:44px!important;border:1px solid #e6dfd6!important;border-radius:22px!important;background:#fdfbf9!important;box-shadow:none!important;color:#7a7090!important}
+.vq-msg-search input{font-family:'DM Sans',sans-serif!important;color:#2b2045!important}
+.vq-msg-filters{display:flex!important;gap:6px!important;overflow-x:auto!important;padding:10px 14px!important;scrollbar-width:none!important}
+.vq-msg-filter{flex:none!important;border:1px solid #e6dfd6!important;border-radius:30px!important;background:#fdfbf9!important;color:#2b2045!important;padding:7px 13px!important;font:600 13px 'DM Sans',sans-serif!important}
+.vq-msg-filter.active{background:#fce5de!important;border-color:#fce5de!important;color:#e0503a!important}
+.vq-msg-list{flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;padding:0 14px 20px!important}
+.vq-msg-row-wrap{display:flex!important;align-items:center!important;gap:4px!important;margin:0!important;border:0!important;border-bottom:1px solid #e6dfd6!important;border-radius:0!important;background:transparent!important;overflow:hidden!important}
+.vq-msg-row{flex:1!important;min-width:0!important;min-height:68px!important;padding:12px 0!important;gap:12px!important;border:0!important;border-radius:0!important;background:transparent!important;color:#2b2045!important}
+.vq-msg-row:active{background:#fce5de!important}
+.vq-msg-avatar{background:#fce5de!important;color:#e0503a!important;border:2px solid #e0503a!important}
+.vq-msg-row-top b{font:700 14px 'DM Sans',sans-serif!important;color:#2b2045!important}
+.vq-msg-row-top time,.vq-msg-preview,.vq-msg-peer small{font-size:12px!important;color:#7a7090!important}
+.vq-msg-unread{background:#e0503a!important;color:#fff!important}
+.vq-msg-row-menu{color:#7a7090!important;background:transparent!important;border:0!important}
+.vq-msg-empty,.vq-msg-loading{color:#7a7090!important}
+.vq-msg-empty h2{font:700 21px 'Fraunces',Georgia,serif!important;color:#2b2045!important}
+.vq-msg-empty button{background:#e0503a!important;color:#fff!important;border-radius:30px!important}
+.vq-msg-error{color:#e0503a!important}
+.vq-msg-conversation{height:100%!important;min-height:0!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}
+.vq-msg-chat-head{flex:0 0 58px!important;min-height:58px!important;height:58px!important;padding:0 12px!important;gap:10px!important;background:#fdfbf9!important;border-bottom:1px solid #e6dfd6!important}
+.vq-msg-back{color:#e0503a!important}
+.vq-msg-peer b{font:700 15px 'DM Sans',sans-serif!important;color:#2b2045!important}
+.vq-msg-thread{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;padding:12px 14px 16px!important;gap:10px!important;background:#f8f5f0!important}
+.vq-msg-line{max-width:80%!important}
+.vq-msg-bubble{padding:9px 13px!important;border-radius:16px 16px 16px 4px!important;font:15px/1.4 'DM Sans',sans-serif!important;box-shadow:none!important}
+.vq-msg-bubble.mine{background:#3d2a63!important;color:#fbf6ee!important;border-color:#3d2a63!important;border-radius:16px 16px 4px 16px!important}
+.vq-msg-bubble.theirs{background:#fdfbf9!important;color:#2b2045!important;border:1px solid #e6dfd6!important}
+.vq-msg-composer{flex:0 0 auto!important;padding:8px 10px calc(8px + env(safe-area-inset-bottom))!important;gap:6px!important;background:#fdfbf9!important;border-top:1px solid #e6dfd6!important}
+.vq-msg-composer textarea{min-height:44px!important;padding:11px 15px!important;border-radius:22px!important;background:#fdfbf9!important;border:1px solid #e6dfd6!important;color:#2b2045!important;font:15px 'DM Sans',sans-serif!important}
+.vq-msg-attach,.vq-msg-voice{background:#fce5de!important;color:#2b2045!important;border:1px solid #e6dfd6!important}
+.vq-msg-send{background:#e0503a!important;color:#fff!important;border:0!important}
+.vq-msg-reaction-chip,.vq-msg-reaction-add{background:#fdfbf9!important;border-color:#e6dfd6!important;color:#2b2045!important}
+.vq-msg-reaction-chip.mine{background:#fce5de!important;border-color:#e0503a!important;color:#2b2045!important}
+.vq-msg-replying{background:#fce5de!important;color:#2b2045!important}
+@media(min-width:700px){.vq-msg-inbox,.vq-msg-conversation{border-left:1px solid #e6dfd6!important;border-right:1px solid #e6dfd6!important}}
 </style>
 </body>
 </html>
