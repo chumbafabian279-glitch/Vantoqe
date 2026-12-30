@@ -2671,7 +2671,7 @@ async function runCloudRealtimeRefresh(){
  const has=(...names)=>names.some(n=>tables.includes(n)),jobs=[],full=has('reconnect','visibility');
  if(full){jobs.push(loadCloudPosts(),loadCloudShorts(),loadCloudProjects(),loadCloudOpenCalls(),loadCloudRelays(),loadCloudStories(),loadCommunityInteractions());if(cloudUser)jobs.push(loadCloudFollows(),loadCloudRelayNotifications())}
  else{
-  if(has('posts','comments','post_likes','profiles'))jobs.push(loadCloudPosts());
+  if(has('posts','comments','post_likes','profiles'))jobs.push(loadCloudPosts(),loadCommunityInteractions(),refreshCloudReactions());
   if(has('shorts','profiles'))jobs.push(loadCloudShorts());
   if(has('stories','story_viewers','profiles'))jobs.push(loadCloudStories());
   if(has('collab_projects','project_roles','collaboration_requests','profiles'))jobs.push(loadCloudProjects());
@@ -2681,6 +2681,7 @@ async function runCloudRealtimeRefresh(){
   if(has('follows','follow_requests','profiles')&&cloudUser)jobs.push(loadCloudFollows());
   if(has('notifications','follow_requests','message_requests')&&cloudUser)jobs.push(loadCloudRelayNotifications());
   if(has('user_blocks')&&cloudUser)jobs.push(vantoqeLoadSafety());
+  if(has('live_streams')&&typeof ACT!=='undefined'&&ACT.refreshHomeLive)jobs.push(ACT.refreshHomeLive(true));
  }
  try{await Promise.all(jobs)}catch(e){console.warn('Automatic updates could not be fully refreshed',e)}cloudRealtimeBusy=false;
  try{window.dispatchEvent(new CustomEvent('vantoqe:realtime-updated',{detail:{tables}}));const route=S&&S.route&&S.route.name,active=document.activeElement,editing=active&&active.matches&&active.matches('input,textarea,select,[contenteditable="true"]'),modal=$('#modal'),modalOpen=!!(modal&&modal.innerHTML&&modal.innerHTML.trim());if(route!=='messages'&&route!=='conversation'&&!editing&&!modalOpen)renderInner()}catch(e){console.warn('Automatic UI refresh skipped',e)}
