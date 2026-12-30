@@ -1863,10 +1863,10 @@ async function publishCloudStory(){
  const types=['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'];if(!types.includes(f.type)){e.textContent='This media type is not supported.';return}
  const b=$('#modal [data-act="storyPublish"]');b.disabled=true;b.textContent='Uploading…';
  const id=crypto.randomUUID(),ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov'})[f.type],path=cloudUser.id+'/'+id+'.'+ext;
- const up=await sb.storage.from('story-media').upload(path,f,{contentType:f.type,upsert:false});if(up.error){e.textContent=up.error.message;b.disabled=false;b.textContent='Share story';return}
+ const up=await sb.storage.from('story-media').upload(path,f,{contentType:f.type,upsert:false});if(up.error){e.textContent=vantoqeExplainError(up.error,'Could not share your story. Please try again.');b.disabled=false;b.textContent='Share story';return}
  const row=await sb.from('stories').insert({id,user_id:cloudUser.id,media_path:path,media_type:f.type.startsWith('video/')?'video':'image',caption:cap,audience:aud,expires_at:new Date(Date.now()+86400000).toISOString()}).select().single();
- if(row.error){await sb.storage.from('story-media').remove([path]);e.textContent=row.error.message;b.disabled=false;b.textContent='Share story';return}
- if(aud==='selected'){const names=[...new Set($('#story-selected').value.split(',').map(x=>x.trim().replace(/^@/,'').toLowerCase()).filter(Boolean))];const p=await sb.from('profiles').select('id').in('username',names);if(!names.length||(p.data||[]).length!==names.length){await sb.from('stories').delete().eq('id',id);await sb.storage.from('story-media').remove([path]);e.textContent='Check the selected usernames and try again.';b.disabled=false;b.textContent='Share story';return}const a=await sb.from('story_viewers').insert(p.data.map(v=>({story_id:id,viewer_id:v.id,creator_id:cloudUser.id})));if(a.error){await sb.from('stories').delete().eq('id',id);await sb.storage.from('story-media').remove([path]);e.textContent=a.error.message;b.disabled=false;b.textContent='Share story';return}}
+ if(row.error){await sb.storage.from('story-media').remove([path]);e.textContent=vantoqeExplainError(row.error,'Could not share your story. Please try again.');b.disabled=false;b.textContent='Share story';return}
+ if(aud==='selected'){const names=[...new Set($('#story-selected').value.split(',').map(x=>x.trim().replace(/^@/,'').toLowerCase()).filter(Boolean))];const p=await sb.from('profiles').select('id').in('username',names);if(!names.length||(p.data||[]).length!==names.length){await sb.from('stories').delete().eq('id',id);await sb.storage.from('story-media').remove([path]);e.textContent='Check the selected usernames and try again.';b.disabled=false;b.textContent='Share story';return}const a=await sb.from('story_viewers').insert(p.data.map(v=>({story_id:id,viewer_id:v.id,creator_id:cloudUser.id})));if(a.error){await sb.from('stories').delete().eq('id',id);await sb.storage.from('story-media').remove([path]);e.textContent=vantoqeExplainError(a.error,'Could not update your story. Please try again.');b.disabled=false;b.textContent='Share story';return}}
  closeModal();await loadCloudStories();render();toast('Story shared.');
 }
 let storyViewing=[],storyViewingIndex=0;
@@ -1886,9 +1886,9 @@ function openCloudStory(uid){
  renderCloudStory();
 }
 function storyEditModal(id){const s=cloudStories.find(x=>x.id===id);if(!s||s.user_id!==cloudUser?.id)return;openModal('<h2>Edit your story</h2><p class="sub">This is the same Story viewers see on the Home page.</p><div class="field mt"><label for="story-edit-caption">Caption</label><textarea id="story-edit-caption" maxlength="500">'+esc(s.caption||'')+'</textarea></div><p id="story-error" class="err"></p><button class="btn block" data-act="storyEditSave" data-id="'+id+'">Save changes</button>');}
-async function saveStoryEdit(id){const s=cloudStories.find(x=>x.id===id);if(!s||s.user_id!==cloudUser?.id)return;const caption=$('#story-edit-caption')?.value.trim()||'';const b=$('#modal [data-act="storyEditSave"]');if(b){b.disabled=true;b.textContent='Saving…'}const q=await sb.from('stories').update({caption}).eq('id',id);if(q.error){const e=$('#story-error');if(e)e.textContent=q.error.message;if(b){b.disabled=false;b.textContent='Save changes'}return}await loadCloudStories();storyViewing=cloudStories.filter(x=>x.user_id===s.user_id);storyViewingIndex=Math.max(0,storyViewing.findIndex(x=>x.id===id));renderCloudStory();toast('Story updated.');}
+async function saveStoryEdit(id){const s=cloudStories.find(x=>x.id===id);if(!s||s.user_id!==cloudUser?.id)return;const caption=$('#story-edit-caption')?.value.trim()||'';const b=$('#modal [data-act="storyEditSave"]');if(b){b.disabled=true;b.textContent='Saving…'}const q=await sb.from('stories').update({caption}).eq('id',id);if(q.error){const e=$('#story-error');if(e)e.textContent=vantoqeExplainError(q.error,'Could not save your changes. Please try again.');if(b){b.disabled=false;b.textContent='Save changes'}return}await loadCloudStories();storyViewing=cloudStories.filter(x=>x.user_id===s.user_id);storyViewingIndex=Math.max(0,storyViewing.findIndex(x=>x.id===id));renderCloudStory();toast('Story updated.');}
 function storyAudienceModal(id){const s=cloudStories.find(x=>x.id===id);if(!s||s.user_id!==cloudUser?.id)return;openModal('<h2>Change story audience</h2><div class="field mt"><label for="story-new-audience">Audience</label><select id="story-new-audience"><option value="everyone">Everyone</option><option value="followers">Followers</option><option value="selected">Selected people</option></select></div><div class="field mt"><label for="story-new-users">Selected usernames (comma-separated)</label><input id="story-new-users"></div><p id="story-error" class="err"></p><button class="btn block" data-act="storyAudienceSave" data-id="'+id+'">Save</button>');$('#story-new-audience').value=s.audience;}
-async function saveStoryAudience(id){const s=cloudStories.find(x=>x.id===id),aud=$('#story-new-audience').value;if(!s)return;let users=[];if(aud==='selected'){const names=[...new Set($('#story-new-users').value.split(',').map(x=>x.trim().replace(/^@/,'').toLowerCase()).filter(Boolean))];const q=await sb.from('profiles').select('id').in('username',names);users=q.data||[];if(!names.length||users.length!==names.length){$('#story-error').textContent='Check the usernames.';return}}const u=await sb.from('stories').update({audience:aud}).eq('id',id);if(u.error){$('#story-error').textContent=u.error.message;return}await sb.from('story_viewers').delete().eq('story_id',id);if(aud==='selected'){const a=await sb.from('story_viewers').insert(users.map(x=>({story_id:id,viewer_id:x.id,creator_id:cloudUser.id})));if(a.error){$('#story-error').textContent=a.error.message;return}}closeModal();await loadCloudStories();render();toast('Audience updated.');}
+async function saveStoryAudience(id){const s=cloudStories.find(x=>x.id===id),aud=$('#story-new-audience').value;if(!s)return;let users=[];if(aud==='selected'){const names=[...new Set($('#story-new-users').value.split(',').map(x=>x.trim().replace(/^@/,'').toLowerCase()).filter(Boolean))];const q=await sb.from('profiles').select('id').in('username',names);users=q.data||[];if(!names.length||users.length!==names.length){$('#story-error').textContent='Check the usernames.';return}}const u=await sb.from('stories').update({audience:aud}).eq('id',id);if(u.error){$('#story-error').textContent=vantoqeExplainError(u.error,'Could not update the story audience. Please try again.');return}await sb.from('story_viewers').delete().eq('story_id',id);if(aud==='selected'){const a=await sb.from('story_viewers').insert(users.map(x=>({story_id:id,viewer_id:x.id,creator_id:cloudUser.id})));if(a.error){$('#story-error').textContent=vantoqeExplainError(a.error,'Could not update the story audience. Please try again.');return}}closeModal();await loadCloudStories();render();toast('Audience updated.');}
 async function deleteCloudStory(id){const s=cloudStories.find(x=>x.id===id);if(!s||s.user_id!==cloudUser?.id||!confirm('Delete this story?'))return;const d=await sb.from('stories').delete().eq('id',id);if(d.error)return toast('Delete failed: '+d.error.message);const rm=await sb.storage.from('story-media').remove([s.media_path]);if(rm.error)console.warn(rm.error);closeModal();await loadCloudStories();render();toast('Story deleted.');}
 
 function shortsRail(){
@@ -2428,7 +2428,7 @@ function vantoqeExplainError(error,fallback='Something went wrong. Please try ag
 }
 function vantoqeCleanErrorText(value){
  const text=String(value??'');
- if(!/postgres|postgrest|supabase|sqlstate|exception|stack| at .*\(|\.ts:\d+|\.js:\d+|http\s*\d{3}|\bselect\b|\binsert\b|\bupdate\b|\bdelete\b|constraint|column .* does not exist|failed to fetch|networkerror|row-level security|permission denied|pgrst\d+|\b235\d{2}\b/i.test(text))return text;
+ if(!/postgres|postgrest|supabase|sqlstate|exception|stack| at .*\(|\.ts:\d+|\.js:\d+|http\s*\d{3}|\bselect\b|\binsert\b|\bupdate\b|\bdelete\b|constraint|column .* does not exist|failed to fetch|networkerror|row-level security|permission denied|pgrst\d+|\b235\d{2}\b|invalid login credentials|not found|already exists|already registered|invalid.*email|unauthorized|forbidden|rate limit|\b(401|403|404|409|429|500|502|503|504)\b/i.test(text))return text;
  const prefix=text.match(/^(Could not [^:]+|Unable to [^:]+|Your [^:]+ could not [^:]+):/i)?.[0];
  return prefix ? prefix.replace(/:$/,'')+'. Please try again.' : vantoqeExplainError(text);
 }
@@ -2855,7 +2855,7 @@ const ACT={
     if(!target){toast('Creator not found.');return}
     if(on&&requested){const cancel=await sb.from('follow_requests').delete().eq('requester_id',cloudUser.id).eq('target_id',target);if(cancel.error){toast('Could not cancel follow request.');return}S.followRequestsOut.delete(d.id);toast('Follow request cancelled');render();return}
     let q;if(on){const r=await sb.rpc('vantoqe_follow_request',{p_target_id:target});if(r.error){toast('Could not follow this account: '+r.error.message);return}if(r.data==='requested'){S.followRequestsOut.add(d.id);toast('Follow request sent');render();return}}else{q=await sb.from('follows').delete().eq('follower_id',cloudUser.id).eq('following_id',target);if(q.error){toast('Could not update follow: '+q.error.message);return}S.followRequestsOut.delete(d.id)}
-   }catch(err){toast('Could not update follow: '+(err.message||'Please try again.'));return}
+   }catch(err){toast('Could not update follow: '+(vantoqeExplainError(err,"Please try again.")));return}
   }
   on?S.following.add(d.id):S.following.delete(d.id);
   if(on&&!cloudUser)notifyAcct(d.id,`${ME.n} started following you.`);
@@ -2932,7 +2932,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
    const row=await sb.from('posts').insert({id:p.id,author_id:cloudUser.id,category:cat,title:t,caption:p.cap||'',body:p.text||null,media_path:mediaPath,media_type:mediaPath?'image':null,tags:[],visibility:'public',status:'published'}).select('id').single();
    if(row.error)throw row.error;
    S.posts.unshift(p);S.fileUrl=null;closeModal();toast('Published and saved to Vantoqe.');go({name:'home'});await saveCloudNow();
-  }catch(err){console.error('Post save failed',err);if($('#err'))$('#err').textContent='Could not save your post: '+(err.message||'Please try again.');if(b){b.disabled=false;b.textContent='Publish'}}
+  }catch(err){console.error('Post save failed',err);if($('#err'))$('#err').textContent='Could not save your post: '+(vantoqeExplainError(err,"Please try again."));if(b){b.disabled=false;b.textContent='Publish'}}
  },
  openCall(d){S.callsTab='open';S.pay='All';S.callSearch='';go({name:'call',id:d.id},true)},
  backCalls(){go({name:'calls'},false)},
@@ -3011,7 +3011,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
    if(roleRows.error){await sb.from('collab_projects').delete().eq('id',created.data.id);throw roleRows.error}
    const x={id:created.data.id,title,brief,by:ME.h,cloud:true,roles:(roleRows.data||[]).map((r,i)=>({id:r.id,role:r.role_name,type:inp[i]?.dataset.type||undefined,by:null,c:null}))};
    S.projects.unshift(x);closeModal();S.callsTab='relays';toast('Project started');go({name:'project',id:x.id},true);
-  }catch(err){console.error('Project creation failed',err);e.textContent='Could not create the project: '+(err.message||'Please try again.');b.disabled=false;b.textContent='Start the project'}
+  }catch(err){console.error('Project creation failed',err);e.textContent='Could not create the project: '+(vantoqeExplainError(err,"Please try again."));b.disabled=false;b.textContent='Start the project'}
  },
  takeRole(d){
   const x=PJ(d.id),r=x.roles.find(q=>q.id===d.r),R=RD(r);
@@ -3042,7 +3042,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
    }
    const upd=await sb.from('project_roles').update({creator_id:cloudUser.id,contribution:c}).eq('id',r.id).is('creator_id',null).select().maybeSingle();
    if(upd.error||!upd.data)throw upd.error||new Error('This role was just taken by someone else.');
-  }catch(err){if(path){const bucket=R.type==='image'?'vantoqe-posts':R.type==='video'?'vantoqe-shorts':'vantoqe-audio';await sb.storage.from(bucket).remove([path])}console.error('Project role save failed',err);e.textContent='Could not save your contribution: '+(err.message||'Please try again.');if(b){b.disabled=false;b.textContent='Add my part'}return}
+  }catch(err){if(path){const bucket=R.type==='image'?'vantoqe-posts':R.type==='video'?'vantoqe-shorts':'vantoqe-audio';await sb.storage.from(bucket).remove([path])}console.error('Project role save failed',err);e.textContent='Could not save your contribution: '+(vantoqeExplainError(err,"Please try again."));if(b){b.disabled=false;b.textContent='Add my part'}return}
   r.by=ME.h;r.c=c;r.at=fmt(new Date());
   const go2={name:'project',id:x.id},team=[...new Set([x.by,...pjPeople(x)])].filter(q=>q!==ME.h);
   if(pjDone(x)){
@@ -3245,7 +3245,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
    S.saved.delete(d.id);closeModal();
    if(S.route.id===d.id){S.stack=[];S.callsTab='relays';S.route={name:'calls'}}
    await saveCloudNow();toast('Deleted');render();
-  }catch(err){console.error('Piece deletion failed',err);toast('Could not delete this piece: '+(err.message||'Please try again.'))}
+  }catch(err){console.error('Piece deletion failed',err);toast('Could not delete this piece: '+(vantoqeExplainError(err,"Please try again.")))}
  },
  manageMine(d){
   const p=PIECE(d.k,d.id);if(!p||!S.activeId)return;
@@ -3405,7 +3405,7 @@ async createRelay(){
   if(t.error){await sb.from('relays').delete().eq('id',id);throw t.error}
   if(next)await createRelayNotification(next,`${ME.n} invited you to continue “${title}”.`,id,'relay_invitation');
   S.fileUrl=null;closeModal();await loadCloudRelays();S.callsTab='relays';toast('Piece started');go({name:'relay',id},true);
- }catch(err){if(e)e.textContent=err.message||'Could not start the piece.';if(btn){btn.disabled=false;btn.textContent='Start the piece'}}
+ }catch(err){if(e)e.textContent=vantoqeExplainError(err,"Could not start the piece.");if(btn){btn.disabled=false;btn.textContent='Start the piece'}}
 },
 async acceptRelay(d){const q=await sb.rpc('respond_to_relay',{p_relay_id:d.id,p_response:'accepted'});if(q.error)return toast(q.error.message);await loadCloudRelays();toast('Invitation accepted');render()},
 async declineRelay(d){if(!confirm('Decline this invitation?'))return;const r=RL(d.id),q=await sb.rpc('respond_to_relay',{p_relay_id:d.id,p_response:'declined'});if(q.error)return toast(q.error.message);if(r?.creatorId)await createRelayNotification(r.creatorId,`${ME.n} declined the invitation to continue “${r.title}”.`,r.id,'relay_declined');await loadCloudRelays();toast('Invitation declined');render()},
@@ -3414,7 +3414,7 @@ reassignRelay(d){
  openModal(`<h2>Pass the piece again</h2><p class="sub">The previous invitation was declined. Your piece and its contributions are preserved.</p><div class="field mt"><label for="rr-pass">Choose another creator</label><select id="rr-pass"><option value="">Anyone can continue</option>${PPL.filter(q=>q.h!==ME.h).map(q=>`<option value="${q.h}">${esc(q.n)} (@${esc(q.h)})</option>`).join('')}</select></div><p class="err" id="err"></p><button class="btn block lift" data-act="confirmReassign" data-id="${r.id}">Pass it on</button>`);
 },
 async confirmReassign(d){
- const e=$('#err');try{const handle=$('#rr-pass')?.value||'',next=handle?await relayUserId(handle):null;const q=await sb.rpc('pass_relay',{p_relay_id:d.id,p_next_user:next,p_complete:false});if(q.error)throw q.error;if(next)await createRelayNotification(next,`${ME.n} invited you to continue “${RL(d.id)?.title||'a piece'}”.`,d.id,'relay_invitation');closeModal();await loadCloudRelays();toast('Piece passed on');render()}catch(err){if(e)e.textContent=err.message||'Could not pass the piece again.'}
+ const e=$('#err');try{const handle=$('#rr-pass')?.value||'',next=handle?await relayUserId(handle):null;const q=await sb.rpc('pass_relay',{p_relay_id:d.id,p_next_user:next,p_complete:false});if(q.error)throw q.error;if(next)await createRelayNotification(next,`${ME.n} invited you to continue “${RL(d.id)?.title||'a piece'}”.`,d.id,'relay_invitation');closeModal();await loadCloudRelays();toast('Piece passed on');render()}catch(err){if(e)e.textContent=vantoqeExplainError(err,"Could not pass the piece again.")}
 },
 addTurn(d){
  const r=RL(d.id);if(!r||!canAdd(r))return;S.file=null;S.fileUrl=null;
@@ -3438,7 +3438,7 @@ async saveTurn(d){
   if(next)await createRelayNotification(next,`${ME.n} passed you “${r.title}”. It’s your turn.`,r.id,'relay_handoff');
   if(complete&&r.creatorId)await createRelayNotification(r.creatorId,`“${r.title}” has been released.`,r.id,'relay_released');
   S.fileUrl=null;closeModal();await loadCloudRelays();toast(complete?'Piece released':'Passed on');render();
- }catch(err){if(e)e.textContent=err.message||'Could not save your contribution.';if(btn){btn.disabled=false;btn.textContent=complete?'Save and release':'Save and pass it forward'}}
+ }catch(err){if(e)e.textContent=vantoqeExplainError(err,"Could not save your contribution.");if(btn){btn.disabled=false;btn.textContent=complete?'Save and release':'Save and pass it forward'}}
 },
 editTurn(d){
   const r=RL(d.pid),t=r&&r.turns.find(x=>x.id===d.id);if(!t||(t.by!==ME.h&&!isOwner('relay',r)))return;
@@ -3733,7 +3733,7 @@ editTurn(d){
    const a=S.accounts.find(x=>x.id===cloudUser.id);if(a){a.h=ME.h;a.profile={...a.profile,n,bio,sp,link,img:nextUrl,avatarPath:nextPath}}
    if(oldPath&&oldPath!==nextPath)await sb.storage.from('vantoqe-avatars').remove([oldPath]);
    S.fileUrl=null;S.rmPhoto=false;closeModal();render();await saveCloudNow();toast('Saved');
-  }catch(err){console.error('Profile save failed',err);$('#err').textContent='Could not save profile: '+(err.message||'Please try again.');if(b){b.disabled=false;b.textContent='Save changes'}}
+  }catch(err){console.error('Profile save failed',err);$('#err').textContent='Could not save profile: '+(vantoqeExplainError(err,"Please try again."));if(b){b.disabled=false;b.textContent='Save changes'}}
  },
  people(d){peopleModal(d.id,d.kind)},
  async pfollow(d){await ACT.follow({id:d.id});peopleModal(d.h,d.kind)},
@@ -4396,7 +4396,7 @@ async function shortCreatorPublish(){
  const url=sb.storage.from('vantoqe-shorts').getPublicUrl(path).data.publicUrl,item={id,by:ME.h,url,type:mime,dur:rowData.duration_seconds,cap:d.caption||'',tags:[],likes:0,cm:[],mediaPath:path,cloud:true,textOverlay:rowData.text_overlay,sticker:rowData.sticker,filter:rowData.filter,glitter:rowData.glitter};
  S.shorts.unshift(item);S.shortDraft=null;try{if(d.url&&d.url.startsWith('blob:'))URL.revokeObjectURL(d.url);if(d.musicUrl&&d.musicUrl.startsWith('blob:'))URL.revokeObjectURL(d.musicUrl)}catch(_){}
  closeModal();toast('Short uploaded and published');if(SV.on)closeShorts();render();openShorts(id);
- }catch(err){if(path)try{await sb.storage.from('vantoqe-shorts').remove([path])}catch(_){}console.error('Short publishing failed',err);if(e)e.textContent=err.message||'Could not upload this Short. Check your connection and try again.';if(b){b.disabled=false;b.textContent='Upload'}}
+ }catch(err){if(path)try{await sb.storage.from('vantoqe-shorts').remove([path])}catch(_){}console.error('Short publishing failed',err);if(e)e.textContent=vantoqeExplainError(err,"Could not upload this Short. Check your connection and try again.");if(b){b.disabled=false;b.textContent='Upload'}}
 }
 
 function shortCreatorPublishedOverlays(s){
