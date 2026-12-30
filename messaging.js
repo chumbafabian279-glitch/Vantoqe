@@ -2,7 +2,7 @@
   'use strict';
   const EMOJIS = ['❤️','😂','🔥','👏','😮','👍','😍','🥰','🙏','🎉','💯','😢','🤔','😎','✨','💜','💙','🤝'];
   let inbox = [], thread = [], activePeer = null, activeConversation = null;
-  let loadingInbox = false, loadingThread = false, inboxLoadedFor = null;
+  let loadingInbox = false, loadingThread = false, inboxLoadedFor = null, inboxRealtimeRefreshTimer = null;
   let searchText = '', replyTo = null, realtimeChannel = null, refreshTimer = null;
   let recorder = null, recorderStream = null, recorderChunks = [], recording = false;
   let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [];
@@ -532,6 +532,13 @@
   });
   ['pointerup','pointercancel','pointerleave'].forEach(t=>document.addEventListener(t,()=>clearTimeout(pressTimer)));
   document.addEventListener('visibilitychange',()=>{if(!document.hidden && activeConversation && activePeer)scheduleThreadRefresh();});
+  window.addEventListener('vantoqe:realtime-updated',event=>{
+    const tables=event&&event.detail&&event.detail.tables||[];
+    if(!tables.some(t=>['messages','conversation_members','conversations','message_reads','message_reactions','message_requests','conversation_user_settings'].includes(t)))return;
+    const c=ctx();if(!c||!c.S||!c.S.route||c.S.route.name!=='messages')return;
+    clearTimeout(inboxRealtimeRefreshTimer);
+    inboxRealtimeRefreshTimer=setTimeout(()=>{inboxLoadedFor=null;loadInbox(true);},350);
+  });
   window.vantoqeMessaging={mount:mount,refresh:function(){inboxLoadedFor=null;loadInbox(true);}};
   const c=ctx();if(c && c.S && c.S.route)mount(c.S.route);
 })();
