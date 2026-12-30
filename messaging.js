@@ -23,7 +23,7 @@
     '.vq-msg-reaction-picker button:active{background:#fce5de}'+
     '.vq-msg-story-strip{display:flex;gap:14px;overflow-x:auto;padding:0 18px 15px;scrollbar-width:none}'+
     '.vq-msg-story-strip::-webkit-scrollbar{display:none}'+
-    '.vq-msg-story{flex:0 0 70px;width:70px;border:0;background:transparent;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;color:#2b2045;font:500 11px inherit;cursor:pointer}'+
+    ' .vq-msg-story{flex:0 0 70px;width:70px;border:0;background:transparent;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;color:#2b2045;font-family:inherit;font-size:11px;font-weight:500;cursor:pointer}'+
     '.vq-msg-story-ring{width:66px;height:66px;border-radius:50%;padding:3px;border:2px solid #e0503a;display:grid;place-items:center;background:#fdfbf9;position:relative}'+
     '.vq-msg-story-ring .vq-msg-avatar{width:56px!important;height:56px!important;border:0!important}'+
     '.vq-msg-story-add{position:absolute;right:-1px;bottom:0;width:21px;height:21px;border-radius:50%;background:#e0503a;color:#fff;border:2px solid #fdfbf9;font-size:15px;line-height:17px}'+
@@ -34,6 +34,7 @@
     '.vq-msg-story-viewer-head .vq-msg-avatar{width:38px!important;height:38px!important}'+
     '.vq-msg-story-viewer-close{margin-left:auto;border:0;background:transparent;color:#fff;font-size:28px;padding:5px 10px}'+
     '.vq-msg-story-caption{position:absolute;bottom:env(safe-area-inset-bottom,0);left:0;right:0;text-align:center;padding:18px;color:#fff;background:linear-gradient(transparent,#0008)}'+
+    '.vq-msg-story-prev,.vq-msg-story-next{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:0;background:#0002;color:#fff;font-size:38px;z-index:3}.vq-msg-story-prev{left:0}.vq-msg-story-next{right:0}'+
     '.vq-msg-peer-status{display:inline-flex;align-items:center;gap:5px;min-height:16px;color:#766d7e;font-size:11px;font-weight:500}'+
     '.vq-msg-peer-status .vq-msg-online-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#26a66a;box-shadow:0 0 0 2px #e7f5ec}'+
     '.vq-msg-peer-status.is-live{color:#4d3a70}';
