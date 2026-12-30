@@ -760,6 +760,24 @@ body.vq-msg-fullscreen #vq-message-root{height:100%;min-height:0;width:100%;}
   .vq-msg-inbox,.vq-msg-conversation{background:var(--bg)!important}
   .vq-msg-chat-head,.vq-msg-composer{background:var(--card)!important}
 }
+
+.vq-home-live{margin:10px 0 22px;padding:16px 0 2px;border-bottom:1px solid var(--line)}
+.vq-home-live-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}
+.vq-home-live-kicker{display:inline-flex;align-items:center;gap:6px;color:#d94c54;font-size:10px;font-weight:850;letter-spacing:.13em;margin-bottom:5px}
+.vq-home-live-kicker i,.vq-home-live-pill i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#e14f58;box-shadow:0 0 0 3px rgba(225,79,88,.14)}
+.vq-home-live-heading h2{margin:0}
+.vq-home-live-count{font-size:12px;color:var(--muted);white-space:nowrap;padding-bottom:3px}
+.vq-home-live-track{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding:1px 1px 13px;scrollbar-width:none}
+.vq-home-live-track::-webkit-scrollbar{display:none}
+.vq-home-live-card{position:relative;display:flex;align-items:center;gap:10px;flex:0 0 min(280px,82vw);min-height:82px;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);text-align:left;scroll-snap-align:start;cursor:pointer}
+.vq-home-live-avatar{width:46px;height:46px;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:var(--soft);color:var(--plum)}
+.vq-home-live-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.vq-home-live-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.vq-home-live-copy b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vq-home-live-copy small{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vq-home-live-copy .vq-home-live-audience{font-size:10px}
+.vq-home-live-pill{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;padding:5px 7px;border-radius:999px;background:rgba(225,79,88,.1);color:#d94c54;font-size:9px;font-weight:850;letter-spacing:.06em}
+.vq-home-live-pill i{width:6px;height:6px}
 </style>
 
 
@@ -915,6 +933,7 @@ async function vantoqeCheckAccess(){const q=await sb.rpc('vantoqe_my_account_res
 
 
 let liveRoom=null, liveStreamId=null, liveChannel=null, liveHostMode=false, liveHostUserId=null, liveHostFollowed=false, liveRecorder=null, liveRecordChunks=[], liveFloatReaction=()=>{};
+let homeLiveStreams=[], homeLiveFetchAt=0, homeLiveFetchBusy=false;
 'use strict';
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1166,6 +1185,7 @@ function chrome(){
   $('#nav').innerHTML=T.map(t=>navItem(t,cur,u)).join('');
 }
 function render(){renderInner();scheduleSave()}
+setInterval(()=>{if(S.route.name==='home')ACT.refreshHomeLive(true)},15000);
 function renderInner(){
   if(S.route.name==='accessRestricted'){document.body.classList.remove('activity-route','messaging-fullscreen');$('#app').classList.remove('messaging-fullscreen');$('#view').classList.remove('messaging-view');$('#top').style.display='none';$('#nav').style.display='none';$('#view').innerHTML=vAccessRestricted();return}
   if(S.auth){document.body.classList.remove('activity-route','messaging-fullscreen');$('#app').classList.remove('messaging-fullscreen');$('#view').classList.remove('messaging-view');$('#top').style.display='none';$('#nav').style.display='none';$('#view').innerHTML=vAuth();return}
@@ -1196,7 +1216,7 @@ function renderInner(){
   else if(r.name==='shared')h=vShared(r.id);
   else if(r.name==='studio')h=vStudio();
   if(r.name!=='shared')S.sh=null;
-  $('#view').innerHTML=h;chrome();if(r.name==='messages'||r.name==='conversation'){document.body.classList.add('vq-msg-fullscreen');$('#top').style.display='none';$('#nav').style.display=''}else document.body.classList.remove('vq-msg-fullscreen');if((r.name==='messages'||r.name==='conversation')&&window.vantoqeMessaging)window.vantoqeMessaging.mount(r);if(r.name==='shared')shPending();
+  $('#view').innerHTML=h;chrome();if(r.name==='home')ACT.refreshHomeLive();if(r.name==='messages'||r.name==='conversation'){document.body.classList.add('vq-msg-fullscreen');$('#top').style.display='none';$('#nav').style.display=''}else document.body.classList.remove('vq-msg-fullscreen');if((r.name==='messages'||r.name==='conversation')&&window.vantoqeMessaging)window.vantoqeMessaging.mount(r);if(r.name==='shared')shPending();
 }
 function returnHomeAndShuffle(){
   feedOrderCache.clear();
@@ -1404,6 +1424,17 @@ function diversifyShorts(items){
  }
  return out;
 }
+function homeLiveRail(){
+ if(!homeLiveStreams.length)return '';
+ const cards=homeLiveStreams.map(stream=>{
+  const p=stream.host||{},name=p.display_name||p.username||'Creator';
+  const avatarUrl=p.avatar_path?sb.storage.from('vantoqe-avatars').getPublicUrl(p.avatar_path).data.publicUrl:'';
+  const photo=avatarUrl?'<img src="'+esc(avatarUrl)+'" alt="" loading="lazy">':ic('user',22);
+  const audience=stream.audience==='public'||stream.audience==='everyone'?'Everyone can watch':'Followers only';
+  return '<button class="vq-home-live-card" data-act="joinLive" data-id="'+esc(stream.id)+'"><span class="vq-home-live-avatar">'+photo+'</span><span class="vq-home-live-copy"><b>'+esc(name)+'</b><small>'+esc(stream.title||'Live now')+'</small><small class="vq-home-live-audience">'+audience+'</small></span><span class="vq-home-live-pill"><i></i> LIVE</span></button>';
+ }).join('');
+ return '<section class="vq-home-live" id="vq-home-live-now" aria-label="Live now"><div class="vq-home-live-heading"><div><span class="vq-home-live-kicker"><i></i> LIVE NOW</span><h2 class="sec">Creators live now</h2></div><span class="vq-home-live-count">'+homeLiveStreams.length+' live</span></div><div class="vq-home-live-track">'+cards+'</div></section>';
+}
 function vHome(){
   const list=shuffleCopy(S.posts.filter(p=>(S.filter==='All work'||p.cat===S.filter)&&!S.mutedUsers.has(p.by)&&!S.notInterestedPosts.has(p.id)),'home:'+S.filter);
   const mixed=list.map(postCard);
@@ -1415,7 +1446,7 @@ function vHome(){
       if(deck)feedSections.push(deck);
     }
   });
-  return `  ${storiesRail()}
+  return `  ${homeLiveRail()}\n  ${storiesRail()}
   ${shortsRail()}
   ${blankFlashcardsRail()}
 
@@ -3163,6 +3194,19 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
 
  addMenu(){
   creationMenu();
+ },
+ async refreshHomeLive(force=false){
+  if(!sb||S.route.name!=='home'||homeLiveFetchBusy||(!force&&Date.now()-homeLiveFetchAt<12000))return;
+  homeLiveFetchBusy=true;homeLiveFetchAt=Date.now();
+  try{
+   const {data,error}=await sb.functions.invoke('vantoqe-live',{body:{action:'list'}});
+   if(error||data?.error)throw error||new Error(data.error);
+   homeLiveStreams=Array.isArray(data?.streams)?data.streams.filter(x=>x&&x.status==='live'):[];
+   const old=$('#vq-home-live-now'),html=homeLiveRail();
+   if(old){if(html)old.outerHTML=html;else old.remove();}
+   else if(html){const view=$('#view');if(view)view.insertAdjacentHTML('afterbegin',html);}
+  }catch(error){console.warn('Home Live Now refresh failed:',error?.message||error)}
+  finally{homeLiveFetchBusy=false;}
  },
  async newLive(){
   if(!sb){toast('Live sessions are unavailable while offline.');return}
