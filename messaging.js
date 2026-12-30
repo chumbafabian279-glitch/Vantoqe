@@ -468,7 +468,6 @@
           '<button type="button" class="vq-msg-peer" data-vqmsg="profile">'+avatar(activePeer,42)+'<span><b>'+esc(activePeer.display_name||activePeer.username)+'</b><small id="vq-msg-peer-status" class="vq-msg-peer-status">'+(peerOnline?'<i class="vq-msg-online-dot"></i> Active now':'@'+esc(activePeer.username))+'</small></span></button>'+
           '<button type="button" class="vq-msg-icon-button" data-vqmsg="chat-header-actions" aria-label="Conversation options">'+msgIcon('more')+'</button></header>'+ 
         '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div>'+
-        (function(){const music=[...thread].reverse().find(x=>x.message_type==='audio'&&x.attachment_path&&!/voice-message/i.test(String(x.attachment_path).split('/').pop())&&signedMedia.get(x.attachment_path));if(!music)return '';const url=signedMedia.get(music.attachment_path),name=String(music.attachment_path).split('/').pop().replace(/^[0-9a-f-]{20,}_?/i,'')||'Audio message';return '<div class="vq-msg-music" data-music-id="'+esc(music.id)+'"><button type="button" data-vqmsg="music-toggle" aria-label="Play audio">▶</button><div class="vq-msg-music-info"><b>'+esc(name)+'</b><input type="range" min="0" max="100" value="0" aria-label="Seek audio"><small>0:00</small></div><audio preload="metadata" src="'+esc(url)+'"></audio></div>';})()+
         '<div class="vq-msg-thread" id="vq-msg-thread">'+
           (thread.length?thread.map(m=>{
             const mine=m.sender_id===me;
