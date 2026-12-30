@@ -5,7 +5,7 @@
   let loadingInbox = false, loadingThread = false, inboxLoadedFor = null;
   let searchText = '', replyTo = null, realtimeChannel = null, refreshTimer = null;
   let recorder = null, recorderStream = null, recorderChunks = [], recording = false;
-  let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [], pinnedRows = [], showPinnedOnly = false;\n  let inboxFilter='All', conversationSettings=new Map(), messageSearchIds=new Set(), draftByConversation=new Map(), savedConversationIds=new Set();
+  let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [], pinnedRows = [], showPinnedOnly = false;\n  let inboxFilter='All', conversationSettings=new Map(), messageSearchIds=new Set(), draftByConversation=new Map(), savedConversationIds=new Set(), messageRequests=[];
 
   const ctx = () => window.vantoqeMessagingContext ? window.vantoqeMessagingContext() : null;
 
@@ -196,6 +196,12 @@
       }
       let conversationId=peer.conversation_id;
       if(!conversationId){
+        const follow=await c.sb.from('follows').select('follower_id').eq('follower_id',c.cloudUser.id).eq('following_id',peerId).maybeSingle();
+        if(follow.error)throw follow.error;
+        if(!follow.data){
+          activePeer=peer;activeConversation='request:'+peerId;replyTo=null;thread=[];paintThread();
+          c.go({name:'conversation',id:activeConversation,peerId:peerId},true);return;
+        }
         const q=await c.sb.rpc('ensure_direct_conversation',{p_recipient_id:peerId});
         if(q.error)throw q.error;
         conversationId=q.data;
@@ -324,6 +330,15 @@
       if(!body)return;
       if(body.length>5000)return showError('Messages must be 5,000 characters or fewer.');
       failedBody=body;
+      if(String(activeConversation||'').startsWith('request:')){
+        const peerId=String(activeConversation).slice(8);
+        const req=await c.sb.from('message_requests').insert({sender_id:c.cloudUser.id,recipient_id:peerId,body}).select().single();
+        if(req.error)throw req.error;
+        thread.push({id:req.data.id,body,message_type:'text',sender_id:c.cloudUser.id,created_at:req.data.created_at,request_pending:true});
+        draftByConversation.delete(activeConversation);input.value='';paintThread();
+        showError('Message request sent. It will move to your chats if accepted.');
+        return;
+      }
       const payload={conversation_id:activeConversation,sender_id:c.cloudUser.id,body:body,message_type:'text',client_nonce:crypto.randomUUID()};
       if(replyTo)payload.reply_to_message_id=replyTo;
       const tempId='tmp-'+crypto.randomUUID(),conversationId=activeConversation,peerId=activePeer.id;
