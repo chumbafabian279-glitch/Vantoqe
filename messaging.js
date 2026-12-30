@@ -273,38 +273,74 @@
     const q=await c.sb.from('conversation_user_settings').upsert(next,{onConflict:'conversation_id,user_id'});
     if(q.error){conversationSettings.set(cid,old);Object.assign(peer,{is_pinned:!!old.is_pinned,is_muted:!!old.is_muted,is_archived:!!old.is_archived,is_hidden:!!old.is_hidden});paintInbox();showError('Could not update this conversation.');throw q.error;}
   }
-  async function chatActions(peerId) {
-    const p=inbox.find(x=>x.id===peerId);if(!p)return;
-    const choices=['Pin / unpin','Mute / unmute','Archive / unarchive','Mark read / unread','Delete for me','Block account','Report account'];
-    const picked=window.prompt('Conversation options:\\n'+choices.map((x,i)=>(i+1)+'. '+x).join('\\n')+'\\n\\nEnter a number (1–7):');
-    if(!picked)return;
-    const c=api(),n=Number(picked);
-    try{
-      if(n===1)await setConversationSetting(peerId,{is_pinned:!p.is_pinned});
-      else if(n===2)await setConversationSetting(peerId,{is_muted:!p.is_muted});
-      else if(n===3)await setConversationSetting(peerId,{is_archived:!p.is_archived});
-      else if(n===4){
-        const latest=p.latest;if(!latest)return;
-        if(p.unread_count){await c.sb.from('message_reads').upsert({message_id:latest.id,user_id:c.cloudUser.id,read_at:new Date().toISOString()},{onConflict:'message_id,user_id'});}
-        else await c.sb.from('message_reads').delete().eq('message_id',latest.id).eq('user_id',c.cloudUser.id);
-        inboxLoadedFor=null;await loadInbox(true);
-      }else if(n===5){
-        if(!window.confirm('Delete this conversation from your inbox? This only hides it for you; it does not delete the other person’s copy.'))return;
-        await setConversationSetting(peerId,{is_hidden:true});
-        inbox=inbox.filter(x=>x.id!==peerId);paintInbox();
-      }else if(n===6){
-        if(!window.confirm('Block this account? They will no longer be able to message you.'))return;
-        const q=await c.sb.from('user_blocks').upsert({blocker_id:c.cloudUser.id,blocked_id:peerId},{onConflict:'blocker_id,blocked_id'});
-        if(q.error)throw q.error;
-        await setConversationSetting(peerId,{is_hidden:true});
-        inbox=inbox.filter(x=>x.id!==peerId);paintInbox();
-      }else if(n===7){
-        const reason=window.prompt('Why are you reporting this account?');if(!reason)return;
-        const q=await c.sb.from('content_reports').insert({reporter_id:c.cloudUser.id,reported_user_id:peerId,content_type:'user',content_id:peerId,reason:'other',details:reason});
-        if(q.error)throw q.error;
-        window.alert('Report submitted. Thank you for helping keep Vantoqe safe.');
-      }
-    }catch(err){console.warn('Conversation action failed',err&&err.message);showError('That action could not be completed. Please try again.');}
+  let activeActionSheet=null, editingMessageId=null;
+  const savedMessageKey=()=>{const c=ctx();return 'vq_saved_messages_'+(c&&c.cloudUser?c.cloudUser.id:'guest');};
+  const hiddenMessageKey=()=>{const c=ctx();return 'vq_hidden_messages_'+(c&&c.cloudUser?c.cloudUser.id:'guest');};
+  const readLocalSet=key=>{try{return new Set(JSON.parse(localStorage.getItem(key)||'[]'));}catch(_){return new Set();}};
+  const writeLocalSet=(key,set)=>{try{localStorage.setItem(key,JSON.stringify([...set]));}catch(_){}};
+  function closeActionSheet(){if(activeActionSheet){activeActionSheet.remove();activeActionSheet=null;}}
+  function openActionSheet(title,items,footerHtml){
+    closeActionSheet();
+    const veil=document.createElement('div');veil.className='vq-msg-action-veil';
+    veil.innerHTML='<section class="vq-msg-action-sheet" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><header><b>'+esc(title)+'</b><button type="button" data-sheet-close aria-label="Close">×</button></header><div class="vq-msg-action-options">'+items.map((it,i)=>'<button type="button" class="vq-msg-action-option" data-sheet-index="'+i+'">'+esc(it.label)+'</button>').join('')+'</div>'+(footerHtml||'')+'</section>';
+    veil.addEventListener('click',e=>{if(e.target===veil||e.target.closest('[data-sheet-close]'))closeActionSheet();});
+    veil.querySelectorAll('[data-sheet-index]').forEach(b=>b.addEventListener('click',async()=>{const item=items[Number(b.dataset.sheetIndex)];if(!item)return;closeActionSheet();try{await item.run();}catch(err){console.warn('Messaging action failed',err&&err.message);showError('That action could not be completed. Please try again.');}}));
+    document.body.appendChild(veil);activeActionSheet=veil;
+  }
+  async function reportUser(peerId){
+    const reason=window.prompt('Why are you reporting this account?');if(!reason)return;
+    const c=api(),q=await c.sb.from('content_reports').insert({reporter_id:c.cloudUser.id,reported_user_id:peerId,content_type:'user',content_id:peerId,reason:'other',details:reason});
+    if(q.error)throw q.error;showError('Report submitted. Thank you for helping keep Vantoqe safe.');
+  }
+  async function blockUser(peerId){
+    const c=api();if(!window.confirm('Block this account? They will no longer be able to message you.'))return;
+    const q=await c.sb.from('user_blocks').upsert({blocker_id:c.cloudUser.id,blocked_id:peerId},{onConflict:'blocker_id,blocked_id'});
+    if(q.error)throw q.error;
+    const p=inbox.find(x=>x.id===peerId);if(p&&p.conversation_id)await setConversationSetting(peerId,{is_hidden:true});
+    inbox=inbox.filter(x=>x.id!==peerId);paintInbox();
+  }
+  async function chatActions(peerId,insideConversation=false){
+    const p=inbox.find(x=>x.id===peerId)||activePeer;if(!p)return;
+    const c=api();
+    const items=[
+      {label:p.is_pinned?'Unpin conversation':'Pin conversation',run:()=>setConversationSetting(peerId,{is_pinned:!p.is_pinned})},
+      {label:p.is_muted?'Unmute notifications':'Mute notifications',run:()=>setConversationSetting(peerId,{is_muted:!p.is_muted})},
+      {label:p.is_archived?'Unarchive conversation':'Archive conversation',run:()=>setConversationSetting(peerId,{is_archived:!p.is_archived})},
+      {label:p.unread_count?'Mark as read':'Mark as unread',run:async()=>{const latest=p.latest||thread[thread.length-1];if(!latest)return;const q=p.unread_count?await c.sb.from('message_reads').upsert({message_id:latest.id,user_id:c.cloudUser.id,read_at:new Date().toISOString()},{onConflict:'message_id,user_id'}):await c.sb.from('message_reads').delete().eq('message_id',latest.id).eq('user_id',c.cloudUser.id);if(q.error)throw q.error;inboxLoadedFor=null;await loadInbox(true);}},
+      {label:'Block account',run:()=>blockUser(peerId)},
+      {label:'Report account',run:()=>reportUser(peerId)},
+      {label:'Delete chat',run:async()=>{if(!window.confirm('Remove this conversation from your inbox? The other person’s copy will remain.'))return;await setConversationSetting(peerId,{is_hidden:true});inbox=inbox.filter(x=>x.id!==peerId);paintInbox();}}
+    ];
+    if(insideConversation){
+      items.push(
+        {label:'📞 Voice call',run:()=>{if(typeof window.vantoqeStartVoiceCall==='function')return window.vantoqeStartVoiceCall(p.id);showError('Voice calls are not connected in this version yet.');}},
+        {label:'🎥 Video call',run:()=>{if(typeof window.vantoqeStartVideoCall==='function')return window.vantoqeStartVideoCall(p.id);showError('Video calls are not connected in this version yet.');}},
+        {label:'View profile',run:()=>{const x=ctx();if(x)x.go({name:'creator',id:p.username},true);}},
+        {label:'Search in chat',run:()=>{const term=window.prompt('Search messages in this conversation');if(!term)return;const found=thread.find(m=>String(m.body||'').toLowerCase().includes(term.toLowerCase()));if(found){const el=document.querySelector('[data-message-id="'+CSS.escape(found.id)+'"]');el&&el.scrollIntoView({behavior:'smooth',block:'center'});}else showError('No matching messages found.');}},
+        {label:'Shared media',run:()=>{const media=thread.filter(m=>m.attachment_path);openActionSheet('Shared media',media.map(m=>({label:previewText(m),run:()=>{closeActionSheet();const el=document.querySelector('[data-message-id="'+CSS.escape(m.id)+'"]');el&&el.scrollIntoView({behavior:'smooth',block:'center'});}})));}}
+      );
+    }
+    openActionSheet(p.display_name||p.username||'Conversation',items);
+  }
+  function openMessageMenu(id){
+    const m=thread.find(x=>String(x.id)===String(id));if(!m||String(id).startsWith('tmp-'))return;
+    const c=api(),mine=m.sender_id===c.cloudUser.id,saved=readLocalSet(savedMessageKey()),hidden=readLocalSet(hiddenMessageKey());
+    const items=[];
+    if(!m.deleted_at){
+      items.push({label:'Reply',run:()=>{replyTo=m.id;editingMessageId=null;paintThread();$('#vq-msg-input')&&$('#vq-msg-input').focus();}});
+      items.push({label:'Copy',run:async()=>{const text=m.body||previewText(m);try{await navigator.clipboard.writeText(text);showError('Copied.');}catch(_){showError('Copy was blocked by your browser.');}}});
+      items.push({label:'Forward',run:()=>{const destinations=inbox.filter(x=>x.conversation_id&&x.id!==activePeer.id);openActionSheet('Forward to',destinations.map(p=>({label:p.display_name||p.username,run:async()=>{const row={conversation_id:p.conversation_id,sender_id:c.cloudUser.id,body:m.body||previewText(m),message_type:m.message_type||'text',client_nonce:crypto.randomUUID()};if(m.attachment_path){row.attachment_path=m.attachment_path;row.attachment_mime=m.attachment_mime;}const q=await c.sb.from('messages').insert(row);if(q.error)throw q.error;showError('Message forwarded.');loadInbox(true).catch(()=>{});}})));}});
+      items.push({label:saved.has(m.id)?'Remove from saved':'Save',run:()=>{saved.has(m.id)?saved.delete(m.id):saved.add(m.id);writeLocalSet(savedMessageKey(),saved);showError(saved.has(m.id)?'Message saved on this device.':'Message removed from saved.');}});
+      if(m.message_type==='image'&&signedMedia.get(m.attachment_path))items.push({label:'View full screen',run:()=>{const v=document.createElement('div');v.className='vq-msg-fullscreen';v.innerHTML='<img src="'+esc(signedMedia.get(m.attachment_path))+'" alt="Shared photo">';v.onclick=()=>v.remove();document.body.appendChild(v);}});
+      if(mine&&m.message_type==='text')items.push({label:'Edit',run:()=>{editingMessageId=m.id;replyTo=null;const input=$('#vq-msg-input');if(input){input.value=m.body||'';input.focus();}showError('Edit your message, then press Send to save the change.');}});
+      if(mine)items.push({label:'Unsend for everyone',run:async()=>{if(!window.confirm('Unsend this message for everyone?'))return;const q=await c.sb.from('messages').delete().eq('id',m.id).eq('sender_id',c.cloudUser.id);if(q.error)throw q.error;thread=thread.filter(x=>x.id!==m.id);await loadThread(activeConversation,activePeer.id);}});
+      else items.push({label:'Report',run:async()=>{const reason=window.prompt('Why are you reporting this message?');if(!reason)return;const q=await c.sb.from('content_reports').insert({reporter_id:c.cloudUser.id,reported_user_id:m.sender_id,content_type:'message',content_id:m.id,reason:'other',details:reason});if(q.error)throw q.error;showError('Report submitted.');}});
+    }
+    items.push({label:'Delete for me',run:()=>{hidden.add(m.id);writeLocalSet(hiddenMessageKey(),hidden);thread=thread.filter(x=>x.id!==m.id);paintThread();}});
+    const footer='<div class="vq-msg-action-reactions">'+EMOJIS.map(e=>'<button type="button" data-sheet-reaction="'+esc(e)+'" aria-label="React '+esc(e)+'">'+e+'</button>').join('')+'</div>';
+    openActionSheet('Message',items,footer);
+    const node=activeActionSheet;
+    node.querySelectorAll('[data-sheet-reaction]').forEach(b=>b.addEventListener('click',async()=>{const emoji=b.dataset.sheetReaction;closeActionSheet();await toggleReaction(id,emoji);}));
   }
   async function openConversation(peerId) {
     try {
@@ -403,7 +439,7 @@
       '<section class="vq-msg-conversation">'+
         '<header class="vq-msg-chat-head"><button type="button" class="vq-msg-back" data-vqmsg="back" aria-label="Back to inbox">←</button>'+
           '<button type="button" class="vq-msg-peer" data-vqmsg="profile">'+avatar(activePeer,42)+'<span><b>'+esc(activePeer.display_name||activePeer.username)+'</b><small id="vq-msg-peer-status" class="vq-msg-peer-status">'+(peerOnline?'<i class="vq-msg-online-dot"></i> Active now':'@'+esc(activePeer.username))+'</small></span></button>'+
-          '<button type="button" class="vq-msg-icon-button" data-vqmsg="refresh-thread" aria-label="Refresh conversation">'+msgIcon('more')+'</button></header>'+ 
+          '<button type="button" class="vq-msg-icon-button" data-vqmsg="chat-header-actions" aria-label="Conversation options">'+msgIcon('more')+'</button></header>'+ 
         '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div>'+
         (function(){const music=[...thread].reverse().find(x=>x.message_type==='audio'&&x.attachment_path&&!/voice-message/i.test(String(x.attachment_path).split('/').pop())&&signedMedia.get(x.attachment_path));if(!music)return '';const url=signedMedia.get(music.attachment_path),name=String(music.attachment_path).split('/').pop().replace(/^[0-9a-f-]{20,}_?/i,'')||'Audio message';return '<div class="vq-msg-music" data-music-id="'+esc(music.id)+'"><button type="button" data-vqmsg="music-toggle" aria-label="Play audio">▶</button><div class="vq-msg-music-info"><b>'+esc(name)+'</b><input type="range" min="0" max="100" value="0" aria-label="Seek audio"><small>0:00</small></div><audio preload="metadata" src="'+esc(url)+'"></audio></div>';})()+
         '<div class="vq-msg-thread" id="vq-msg-thread">'+
@@ -591,7 +627,8 @@
     if(action==='block-request'){e.preventDefault();const c=api();if(!confirm('Block this account?'))return;const q=await c.sb.from('user_blocks').upsert({blocker_id:c.cloudUser.id,blocked_id:b.dataset.peer},{onConflict:'blocker_id,blocked_id'});if(q.error){showError('Could not block this account.');return;}const rq=messageRequests.find(x=>x.sender_id===b.dataset.peer);if(rq)await c.sb.from('message_requests').update({status:'declined'}).eq('id',rq.id);messageRequests=messageRequests.filter(x=>x.sender_id!==b.dataset.peer);paintInbox();return;}
 
     if(action==='new'){e.preventDefault();const c=ctx();if(c)c.go({name:'explore'},true);return;}
-    if(action==='chat-actions'){e.preventDefault();await chatActions(b.dataset.peer);return;}
+    if(action==='chat-actions'){e.preventDefault();await chatActions(b.dataset.peer,false);return;}
+    if(action==='chat-header-actions'){e.preventDefault();await chatActions(activePeer&&activePeer.id,true);return;}
 
     if(action==='back'){e.preventDefault();const c=ctx();if(c)c.go({name:'messages'},false);return;}
     if(action==='refresh'){e.preventDefault();inboxLoadedFor=null;await loadInbox(true);return;}
@@ -601,7 +638,7 @@
     if(action==='attach'){e.preventDefault();$('#vq-msg-file')&&$('#vq-msg-file').click();return;}
     if(action==='record'){e.preventDefault();await startRecording();return;}
     if(action==='stop-record'){e.preventDefault();stopRecording();return;}
-    if(action==='reaction-menu'){e.preventDefault();openReactionPicker(id);return;}
+    if(action==='reaction-menu'){e.preventDefault();openMessageMenu(id);return;}
     if(action==='react'){e.preventDefault();await toggleReaction(id,b.dataset.emoji);const picker=$('.vq-msg-reaction-picker');if(picker)picker.remove();return;}
     if(action==='reply'){e.preventDefault();replyTo=id;paintThread();$('#vq-msg-input')&&$('#vq-msg-input').focus();return;}
     if(action==='cancel-reply'){e.preventDefault();replyTo=null;paintThread();return;}
@@ -609,14 +646,10 @@
     if(action==='explore'){e.preventDefault();const c=ctx();if(c)c.go({name:'explore'},true);return;}
   },true);
 
-  document.addEventListener('contextmenu',e=>{
-    const bubble=e.target.closest('.vq-msg-bubble');if(bubble){e.preventDefault();openReactionPicker(bubble.dataset.id);}
-  });
-  let pressTimer=null;
-  document.addEventListener('pointerdown',e=>{
-    const bubble=e.target.closest('.vq-msg-bubble');if(!bubble)return;
-    clearTimeout(pressTimer);pressTimer=setTimeout(()=>openReactionPicker(bubble.dataset.id),450);
-  });
+  let pressTimer=null,pressStartX=0,pressStartY=0,pressHeld=false;
+  document.addEventListener('contextmenu',e=>{const bubble=e.target.closest('.vq-msg-bubble');if(bubble){e.preventDefault();openMessageMenu(bubble.dataset.id);}});
+  document.addEventListener('pointerdown',e=>{const bubble=e.target.closest('.vq-msg-bubble');if(!bubble)return;pressHeld=false;pressStartX=e.clientX;pressStartY=e.clientY;clearTimeout(pressTimer);pressTimer=setTimeout(()=>{pressHeld=true;try{navigator.vibrate&&navigator.vibrate(20);}catch(_){}openMessageMenu(bubble.dataset.id);},450);});
+  document.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-pressStartX,e.clientY-pressStartY)>10)clearTimeout(pressTimer);});
   ['pointerup','pointercancel','pointerleave'].forEach(t=>document.addEventListener(t,()=>clearTimeout(pressTimer)));
   document.addEventListener('input',e=>{if(e.target.matches('.vq-msg-music input[type="range"]')){const box=e.target.closest('.vq-msg-music'),audio=box&&box.querySelector('audio');if(audio&&audio.duration)audio.currentTime=audio.duration*(Number(e.target.value)/100);}});
   document.addEventListener('change',e=>{if(e.target.matches('.vq-msg-music input[type="range"]')){const box=e.target.closest('.vq-msg-music'),audio=box&&box.querySelector('audio');if(audio&&audio.duration)audio.currentTime=audio.duration*(Number(e.target.value)/100);}});
