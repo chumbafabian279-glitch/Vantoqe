@@ -5,9 +5,21 @@
   let loadingInbox = false, loadingThread = false, inboxLoadedFor = null;
   let searchText = '', replyTo = null, realtimeChannel = null, refreshTimer = null;
   let recorder = null, recorderStream = null, recorderChunks = [], recording = false;
-  let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [];
+  let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [], pinnedRows = [], showPinnedOnly = false;
 
   const ctx = () => window.vantoqeMessagingContext ? window.vantoqeMessagingContext() : null;
+
+  const style=document.createElement('style');style.dataset.vantoqeMessageEnhancements='true';style.textContent=
+    '.vq-msg-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:3px 0 2px;position:relative}'+
+    '.vq-msg-reactions{display:flex;gap:4px;flex-wrap:wrap;margin:0!important}'+
+    '.vq-msg-reaction-chip,.vq-msg-reaction-add,.vq-msg-pin{border:1px solid #e7e2ef;background:#fff;color:#514965;border-radius:14px;padding:3px 8px;font-size:12px;min-height:28px;cursor:pointer}'+
+    '.vq-msg-reaction-chip.mine{background:#eee8fb;border-color:#9b83d0;color:#563b91}'+
+    '.vq-msg-reaction-add,.vq-msg-pin{font-size:15px;padding:2px 8px;color:#76629b}'+
+    '.vq-msg-pin.is-pinned{background:#eee8fb;border-color:#9b83d0;color:#563b91}'+
+    '.vq-msg-saved-toggle.active{background:#eee8fb;color:#563b91;border-radius:12px}'+
+    '.vq-msg-line{position:relative}';
+  if(!document.querySelector('style[data-vantoqe-message-enhancements]'))document.head.appendChild(style);
+
   const $ = (s, root=document) => root.querySelector(s);
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const initials = p => String((p && (p.display_name || p.username)) || 'V').trim().slice(0,1).toUpperCase();
@@ -173,7 +185,7 @@
       activePeer=mapProfile(peerQ.data);
       thread=(m.data||[]).slice().reverse();
       if(signedMediaUserId!==c.cloudUser.id){signedMedia=new Map();signedMediaExpiry=new Map();signedMediaUserId=c.cloudUser.id;}
-      messageReadRows=[];reactionRows=[];
+      messageReadRows=[];reactionRows=[];pinnedRows=[];showPinnedOnly=false;
       loadingThread=false;
 
       // Paint text immediately; storage signing and secondary metadata must not block the conversation.
@@ -182,14 +194,16 @@
       if(!ids.length)return;
       const paths=[...new Set(thread.filter(x=>x.attachment_path).map(x=>x.attachment_path))];
       const pathsToSign=paths.filter(path=>!signedMedia.has(path)||(signedMediaExpiry.get(path)||0)<Date.now()+60000);
-      const [readsQ,reactionsQ,signed]=await Promise.all([
+      const [readsQ,reactionsQ,pinsQ,signed]=await Promise.all([
         c.sb.from('message_reads').select('message_id,user_id,read_at').in('message_id',ids),
         c.sb.from('message_reactions').select('id,message_id,user_id,emoji').in('message_id',ids),
+        c.sb.from('message_pins').select('message_id,user_id,pinned_at').eq('user_id',c.cloudUser.id).in('message_id',ids),
         pathsToSign.length ? c.sb.storage.from('vantoqe-messages').createSignedUrls(pathsToSign,3600) : Promise.resolve({data:[],error:null})
       ]);
       if(activeConversation!==conversationId)return;
       if(!readsQ.error)messageReadRows=readsQ.data||[];
       if(!reactionsQ.error)reactionRows=reactionsQ.data||[];
+      if(!pinsQ.error)pinnedRows=pinsQ.data||[];
       if(!signed.error)(signed.data||[]).forEach(x=>{if(x.path&&x.signedUrl){signedMedia.set(x.path,x.signedUrl);signedMediaExpiry.set(x.path,Date.now()+55*60*1000);}});
       paintThread();
 
@@ -223,25 +237,30 @@
       '<section class="vq-msg-conversation">'+
         '<header class="vq-msg-chat-head"><button type="button" class="vq-msg-back" data-vqmsg="back" aria-label="Back to inbox">‹</button>'+
           '<button type="button" class="vq-msg-peer" data-vqmsg="profile">'+avatar(activePeer,42)+'<span><b>'+esc(activePeer.display_name||activePeer.username)+'</b><small>'+(peerOnline?'<i class="vq-msg-online-dot"></i> Active now':'@'+esc(activePeer.username))+'</small></span></button>'+
-          '<button type="button" class="vq-msg-icon-button" data-vqmsg="refresh-thread" aria-label="Refresh conversation">↻</button></header>'+
+          '<button type="button" class="vq-msg-icon-button vq-msg-saved-toggle '+(showPinnedOnly?'active':'')+'" data-vqmsg="toggle-saved" aria-label="'+(showPinnedOnly?'Show all messages':'View saved messages')+'" title="Saved messages">▣</button>'+
+          '<button type="button" class="vq-msg-icon-button" data-vqmsg="refresh-thread" aria-label="Refresh conversation">↻</button></header>'+ 
         '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div>'+
         '<div class="vq-msg-thread" id="vq-msg-thread">'+
-          (thread.length?thread.map(m=>{
+          ((showPinnedOnly?thread.filter(m=>pinnedRows.some(p=>p.message_id===m.id)):thread).length?(showPinnedOnly?thread.filter(m=>pinnedRows.some(p=>p.message_id===m.id)):thread).map(m=>{
             const mine=m.sender_id===me;
             const reactions=reactionRows.filter(r=>r.message_id===m.id);
             const grouped=new Map();reactions.forEach(r=>grouped.set(r.emoji,(grouped.get(r.emoji)||0)+1));
+            const myReaction=reactions.find(r=>r.user_id===me)?.emoji||'';
+            const isPinned=pinnedRows.some(p=>p.message_id===m.id);
             const seen=mine && messageReadRows.some(r=>r.message_id===m.id&&r.user_id===activePeer.id);
             const reply=m.reply_to_message_id?thread.find(x=>x.id===m.reply_to_message_id):null;
             return '<article class="vq-msg-line '+(mine?'mine':'theirs')+'" data-message-id="'+esc(m.id)+'">'+
-              '<div class="vq-msg-bubble '+(mine?'mine':'theirs')+'" data-vqmsg="reaction-menu" data-id="'+esc(m.id)+'">'+
+              '<div class="vq-msg-bubble '+(mine?'mine':'theirs')+'">'+
                 (reply?'<div class="vq-msg-reply-preview">'+esc(reply.body||'Attachment')+'</div>':'')+
                 messageBody(m)+
                 '<div class="vq-msg-meta"><time>'+esc(time(m.created_at))+'</time>'+(mine?'<span>'+(seen?'Seen':'Sent')+'</span>':'')+'</div>'+
               '</div>'+
-              (grouped.size?'<div class="vq-msg-reactions">'+[...grouped.entries()].map(x=>'<span>'+esc(x[0])+' '+x[1]+'</span>').join('')+'</div>':'')+
-              '<button type="button" class="vq-msg-reply-action" data-vqmsg="reply" data-id="'+esc(m.id)+'">Reply</button>'+
+              '<div class="vq-msg-actions">'+(grouped.size?'<div class="vq-msg-reactions">'+[...grouped.entries()].map(x=>'<button type="button" class="vq-msg-reaction-chip '+(x[0]===myReaction?'mine':'')+'" data-vqmsg="react" data-id="'+esc(m.id)+'" data-emoji="'+esc(x[0])+'" aria-label="React with '+esc(x[0])+'">'+esc(x[0])+' '+x[1]+'</button>').join('')+'</div>':'')+
+                '<button type="button" class="vq-msg-reaction-add" data-vqmsg="reaction-menu" data-id="'+esc(m.id)+'" aria-label="Add reaction">☺</button>'+
+                '<button type="button" class="vq-msg-pin '+(isPinned?'is-pinned':'')+'" data-vqmsg="toggle-pin" data-id="'+esc(m.id)+'" aria-label="'+(isPinned?'Remove saved message':'Save message')+'" title="'+(isPinned?'Remove saved message':'Save message')+'">'+(isPinned?'▣':'♧')+'</button>'+
+                '<button type="button" class="vq-msg-reply-action" data-vqmsg="reply" data-id="'+esc(m.id)+'">Reply</button></div>'+ 
             '</article>';
-          }).join(''):'<div class="vq-msg-first"><div>✦</div><b>Start the conversation</b><span>Send a message to '+esc(activePeer.display_name||activePeer.username)+'.</span></div>')+
+          }).join(''):(showPinnedOnly?'<div class="vq-msg-first"><div>▣</div><b>No saved messages yet</b><span>Tap the bookmark beside any message to keep it here.</span></div>':'<div class="vq-msg-first"><div>✦</div><b>Start the conversation</b><span>Send a message to '+esc(activePeer.display_name||activePeer.username)+'.</span></div>'))+
         '</div>'+
         (replyTo?'<div class="vq-msg-replying"><span>Replying to a message</span><button type="button" data-vqmsg="cancel-reply">×</button></div>':'')+
         '<div class="vq-msg-composer"><button type="button" class="vq-msg-attach" data-vqmsg="attach" aria-label="Attach media">＋</button>'+
@@ -263,9 +282,13 @@
       if(body.length>5000)return showError('Messages must be 5,000 characters or fewer.');
       const payload={conversation_id:activeConversation,sender_id:c.cloudUser.id,body:body,message_type:'text',client_nonce:crypto.randomUUID()};
       if(replyTo)payload.reply_to_message_id=replyTo;
+      const tempId='tmp-'+crypto.randomUUID(),conversationId=activeConversation,peerId=activePeer.id;
+      const optimistic={id:tempId,conversation_id:conversationId,sender_id:c.cloudUser.id,body,message_type:'text',created_at:new Date().toISOString()};
+      thread.push(optimistic);replyTo=null;input.value='';paintThread();
       const q=await c.sb.from('messages').insert(payload).select().single();
       if(q.error)throw q.error;
-      replyTo=null;await loadThread(activeConversation,activePeer.id);await loadInbox(true);
+      if(activeConversation===conversationId){const at=thread.findIndex(x=>x.id===tempId);if(at>=0)thread[at]=q.data;paintThread();loadThread(conversationId,peerId).catch(()=>{});}
+      loadInbox(true).catch(()=>{});
     } catch(err) {
       console.warn('Message send failed',err && err.message);
       showError('Your message was not sent. Please check your connection and try again.');
@@ -296,19 +319,36 @@
   }
 
   async function toggleReaction(messageId, emoji) {
+    const c=api(),userId=c.cloudUser.id;
+    const previous=reactionRows.find(r=>r.message_id===messageId&&r.user_id===userId);
+    const snapshot=reactionRows.slice();
     try {
-      const c=api();
-      const existing=await c.sb.from('message_reactions').select('id,emoji').eq('message_id',messageId).eq('user_id',c.cloudUser.id).maybeSingle();
-      if(existing.error)throw existing.error;
-      if(existing.data && existing.data.emoji===emoji){
-        const del=await c.sb.from('message_reactions').delete().eq('id',existing.data.id);if(del.error)throw del.error;
-      } else {
-        if(existing.data){const del=await c.sb.from('message_reactions').delete().eq('id',existing.data.id);if(del.error)throw del.error;}
-        const ins=await c.sb.from('message_reactions').insert({message_id:messageId,user_id:c.cloudUser.id,emoji:emoji});if(ins.error)throw ins.error;
-      }
-      await loadThread(activeConversation,activePeer.id);
+      if(previous&&previous.emoji===emoji)reactionRows=reactionRows.filter(r=>r!==previous);
+      else if(previous)previous.emoji=emoji;
+      else reactionRows.push({id:'local-'+messageId,message_id:messageId,user_id:userId,emoji});
+      paintThread();
+      const q=previous&&previous.emoji===emoji
+        ? await c.sb.from('message_reactions').delete().eq('message_id',messageId).eq('user_id',userId)
+        : await c.sb.from('message_reactions').upsert({message_id:messageId,user_id:userId,emoji},{onConflict:'message_id,user_id'});
+      if(q.error)throw q.error;
     } catch(err) {
-      console.warn('Message reaction failed',err && err.message);showError('Could not update this reaction.');
+      reactionRows=snapshot;paintThread();console.warn('Message reaction failed',err&&err.message);showError('Could not update this reaction.');
+    }
+  }
+
+  async function togglePin(messageId) {
+    const c=api(),userId=c.cloudUser.id,existing=pinnedRows.find(p=>p.message_id===messageId);
+    const snapshot=pinnedRows.slice();
+    try {
+      if(existing)pinnedRows=pinnedRows.filter(p=>p!==existing);
+      else pinnedRows.push({message_id:messageId,user_id:userId,pinned_at:new Date().toISOString()});
+      paintThread();
+      const q=existing
+        ? await c.sb.from('message_pins').delete().eq('message_id',messageId).eq('user_id',userId)
+        : await c.sb.from('message_pins').upsert({message_id:messageId,user_id:userId},{onConflict:'message_id,user_id'});
+      if(q.error)throw q.error;
+    } catch(err) {
+      pinnedRows=snapshot;paintThread();console.warn('Message save failed',err&&err.message);showError('Could not save this message.');
     }
   }
 
@@ -378,6 +418,8 @@
     if(action==='back'){e.preventDefault();const c=ctx();if(c)c.go({name:'messages'},false);return;}
     if(action==='refresh'){e.preventDefault();inboxLoadedFor=null;await loadInbox(true);return;}
     if(action==='refresh-thread'){e.preventDefault();if(activeConversation&&activePeer)await loadThread(activeConversation,activePeer.id);return;}
+    if(action==='toggle-saved'){e.preventDefault();showPinnedOnly=!showPinnedOnly;paintThread();return;}
+    if(action==='toggle-pin'){e.preventDefault();await togglePin(id);return;}
     if(action==='send'){e.preventDefault();await sendText();return;}
     if(action==='attach'){e.preventDefault();$('#vq-msg-file')&&$('#vq-msg-file').click();return;}
     if(action==='record'){e.preventDefault();await startRecording();return;}
