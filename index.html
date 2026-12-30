@@ -202,9 +202,15 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .verified{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--coral);color:#fff;margin-left:6px;vertical-align:-4px}
 .banner{background:var(--gold-soft);color:var(--pastel-ink);border-radius:999px;padding:12px 18px;display:flex;align-items:center;gap:10px;font-weight:700}
 @media (prefers-color-scheme:dark){.banner{color:var(--ink)}}
-.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--seg);border-radius:999px;padding:5px;gap:4px}
-.seg button{min-height:42px;border-radius:999px;font-weight:700;color:var(--mut);text-align:center}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));grid-auto-flow:row;background:var(--seg);border-radius:20px;padding:6px;gap:6px;width:100%;box-sizing:border-box}
+.seg button{min-width:0;min-height:48px;padding:9px 12px;border-radius:14px;font-size:clamp(13px,1.7vw,15px);line-height:1.25;font-weight:700;color:var(--mut);text-align:center;white-space:normal;overflow-wrap:anywhere}
 .seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.device-account-list{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%}
+.device-account-row{display:flex!important;align-items:center;gap:14px!important;width:100%;min-width:0;min-height:76px;padding:12px 16px!important;text-align:left;box-sizing:border-box}
+.device-account-row .wt{flex:1;min-width:0;text-align:left}
+.device-account-row .wt b{display:block;font-size:16px;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+.device-account-row .hd{font-size:14px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.device-account-status{flex:none;margin-left:auto;font-size:13px;padding:7px 11px}
 .empty{border:1.5px dashed var(--line);border-radius:28px;padding:34px 22px;text-align:center;background:var(--card)}
 .empty .ico{width:72px;height:72px;border-radius:22px;background:var(--gold);display:grid;place-items:center;margin:0 auto 16px;color:var(--pastel-ink)}
 .empty h3{font-family:var(--serif);font-size:28px;line-height:1.1;letter-spacing:-.02em;margin-bottom:8px}
@@ -1256,7 +1262,7 @@ function vAuth(){
    <button class="btn block lift" data-act="${up?'signUp':'signIn'}">${up?'Create account':'Log in'}</button>
 
   </div>
-  ${!up&&S.accounts.length?`<h2 class="sec mt2" style="font-size:22px">On this device</h2><div class="mt">${S.accounts.map(x=>`<button class="card th" data-act="pickAcct" data-id="${x.id}">${avatar(x.id===S.activeId?ME:person(x.h),48)}<span class="wt"><b>${esc(x.profile.n)}</b><span class="hd"><span class="hl">@${x.h}</span></span></span><span class="pill ${x.loggedIn?'mint':''}" style="margin-left:auto">${x.loggedIn?'Active':'Log in'}</span></button>`).join('')}</div>`:''}
+  \${!up&&S.accounts.length?\`<h2 class="sec mt2" style="font-size:22px">On this device</h2><div class="device-account-list mt">\${S.accounts.map(x=>\`<button class="card th device-account-row" data-act="pickAcct" data-id="\${x.id}">\${avatar(x.id===S.activeId?ME:person(x.h),52)}<span class="wt"><b>\${esc(x.profile.n)}</b><span class="hd"><span class="hl">@\${x.h}</span></span></span><span class="pill \${x.loggedIn?'mint':''} device-account-status">\${x.loggedIn?'Active':'Log in'}</span></button>\`).join('')}</div>\`:''}
   <p class="mt2" style="text-align:center"><button class="btn ghost" data-act="authCancel">${S.activeId?'Cancel':'Keep browsing'}</button></p>
 `;
 }
@@ -1367,7 +1373,7 @@ async function accountsModal(){
   }catch(e){console.warn('Saved account verification failed',e)}
  }
  openModal(`<h2>Switch accounts</h2><p class="sub" style="margin-bottom:14px">Choose an account saved on this device.</p>
- <div class="gap" style="gap:8px">${rows.length?rows.map(a=>{const active=a.id===cloudUser?.id;const p={h:a.h,n:a.n||a.h,img:a.img||null};return `<div class="row" style="gap:10px"><span class="who" style="flex:1">${avatar(p,46)}<span class="wt"><b>${esc(p.n)}</b><span class="hd"><span class="hl">@${esc(a.h)}</span></span></span></span>${active?'<span class="pill mint">Active</span>':`<button class="btn sm" data-act="pickAcct" data-id="${esc(a.id)}">Switch</button>`}</div>`}).join(''):'<div class="empty"><p>No other accounts saved on this device yet.</p></div>'}</div>
+ <div class="device-account-list">\${rows.length?rows.map(a=>{const active=a.id===cloudUser?.id;const p={h:a.h,n:a.n||a.h,img:a.img||null};return \`<div class="card device-account-row"><span class="who" style="flex:1;min-width:0">\${avatar(p,52)}<span class="wt"><b>\${esc(p.n)}</b><span class="hd"><span class="hl">@\${esc(a.h)}</span></span></span></span>\${active?'<span class="pill mint device-account-status">Active</span>':\`<button class="btn sm" data-act="pickAcct" data-id="\${esc(a.id)}">Switch</button>\`}</div>\`}).join(''):'<div class="empty"><p>No other accounts saved on this device yet.</p></div>'}</div>
  <div class="gap mt2" style="gap:10px"><button class="btn ghost block" data-act="addAccount">${ic('plus',18)}Add another account</button>${cloudUser?'<button class="btn ghost block" data-act="logout">Log out of @'+esc(ME.h)+'</button>':''}</div>`);
 }
 
