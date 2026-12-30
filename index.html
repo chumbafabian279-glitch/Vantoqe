@@ -2275,17 +2275,36 @@ async function writeCloudPresence(){
 }
 async function startCloudPresence(){
  if(!cloudUser||!sb)return;
- if(cloudPresenceChannel)await sb.removeChannel(cloudPresenceChannel);
- if(cloudPresenceHeartbeat)clearInterval(cloudPresenceHeartbeat);
- await refreshCloudPresence();
- cloudPresenceChannel=sb.channel('vantoqe-presence-db').on('postgres_changes',{event:'*',schema:'public',table:'user_presence'},()=>refreshCloudPresence());
- cloudPresenceChannel.subscribe(async status=>{
-  if(status==='SUBSCRIBED'){
-   await writeCloudPresence();
-   await refreshCloudPresence();
-   cloudPresenceHeartbeat=setInterval(async()=>{await writeCloudPresence();await refreshCloudPresence()},30000);
-  }
- });
+ try{
+  if(cloudPresenceHeartbeat){clearInterval(cloudPresenceHeartbeat);cloudPresenceHeartbeat=null}
+  if(cloudPresenceChannel){const previous=cloudPresenceChannel;cloudPresenceChannel=null;try{await sb.removeChannel(previous)}catch(e){console.warn('Presence channel cleanup failed',e)}}
+  try{await refreshCloudPresence()}catch(e){console.warn('Presence refresh unavailable',e)}
+  const channel=sb.channel('vantoqe-presence-db');
+  cloudPresenceChannel=channel;
+  channel.on('postgres_changes',{event:'*',schema:'public',table:'user_presence'},()=>{
+   refreshCloudPresence().catch(e=>console.warn('Presence update unavailable',e));
+  });
+  channel.subscribe(status=>{
+   if(cloudPresenceChannel!==channel)return;
+   if(status==='SUBSCRIBED'){
+    writeCloudPresence().catch(e=>console.warn('Presence update unavailable',e));
+    refreshCloudPresence().catch(e=>console.warn('Presence refresh unavailable',e));
+    if(cloudPresenceHeartbeat)clearInterval(cloudPresenceHeartbeat);
+    cloudPresenceHeartbeat=setInterval(()=>{
+     if(cloudUser){
+      writeCloudPresence().catch(e=>console.warn('Presence heartbeat unavailable',e));
+      refreshCloudPresence().catch(e=>console.warn('Presence refresh unavailable',e));
+     }
+    },30000);
+   }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){
+    console.warn('Presence realtime unavailable:',status);
+    if(cloudPresenceHeartbeat){clearInterval(cloudPresenceHeartbeat);cloudPresenceHeartbeat=null}
+   }
+  });
+ }catch(e){
+  console.warn('Presence service unavailable; continuing without online status.',e);
+  if(cloudPresenceHeartbeat){clearInterval(cloudPresenceHeartbeat);cloudPresenceHeartbeat=null}
+ }
 }
 document.addEventListener('visibilitychange',()=>{if(cloudUser)writeCloudPresence()});
 async function stopCloudPresence(){
@@ -2693,7 +2712,7 @@ async function finishCloudSignIn(user,meta={}){
  if(!a.data)a.data=freshData();
  await loadCloudFollows();
  await loadCloudPosts();await loadCloudShorts();await loadCloudProjects();await loadCloudOpenCalls();
- await loadCloudPresenceProfiles();await startCloudPresence();
+ try{await loadCloudPresenceProfiles();await startCloudPresence()}catch(presenceError){console.warn('Presence setup skipped; sign-in will continue.',presenceError)}
  await refreshCloudReactions();await loadCloudStories();await loadCommunityInteractions();activate(a);await loadCloudRelays();await loadCloudNotificationPreferences();await loadCloudRelayNotifications();await loadCloudOpenCalls();scheduleCloudSave();toast('Welcome to Vantoqe, '+a.profile.n.split(' ')[0]);
 }
 async function refreshCloudReactions(){
