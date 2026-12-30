@@ -217,7 +217,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 /* feed */
 .post{margin:14px 0}
 .post.card{margin-left:-20px;margin-right:-20px;border-radius:0;border-left:0;border-right:0}
-.ph{display:flex;align-items:center;gap:10px;padding:16px 18px;justify-content:space-between}.ph>.who{flex:1;min-width:0}.ph-right{display:flex;align-items:center;gap:8px;flex:none}.ph-follow{min-height:36px;padding:0 13px}.post-more{width:44px;height:44px;min-width:44px;display:grid;place-items:center;border-radius:50%;color:var(--mut);background:transparent}.post-more:active,.post-more:focus-visible{background:var(--coral-soft);color:var(--coral);outline:2px solid transparent}.post-menu-list{display:grid;gap:6px;margin-top:16px}.post-menu-item{display:flex;align-items:center;gap:14px;min-height:52px;padding:0 14px;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);font-weight:700;text-align:left}.post-menu-item.danger{color:var(--err)}.post-menu-item:active{background:var(--coral-soft)}
+.ph{display:flex;align-items:center;gap:10px;padding:16px 18px;justify-content:space-between}.ph>.who{flex:1;min-width:0}.ph-right{display:flex;align-items:center;gap:8px;flex:none}.ph-follow{min-height:36px;padding:0 13px}.post-more{width:44px;height:44px;min-width:44px;display:grid;place-items:center;border-radius:50%;color:var(--mut);background:transparent}.post-more:active,.post-more:focus-visible{background:var(--coral-soft);color:var(--coral);outline:2px solid transparent}.post-menu-list{display:grid;gap:6px;margin-top:16px}.post-menu-item{display:flex;align-items:center;gap:14px;min-height:52px;padding:0 14px;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);font-weight:700;text-align:left}.post-menu-item.danger{color:var(--err)}.post-menu-item:active{background:var(--coral-soft)}.comment-more{width:34px;height:34px;min-width:34px;display:grid;place-items:center;border-radius:50%;color:var(--mut);background:transparent;margin-left:4px}.comment-more:active,.comment-more:focus-visible{background:var(--coral-soft);color:var(--coral)}.comment-item{position:relative}
 .who{display:flex;align-items:center;gap:12px;min-width:0}
 .wt{display:flex;flex-direction:column;min-width:0}
 .wt b{font-weight:700}
@@ -2349,7 +2349,8 @@ function commentRowHtml(row,idx,kind){
  const lpAttrs=community?' data-lp="communityComment" data-id="'+esc(ref)+'" data-type="'+esc(kind.split(':')[1]||'')+'" data-content-id="'+esc(kind.split(':').slice(2).join(':'))+'" data-copy="'+esc(row.body||row.t||'')+'"'+(own?' data-lp-own="1"':''):' data-lp="comment" data-id="'+esc(ref)+'" data-pid="'+esc(kind.split(':').slice(1).join(':'))+'" data-copy="'+esc(row.body||row.t||'')+'"'+(own?' data-lp-own="1"':'')+(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(kind.split(':').slice(1).join(':')))&&row.user_id?' data-cloud-comment="1"':'');
  const author=person(handle)||row.profile;
  const authorLink=author?'<button class="comment-author-link" data-act="creator" data-id="'+esc(handle)+'" aria-label="Open @'+esc(handle)+' creator profile">'+avatar(p,38)+'<span class="cmt-author"><b>'+esc(row.n||p.n||handle)+'</b><span class="comment-username">@'+esc(handle)+'</span></span></button>':'<span class="comment-author-link">'+avatar(p,38)+'<span class="cmt-author"><b>'+esc(row.n||p.n||'Creator')+'</b><span class="comment-username">@'+esc(handle)+'</span></span></span>';
- return '<div class="comment-item-wrap" data-comment-row="'+esc(key)+'"><div class="comment-item"'+lpAttrs+'>'+authorLink+'<span class="comment-body"><span class="comment-text">'+esc(row.t||row.body||'')+'</span><span class="comment-meta">Just now · <button class="comment-reply-trigger" data-act="commentReply" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" data-key="'+esc(key)+'">Reply</button></span></span><button class="comment-heart" data-act="commentHeart" data-key="'+esc(key)+'" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" aria-pressed="'+liked+'" aria-label="Like comment">'+ic('heart',18)+'<small>'+count+'</small></button></div><button class="comment-replies-link" data-act="commentReply" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" data-key="'+esc(key)+'">'+(replyCount?replyCount+' replies':'Reply')+'</button></div>';
+ const menu=own?'<button class="comment-more" data-act="commentMenu" data-id="'+esc(ref)+'" data-pid="'+esc(kind.split(':').slice(1).join(':'))+'" data-cloud="'+(row.user_id?'1':'0')+'" aria-label="Comment options">'+ic('more-vertical',18)+'</button>':'<button class="comment-more" data-act="commentMenu" data-id="'+esc(ref)+'" data-pid="'+esc(kind.split(':').slice(1).join(':'))+'" data-owner="'+esc(row.user_id||'')+'" data-handle="'+esc(handle)+'" aria-label="Comment options">'+ic('more-vertical',18)+'</button>';
+ return '<div class="comment-item-wrap" data-comment-row="'+esc(key)+'"><div class="comment-item"'+lpAttrs+'>'+authorLink+'<span class="comment-body"><span class="comment-text">'+esc(row.t||row.body||'')+'</span><span class="comment-meta">Just now · <button class="comment-reply-trigger" data-act="commentReply" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" data-key="'+esc(key)+'">Reply</button></span></span><button class="comment-heart" data-act="commentHeart" data-key="'+esc(key)+'" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" aria-pressed="'+liked+'" aria-label="Like comment">'+ic('heart',18)+'<small>'+count+'</small></button>'+menu+'</div><button class="comment-replies-link" data-act="commentReply" data-type="'+type+'" data-comment-ref="'+esc(ref)+'" data-key="'+esc(key)+'">'+(replyCount?replyCount+' replies':'Reply')+'</button></div>';
 }
 function syncPostCommentCount(id,count){
  const p=S.posts.find(x=>String(x.id)===String(id));if(p){p.cm=Array.from({length:count},(_,i)=>p.cm?.[i]||{});}
@@ -2719,12 +2720,23 @@ async function openLiveRoom(payload,isHost){
  }
 }
 const ACT={
+ commentMenu(d){
+  if(!S.activeId)return promptJoin('manage comment options');
+  const wrap=document.querySelector('[data-comment-row] [data-lp="comment"][data-id="'+CSS.escape(String(d.id))+'"]');
+  const own=!!wrap?.hasAttribute('data-lp-own');
+  if(own){
+   const cloud=d.cloud==='1'||wrap?.hasAttribute('data-cloud-comment');
+   openModal('<h2>Your comment</h2><div class="post-menu-list"><button class="post-menu-item" data-act="'+(cloud?'editCloudComment':'editComment')+'" data-id="'+esc(d.id)+'" data-pid="'+esc(d.pid)+'">'+ic('pencil',20)+'<span>Edit comment</span></button><button class="post-menu-item danger" data-act="'+(cloud?'deleteCloudComment':'askDel')+'" data-kind="comment" data-id="'+esc(d.id)+'" data-pid="'+esc(d.pid)+'">'+ic('trash',20)+'<span>Delete comment</span></button></div>');
+   return;
+  }
+  openModal('<h2>Comment options</h2><div class="post-menu-list"><button class="post-menu-item danger" data-act="vantoqeReportContent" data-type="comment" data-id="'+esc(d.id)+'" data-owner="'+esc(d.owner||'')+'">'+ic('flag',20)+'<span>Report comment</span></button><button class="post-menu-item danger" data-act="vantoqeBlockPrompt" data-id="'+esc(d.handle||'')+'">'+ic('ban',20)+'<span>Block account</span></button></div>');
+ },
  postMenu(d){
   const p=S.posts.find(x=>String(x.id)===String(d.id));if(!p)return;
   if(!S.activeId)return promptJoin('manage post options');
-  if(p.by===ME.h){openModal('<h2>Your post</h2><div class="post-menu-list"><button class="post-menu-item" data-act="editPost" data-id="'+esc(p.id)+'">'+ic('pencil',21)+'<span>Edit post</span></button><button class="post-menu-item danger" data-act="askDel" data-kind="post" data-id="'+esc(p.id)+'">'+ic('trash',21)+'<span>Delete post</span></button></div>');return}
-  const muted=S.mutedUsers.has(p.by);
-  openModal('<h2>Post options</h2><div class="post-menu-list"><button class="post-menu-item" data-act="notInterested" data-id="'+esc(p.id)+'">'+ic('eye-off',21)+'<span>Not interested</span></button><button class="post-menu-item" data-act="toggleMute" data-id="'+esc(p.by)+'">'+ic(muted?'volume-2':'volume-x',21)+'<span>'+(muted?'Unmute account':'Mute account')+'</span></button><button class="post-menu-item danger" data-act="vantoqeBlockPrompt" data-id="'+esc(p.by)+'">'+ic('ban',21)+'<span>Block account</span></button><button class="post-menu-item danger" data-act="vantoqeReportContent" data-type="post" data-id="'+esc(p.id)+'" data-owner="'+esc(p.authorId||'')+'">'+ic('flag',21)+'<span>Report post</span></button></div>');
+  if(p.by===ME.h){openModal('<h2>Your post</h2><div class="post-menu-list"><button class="post-menu-item" data-act="editPost" data-id="'+esc(p.id)+'">'+ic('pencil',21)+'<span>Edit caption or details</span></button><button class="post-menu-item" data-act="copyPostLink" data-id="'+esc(p.id)+'">'+ic('link',21)+'<span>Copy post link</span></button><button class="post-menu-item danger" data-act="askDel" data-kind="post" data-id="'+esc(p.id)+'">'+ic('trash',21)+'<span>Delete post</span></button></div>');return}
+  const muted=S.mutedUsers.has(p.by),saved=S.saved.has(p.id),hidden=S.notInterestedPosts.has(p.id);
+  openModal('<h2>Post options</h2><div class="post-menu-list"><button class="post-menu-item" data-act="save" data-id="'+esc(p.id)+'">'+ic(saved?'bookmark-check':'bookmark',21)+'<span>'+(saved?'Remove from saved':'Save post for later')+'</span></button><button class="post-menu-item" data-act="notInterested" data-id="'+esc(p.id)+'">'+ic('eye-off',21)+'<span>'+(hidden?'Show more like this':'See fewer like this')+'</span></button><button class="post-menu-item" data-act="toggleMute" data-id="'+esc(p.by)+'">'+ic(muted?'volume-2':'volume-x',21)+'<span>'+(muted?'Unmute account':'Mute account')+'</span></button><button class="post-menu-item" data-act="copyPostLink" data-id="'+esc(p.id)+'">'+ic('link',21)+'<span>Copy post link</span></button><button class="post-menu-item" data-act="sharePost" data-id="'+esc(p.id)+'">'+ic('share',21)+'<span>Share post</span></button><button class="post-menu-item danger" data-act="vantoqeBlockPrompt" data-id="'+esc(p.by)+'">'+ic('ban',21)+'<span>Block account</span></button><button class="post-menu-item danger" data-act="vantoqeReportContent" data-type="post" data-id="'+esc(p.id)+'" data-owner="'+esc(p.authorId||'')+'">'+ic('flag',21)+'<span>Report post</span></button></div>');
  },
  notInterested(d){if(!S.notInterestedPosts.has(d.id))S.notInterestedPosts.add(d.id);closeModal();scheduleSave();scheduleCloudSave();toast('You’ll see less like this');render()},
  toggleMute(d){const on=!S.mutedUsers.has(d.id);on?S.mutedUsers.add(d.id):S.mutedUsers.delete(d.id);closeModal();scheduleSave();scheduleCloudSave();toast(on?'Account muted':'Account unmuted');render()},
@@ -3540,6 +3552,13 @@ editTurn(d){
   const url='https://my-vantoqe-project.vercel.app/#calls',text=`${q.title} — Open Call by ${person(q.by).n} on Vantoqe. ${q.desc}`;
   if(navigator.share){navigator.share({title:q.title,text,url}).catch(()=>{});return}
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url+' — '+text).then(()=>toast('Link copied'),()=>toast('Link: '+url));else toast('Link: '+url);
+ },
+ copyPostLink(d){
+  const q=S.posts.find(x=>String(x.id)===String(d.id));if(!q)return;
+  const url='https://vantoqe.app/p/'+encodeURIComponent(q.id);
+  const fallback=()=>{const a=document.createElement('textarea');a.value=url;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();toast(ok?'Post link copied':'Copy this link: '+url)};
+  if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(()=>toast('Post link copied'),fallback);else fallback();
+  closeModal();
  },
  sharePost(d){
   const q=S.posts.find(x=>x.id===d.id);if(!q)return;
