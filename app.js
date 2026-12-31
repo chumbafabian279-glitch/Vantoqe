@@ -245,7 +245,7 @@ function renderInner(){
   $('#view').innerHTML=h;chrome();if(r.name==='shared')shPending();
 }
 function go(route,push){
-  if(!S.activeId&&['activity','messages','thread','profile','settings','saved','pieceStudio'].includes(route.name)){promptJoin('see your activity, messages and profile');return}
+  if(!S.activeId&&['activity','messages','thread','profile','settings','saved','pieceStudio'].includes(route.name)){promptJoin(route.name==='pieceStudio'?'create and collaborate in Pass the Piece':'see your activity, messages and profile');return}
   if(S.route.name==='activity')S.notes.forEach(n=>n.unread=0);
   if(push)S.stack.push(S.route);else S.stack=[];
   S.route=route;S.pfCat='All';S.chTab='entries';
@@ -1769,7 +1769,7 @@ const ACT={
   $('#r-kind').value=d.id;$('#blk-words').style.display=d.id==='words'?'':'none';$('#blk-image').style.display=d.id==='image'?'':'none';
   document.querySelectorAll('#modal [data-act=relayKind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===d.id)));
  },
- startRelay(){this.pieceNew()}, 
+ startRelay(){ACT.pieceNew()}, 
   async set(v){
     if(window.storage){try{const r=await window.storage.set(STATE_KEY,v,false);if(r){this.mode='storage';return true}}catch(e){}}
     try{localStorage.setItem(STATE_KEY,v);this.mode='local';return true}catch(e){return false}
