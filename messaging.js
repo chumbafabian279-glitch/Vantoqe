@@ -452,7 +452,8 @@
       const locallyHidden=readLocalSet(hiddenMessageKey());
       thread=(m.data||[]).slice().reverse().filter(row=>!locallyHidden.has(row.id));
       if(signedMediaUserId!==c.cloudUser.id){signedMedia=new Map();signedMediaExpiry=new Map();signedMediaUserId=c.cloudUser.id;}
-      messageReadRows=[];reactionRows=[];
+      messageReadRows=[];reactionRows=[];groupReceiptUsers=new Set();
+      if(activePeer&&activePeer.is_group){const mr=await c.sb.from('conversation_members').select('user_id,read_receipts_enabled').eq('conversation_id',conversationId).is('removed_at',null);if(!mr.error)groupReceiptUsers=new Set((mr.data||[]).filter(x=>x.read_receipts_enabled!==false).map(x=>x.user_id));}
       loadingThread=false;
 
       // Paint text immediately; storage signing and secondary metadata must not block the conversation.
@@ -510,13 +511,14 @@
           (thread.length?thread.map(m=>{
             const mine=m.sender_id===me;
             const myReaction=reactionRows.find(r=>r.message_id===m.id&&r.user_id===me)?.emoji||'';
-            const seen=mine && messageReadRows.some(r=>r.message_id===m.id&&r.user_id===activePeer.id);
+            const seen=mine && (activePeer.is_group ? messageReadRows.filter(r=>r.message_id===m.id&&r.user_id!==me&&groupReceiptUsers.has(r.user_id)).length>0 : messageReadRows.some(r=>r.message_id===m.id&&r.user_id===activePeer.id));
+            const seenCount=activePeer.is_group&&mine?messageReadRows.filter(r=>r.message_id===m.id&&r.user_id!==me&&groupReceiptUsers.has(r.user_id)).length:0;
             const reply=m.reply_to_message_id?thread.find(x=>x.id===m.reply_to_message_id):null;
             return '<article class="vq-msg-line '+(mine?'mine':'theirs')+'" data-message-id="'+esc(m.id)+'">'+
               '<div class="vq-msg-bubble '+(mine?'mine':'theirs')+'" data-id="'+esc(m.id)+'">'+
                 (reply?'<div class="vq-msg-reply-preview">'+esc(reply.body||'Attachment')+'</div>':'')+
                 messageBody(m)+
-                '<div class="vq-msg-meta"><span class="vq-msg-meta-left"><time>'+esc(time(m.created_at))+'</time>'+(mine?'<span>'+(seen?'Seen':'Sent')+'</span>':'')+'</span>'+(myReaction?'<span class="vq-msg-inline-reaction" aria-label="Your reaction">'+esc(myReaction)+'</span>':'')+'</div>'+
+                '<div class="vq-msg-meta"><span class="vq-msg-meta-left"><time>'+esc(time(m.created_at))+'</time>'+(mine?'<span>'+(activePeer.is_group?(seenCount?'Seen by '+seenCount:'Sent'):(seen?'Seen':'Sent'))+'</span>':'')+'</span>'+(myReaction?'<span class="vq-msg-inline-reaction" aria-label="Your reaction">'+esc(myReaction)+'</span>':'')+'</div>'+
               '</div>'+
             '</article>';
           }).join(''):'<div class="vq-msg-first"><div>✦</div><b>Start the conversation</b><span>Send a message to '+esc(activePeer.display_name||activePeer.username)+'.</span></div>')+
