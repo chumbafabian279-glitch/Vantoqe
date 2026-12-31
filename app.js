@@ -238,13 +238,14 @@ function renderInner(){
   else if(r.name==='settings')h=vSettings();
   else if(r.name==='saved')h=vSaved();
   else if(r.name==='relay')h=vRelay(r.id);
+  else if(r.name==='pieceStudio')h=pieceStudioView(r.id);
   else if(r.name==='project')h=vProject(r.id);
   else if(r.name==='shared')h=vShared(r.id);
   if(r.name!=='shared')S.sh=null;
   $('#view').innerHTML=h;chrome();if(r.name==='shared')shPending();
 }
 function go(route,push){
-  if(!S.activeId&&['activity','messages','thread','profile','settings','saved'].includes(route.name)){promptJoin('see your activity, messages and profile');return}
+  if(!S.activeId&&['activity','messages','thread','profile','settings','saved','pieceStudio'].includes(route.name)){promptJoin('see your activity, messages and profile');return}
   if(S.route.name==='activity')S.notes.forEach(n=>n.unread=0);
   if(push)S.stack.push(S.route);else S.stack=[];
   S.route=route;S.pfCat='All';S.chTab='entries';
@@ -448,12 +449,92 @@ function relayCard(r){
   return `<button class="card ch" data-act="openRelay" data-id="${r.id}"><span class="cv">${prev}</span><span><span class="row wrap" style="gap:6px">${relayPill(r)}</span><h3>${esc(r.title)}</h3><span class="sub">${r.turns.length} of ${r.max} turns · ${authors(r).slice(0,3).map(x=>'@'+x).join(', ')}</span></span></button>`;
 }
 function vRelays(){
-  const mine=S.relays.filter(r=>canAdd(r)&&r.passTo===ME.h),open=S.relays.filter(r=>!r.done&&!mine.includes(r)),fin=S.relays.filter(r=>r.done);
-  return `<button class="btn lift block" data-act="startRelay">${ic('plus',20)}Pass the Piece</button><button class="btn ghost block mt" data-act="startShared">${ic('image',20)}Start a shared post</button>${sharedSections()}
-  ${mine.length?`<h2 class="sec mt2">Passed to you</h2>${mine.map(relayCard).join('')}`:''}
-  ${open.length?`<h2 class="sec mt2">Waiting for a turn</h2>${open.map(relayCard).join('')}`:''}
-  ${fin.length?`<h2 class="sec mt2">Finished pieces</h2>${fin.map(relayCard).join('')}`:''}`;
+ const list=S.pieceProjects||[];
+ const cards=list.filter(p=>!p._invited).map(p=>'<article class="card pcard"><span class="pill lav">'+esc((p.formats||[]).join(' · ')||'Creative project')+'</span><h3 class="sec mt">'+esc(p.title)+'</h3><p class="sub">'+esc(p.description||'Collaborative creative work')+'</p><p class="sub">'+esc(p.visibility)+' · '+(p._branches||[]).length+' branches</p><button class="btn sm block mt" data-act="pieceOpen" data-id="'+p.id+'">Open studio</button></article>').join('');
+ const invites=list.filter(p=>p._invited).map(p=>'<article class="card pcard"><h3>'+esc(p.title)+'</h3><p class="sub">You have been invited to collaborate.</p><button class="btn sm" data-act="pieceAccept" data-id="'+p._inviteId+'">Accept invitation</button></article>').join('');
+ return '<section><div class="card pcard" style="padding:22px;background:linear-gradient(135deg,#17131e,#241832)"><span class="mono sub">VANTOQE CREATIVE STUDIO</span><h2 class="h1">Pass the Piece</h2><p class="sub">Create a shared work with photography, video, Shorts, writing, illustration and audio. Continue the same sequence or branch into a Remix without overwriting the original.</p><button class="btn lift block" data-act="pieceNew">'+ic('plus',18)+'Create a piece</button><button class="btn ghost block mt" data-act="startShared">'+ic('image',18)+'Start a Shared Post</button></div>'+sharedSections()+
+ (invites?'<h2 class="sec mt2">Invitations</h2>'+invites:'')+
+ (cards?'<h2 class="sec mt2">Your creative projects</h2>'+cards:'')+
+ (S.pieceLoading?'<p class="sub mt">Loading your studio…</p>':'')+
+ (S.activeId&&!list.length&&!S.pieceLoading?'<div class="empty"><h3>Your studio is ready</h3><p>Start with a creative idea and add formats as the work grows.</p></div>':'')+
+ (!S.activeId?'<div class="empty"><h3>Sign in to create and join pieces</h3></div>':'')+'</section>';
 }
+/* Pass the Piece v2.0 — Supabase-backed collaborative studio */
+S.pieceProjects=[];S.pieceLoading=false;S.pieceCurrent=null;S.pieceBranch=null;S.pieceVersions=[];
+function pieceReq(path,method,body){return vantoqeMessageRequest(path,method||'GET',body===undefined?null:body)}
+async function pieceLoad(){
+ if(!S.activeId||!VANTOQE_SESSION?.user?.id)return;S.pieceLoading=true;
+ try{const rows=await pieceReq('creative_projects?select=*&order=updated_at.desc&limit=100');const out=[];
+ for(const p of rows||[]){const a=await pieceReq('creative_project_contributors?project_id=eq.'+p.id+'&select=*');const b=await pieceReq('creative_project_branches?project_id=eq.'+p.id+'&select=*');const inv=(a||[]).find(x=>x.user_id===VANTOQE_SESSION.user.id&&x.status==='invited');p._contributors=a||[];p._branches=b||[];p._invited=!!inv;p._inviteId=inv?.id;out.push(p)}S.pieceProjects=out;
+ }catch(e){toast(e.message||'Could not load Pass the Piece projects.')}finally{S.pieceLoading=false;if(S.route.name==='calls'&&S.callsTab==='relays')render()}
+}
+async function pieceOpen(id){
+ let p=(S.pieceProjects||[]).find(x=>x.id===id);if(!p){const q=await pieceReq('creative_projects?id=eq.'+id+'&select=*&limit=1');p=q?.[0]}if(!p)throw new Error('This piece is unavailable.');
+ const b=await pieceReq('creative_project_branches?project_id=eq.'+id+'&select=*&order=created_at.asc');const c=await pieceReq('creative_project_contributors?project_id=eq.'+id+'&select=*');p._branches=b||[];p._contributors=c||[];
+ if(!S.pieceBranch||!p._branches.some(x=>x.id===S.pieceBranch))S.pieceBranch=p._branches[0]?.id;
+ p._items=S.pieceBranch?await pieceReq('creative_project_items?project_id=eq.'+id+'&branch_id=eq.'+S.pieceBranch+'&select=*&order=sort_order.asc,created_at.asc'):[];
+ for(const x of p._items||[])if(x.storage_path)x._url=await pieceSigned(x.storage_path);
+ const ids=[...new Set([p.owner_id,...p._contributors.map(x=>x.user_id),(p._items||[]).map(x=>x.contributor_id)].flat())];if(ids.length){const ps=await pieceReq('profiles?id=in.('+ids.join(',')+')&select=id,username,display_name');(ps||[]).forEach(cacheMessageProfile)}
+ S.pieceCurrent=p;return p;
+}
+async function pieceSigned(path){
+ const token=await ensureVantoqeSession(),r=await fetch(VANTOQE_SUPABASE_URL+'/storage/v1/object/sign/piece-assets/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});
+ if(!r.ok)return '';const d=await r.json();return d.signedURL?(d.signedURL.startsWith('http')?d.signedURL:VANTOQE_SUPABASE_URL+'/storage/v1'+d.signedURL):'';
+}
+function pieceStudioView(id){
+ const p=S.pieceCurrent;if(!p||p.id!==id)return '<button class="back" data-act="back">Back</button><div class="empty">Opening studio…</div>';
+ const owner=p.owner_id===VANTOQE_SESSION?.user?.id,member=(p._contributors||[]).find(x=>x.user_id===VANTOQE_SESSION?.user?.id&&x.status==='accepted'),edit=owner||!!(member&&member.role==='editor');
+ const branches=(p._branches||[]).map(b=>'<button class="chip" data-act="pieceBranch" data-id="'+b.id+'" aria-pressed="'+(b.id===S.pieceBranch)+'">'+esc(b.title)+' · '+esc(b.branch_type)+'</button>').join('');
+ const items=(p._items||[]).map(x=>{const c=x.content||{},u=PPL.find(q=>q.id===x.contributor_id);let body=x.item_type==='writing'?'<textarea class="piece-writing" data-piece-id="'+x.id+'" aria-label="Writing contribution">'+esc(c.text||'')+'</textarea>':x._url?(x.item_type==='audio'?'<audio controls src="'+esc(x._url)+'"></audio>':(x.item_type==='video'||x.item_type==='short'?'<video controls playsinline src="'+esc(x._url)+'" data-piece-video="'+x.id+'" style="'+(x.item_type==='short'?'aspect-ratio:9/16;object-fit:cover':'')+'"></video>':'<img src="'+esc(x._url)+'" alt="'+esc(x.title)+'" style="filter:'+esc(c.filter||'none')+';transform:rotate('+Number(c.rotation||0)+'deg);aspect-ratio:'+esc(c.crop||'auto')+'">')):'<p class="sub">Media preview unavailable</p>';
+ return '<article class="card pcard piece-item"><div class="row between"><span class="sub">'+esc(x.item_type)+' · '+esc(u?.h||String(x.contributor_id).slice(0,8))+'</span><span class="sub">'+new Date(x.created_at).toLocaleDateString()+'</span></div><h3 class="sec mt">'+esc(x.title||'Contribution')+'</h3>'+body+(edit&&x.item_type!=='writing'?'<div class="piece-tools"><label>Filter <select data-piece-filter="'+x.id+'"><option value="none">Original</option><option value="grayscale(1)" '+(c.filter==='grayscale(1)'?'selected':'')+'>Mono</option><option value="sepia(.5)" '+(c.filter==='sepia(.5)'?'selected':'')+'>Warm</option><option value="saturate(1.6)" '+(c.filter==='saturate(1.6)'?'selected':'')+'>Vivid</option></select></label><label>Rotate <select data-piece-rotate="'+x.id+'"><option value="0">0°</option><option value="90" '+(Number(c.rotation)===90?'selected':'')+'>90°</option><option value="180" '+(Number(c.rotation)===180?'selected':'')+'>180°</option><option value="270" '+(Number(c.rotation)===270?'selected':'')+'>270°</option></select></label><label>Crop <select data-piece-crop="'+x.id+'"><option value="auto">Original</option><option value="1 / 1" '+(c.crop==='1 / 1'?'selected':'')+'>Square</option><option value="4 / 5" '+(c.crop==='4 / 5'?'selected':'')+'>Portrait</option><option value="16 / 9" '+(c.crop==='16 / 9'?'selected':'')+'>Landscape</option></select></label><label>Caption <input data-piece-caption="'+x.id+'" value="'+esc(c.caption||'')+'" placeholder="Add a caption"></label>'+(x.item_type==='video'||x.item_type==='short'?'<label>Trim start (s) <input type="number" min="0" step="0.1" data-piece-trim-start="'+x.id+'" value="'+Number(c.trim_start||0)+'"></label><label>Trim end (s) <input type="number" min="0" step="0.1" data-piece-trim-end="'+x.id+'" value="'+Number(c.trim_end||0)+'"></label><label>Speed <select data-piece-speed="'+x.id+'"><option value="0.5" '+(Number(c.speed)===0.5?'selected':'')+'>0.5×</option><option value="1" '+(!c.speed||Number(c.speed)===1?'selected':'')+'>1×</option><option value="1.5" '+(Number(c.speed)===1.5?'selected':'')+'>1.5×</option><option value="2" '+(Number(c.speed)===2?'selected':'')+'>2×</option></select></label>':'')+'</div>':'')+(c.caption?'<p class="bio">'+esc(c.caption)+'</p>':'')+'</article>'}).join('');
+ const people=(p._contributors||[]).map(x=>'<p class="sub">'+esc(PPL.find(q=>q.id===x.user_id)?.h||String(x.user_id).slice(0,8))+' · '+esc(x.role)+' · '+esc(x.status)+'</p>').join('');
+ return '<section class="piece-studio"><button class="back" data-act="back">← Pass the Piece</button><span class="mono sub">CREATIVE STUDIO</span><h1 class="h1">'+esc(p.title)+'</h1><p class="sub">'+esc(p.description||'Collaborative creative work')+' · '+esc(p.visibility)+'</p><div class="piece-toolbar">'+(edit?'<button class="btn sm" data-act="pieceAddWriting">＋ Writing</button><button class="btn sm ghost" data-act="pieceUploadKind" data-id="photo">＋ Photo</button><button class="btn sm ghost" data-act="pieceUploadKind" data-id="video">＋ Video</button><button class="btn sm ghost" data-act="pieceUploadKind" data-id="short">＋ Short</button><button class="btn sm ghost" data-act="pieceUploadKind" data-id="illustration">＋ Illustration</button><button class="btn sm ghost" data-act="pieceUploadKind" data-id="audio">＋ Audio</button><button class="btn sm ghost" data-act="pieceSaveVersion">Save version</button>':'')+'<button class="btn sm ghost" data-act="pieceVersions">Version history</button>'+(edit&&p.allow_continue?'<button class="btn sm ghost" data-act="pieceContinue">Continue</button>':'')+(edit&&p.allow_remix?'<button class="btn sm ghost" data-act="pieceRemix">Remix</button>':'')+'</div><div class="piece-branches">'+branches+'</div><p class="sub" id="piece-save-status">Autosave is on for writing contributions.</p>'+(items||'<div class="empty">Add the first contribution to this branch.</div>')+'<div class="card pcard mt"><h3 class="sec">Contributors & attribution</h3><p class="sub">Project owner · '+esc(PPL.find(q=>q.id===p.owner_id)?.h||String(p.owner_id).slice(0,8))+'</p>'+people+(owner?'<div class="piece-invite"><input id="piece-invite-name" placeholder="Invite by username"><select id="piece-invite-role" aria-label="Contributor permission"><option value="editor">Editor</option><option value="viewer">Viewer</option></select><button class="btn sm" data-act="pieceInvite">Invite</button></div>':'')+'</div>'+(owner?'<div class="card pcard mt"><h3 class="sec">Project controls</h3><label>Visibility <select id="piece-vis"><option value="private" '+(p.visibility==='private'?'selected':'')+'>Private</option><option value="unlisted" '+(p.visibility==='unlisted'?'selected':'')+'>Unlisted</option><option value="public" '+(p.visibility==='public'?'selected':'')+'>Public</option></select></label> <label>Contribution <select id="piece-mode"><option value="both" '+(p.contribution_mode==='both'?'selected':'')+'>Continue & Remix</option><option value="continue" '+(p.contribution_mode==='continue'?'selected':'')+'>Continue only</option><option value="remix" '+(p.contribution_mode==='remix'?'selected':'')+'>Remix only</option></select></label> <button class="btn sm" data-act="pieceSettings">Save</button></div>':'')+'<div id="piece-version-list" class="card pcard mt" hidden></div><input id="piece-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/wav" hidden></section>';
+}
+async function pieceCreate(){
+ const title=$('#piece-title').value.trim(),description=$('#piece-description').value.trim(),formats=[...document.querySelectorAll('[name=piece-format]:checked')].map(x=>x.value),visibility=$('#piece-new-vis').value,mode=$('#piece-new-mode').value,e=$('#piece-create-error');
+ if(title.length<3){e.textContent='Enter a title of at least 3 characters.';return}if(!formats.length){e.textContent='Choose at least one format.';return}
+ try{const rows=await pieceReq('creative_projects','POST',{owner_id:VANTOQE_SESSION.user.id,title,description,formats,visibility,contribution_mode:mode,allow_continue:mode!=='remix',allow_remix:mode!=='continue',status:'active'});const p=rows?.[0];if(!p)throw new Error('Project creation failed.');
+ const b=await pieceReq('creative_project_branches','POST',{project_id:p.id,branch_type:'original',title:'Original',created_by:VANTOQE_SESSION.user.id});if(!b?.[0])throw new Error('Could not create the first branch.');
+ await pieceReq('creative_project_versions','POST',{project_id:p.id,branch_id:b[0].id,version_number:1,snapshot:[],created_by:VANTOQE_SESSION.user.id});closeModal();await pieceLoad();await pieceOpen(p.id);go({name:'pieceStudio',id:p.id},true);
+ }catch(err){e.textContent=err.message||'Could not create the piece.'}
+}
+async function pieceAdd(type){
+ const p=S.pieceCurrent,rows=await pieceReq('creative_project_items','POST',{project_id:p.id,branch_id:S.pieceBranch,contributor_id:VANTOQE_SESSION.user.id,item_type:type,title:type==='writing'?'Writing contribution':type+' contribution',content:type==='writing'?{text:''}:{filter:'none',rotation:0},sort_order:(p._items||[]).length});
+ if(!rows?.[0])throw new Error('Could not add contribution.');await pieceOpen(p.id);render();
+}
+async function pieceUploadFile(file){
+ if(!file)return;const p=S.pieceCurrent;if(file.size>100*1024*1024)throw new Error('Maximum upload size is 100 MB.');
+ const type=S.pieceUploadType||(file.type.startsWith('video/')?'video':file.type.startsWith('audio/')?'audio':'photo');S.pieceUploadType=null;const token=await ensureVantoqeSession(),path=p.id+'/'+Date.now()+'_'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+ const r=await fetch(VANTOQE_SUPABASE_URL+'/storage/v1/object/piece-assets/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+token,'Content-Type':file.type,'x-upsert':'false'},body:file});
+ if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.message||'Upload failed.')}
+ await pieceReq('creative_project_items','POST',{project_id:p.id,branch_id:S.pieceBranch,contributor_id:VANTOQE_SESSION.user.id,item_type:type,title:file.name,storage_path:path,content:{filter:'none',rotation:0},sort_order:(p._items||[]).length});await pieceOpen(p.id);render();
+}
+async function pieceSaveText(id,text){
+ const item=S.pieceCurrent?._items?.find(x=>x.id===id);if(!item)return;item.content={...(item.content||{}),text};
+ try{await pieceReq('creative_project_items?id=eq.'+id,'PATCH',{content:item.content,updated_at:new Date().toISOString()});const n=$('#piece-save-status');if(n)n.textContent='Saved'}catch(e){const n=$('#piece-save-status');if(n)n.textContent='Autosave failed. Check your connection.'}
+}
+async function pieceSaveVersion(){
+ const p=S.pieceCurrent,branch=S.pieceBranch,vs=await pieceReq('creative_project_versions?branch_id=eq.'+branch+'&select=version_number&order=version_number.desc&limit=1'),num=(vs?.[0]?.version_number||0)+1;
+ const snapshot=(p._items||[]).map(x=>({item_type:x.item_type,title:x.title,content:x.content||{},storage_path:x.storage_path||null,sort_order:x.sort_order}));
+ await pieceReq('creative_project_versions','POST',{project_id:p.id,branch_id:branch,version_number:num,snapshot,created_by:VANTOQE_SESSION.user.id});toast('Version '+num+' saved');
+}
+async function pieceVersions(){
+ const rows=await pieceReq('creative_project_versions?branch_id=eq.'+S.pieceBranch+'&select=id,version_number,created_at,snapshot&order=version_number.desc&limit=30');S.pieceVersions=rows||[];const box=$('#piece-version-list');box.hidden=false;box.innerHTML='<h3 class="sec">Version history</h3>'+S.pieceVersions.map(x=>'<div class="row between mt"><span class="sub">Version '+x.version_number+' · '+new Date(x.created_at).toLocaleString()+'</span><button class="btn sm ghost" data-act="pieceRestore" data-id="'+x.id+'">Restore</button></div>').join('')||'<p class="sub">No versions yet.</p>';
+}
+async function pieceRestore(id){
+ const v=S.pieceVersions.find(x=>x.id===id),p=S.pieceCurrent;if(!v)return;if(!confirm('Restore this version to the current branch?'))return;
+ await pieceReq('creative_project_items?branch_id=eq.'+S.pieceBranch,'DELETE');const rows=(v.snapshot||[]).map((x,i)=>({project_id:p.id,branch_id:S.pieceBranch,contributor_id:VANTOQE_SESSION.user.id,item_type:x.item_type,title:x.title,content:x.content||{},storage_path:x.storage_path,sort_order:i}));
+ if(rows.length)await pieceReq('creative_project_items','POST',rows);await pieceOpen(p.id);render();toast('Version restored');
+}
+async function pieceRemix(){
+ const p=S.pieceCurrent,title=prompt('Name your Remix branch','Remix by '+ME.h);if(!title?.trim())return;const b=await pieceReq('creative_project_branches','POST',{project_id:p.id,parent_branch_id:S.pieceBranch,branch_type:'remix',title:title.trim().slice(0,80),created_by:VANTOQE_SESSION.user.id}),branch=b?.[0];if(!branch)throw new Error('Could not create remix branch.');
+ const rows=(p._items||[]).map((x,i)=>({project_id:p.id,branch_id:branch.id,contributor_id:VANTOQE_SESSION.user.id,item_type:x.item_type,title:x.title,content:{...(x.content||{}),source_contributor_id:x.contributor_id,remixed_from_item:x.id},storage_path:x.storage_path,sort_order:i}));if(rows.length)await pieceReq('creative_project_items','POST',rows);S.pieceBranch=branch.id;await pieceOpen(p.id);render();toast('Remix created. Original branch preserved.');
+}
+async function pieceInvite(){
+ const p=S.pieceCurrent,u=$('#piece-invite-name').value.trim().replace(/^@/,'').toLowerCase(),rows=await pieceReq('profiles?username=eq.'+encodeURIComponent(u)+'&select=id&limit=1');if(!rows?.length)throw new Error('Creator not found.');
+ await pieceReq('creative_project_contributors','POST',{project_id:p.id,user_id:rows[0].id,invited_by:VANTOQE_SESSION.user.id,role:($('#piece-invite-role')?.value||'editor'),status:'invited'});await pieceOpen(p.id);render();toast('Invitation sent');
+}
+
 /* shared posts: one post that everyone adds to */
 const SH_COLORS=['#FFFFFF','#2A2142','#E1503A','#F5CB5C','#3E7FD0','#6CC4A1'];
 const SH_EMOJI=['🌅','✨','❤️','🔥','🌿','🥁','🎶','📷','🖌️','👏','🌍','⭐'];
@@ -1444,7 +1525,7 @@ const ACT={
   if(S.fileUrl)p.img=S.fileUrl;else{p.text=cap;p.bg='#3F2B63'}
   S.posts.unshift(p);S.fileUrl=null;closeModal();toast('Published');go({name:'home'});
  },
- callsTab(d){S.callsTab=d.id;render()},
+ callsTab(d){S.callsTab=d.id;render();if(d.id==='relays'&&S.activeId)pieceLoad()},
  newShot(){shotStartMenu()},
  startShotRecord(){shotStartRecording()},
  chooseShotUpload(){const input=$('#shot-file');if(input)input.click()},
@@ -1688,472 +1769,7 @@ const ACT={
   $('#r-kind').value=d.id;$('#blk-words').style.display=d.id==='words'?'':'none';$('#blk-image').style.display=d.id==='image'?'':'none';
   document.querySelectorAll('#modal [data-act=relayKind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===d.id)));
  },
- startRelay(){
-  S.file=null;S.fileUrl=null;
-  openModal(`<h2>Pass the Piece</h2><div class="gap mt">
-  <div class="field"><label for="r-title">Title</label><input id="r-title" maxlength="50" placeholder="Name the piece"></div>
-  <div class="seg" role="group" aria-label="Kind of piece"><button data-act="relayKind" data-id="words" aria-pressed="true">Words</button><button data-act="relayKind" data-id="image" aria-pressed="false">Images</button></div>
-  <input type="hidden" id="r-kind" value="words">
-  <div id="blk-words" class="field"><label for="r-text">Your opening line</label><textarea id="r-text" maxlength="120" style="min-height:90px"></textarea></div>
-  <div id="blk-image" style="display:none" class="gap">${drop()}<div class="field"><label for="r-note">Note (optional)</label><input id="r-note" maxlength="80"></div></div>
-  <div class="field"><label for="r-max">Turns in the piece</label><select id="r-max">${[3,4,5,6,7,8].map(n=>`<option ${n===5?'selected':''}>${n}</option>`).join('')}</select></div>
-  <div class="field"><label for="r-pass">Pass the next turn to</label><select id="r-pass"><option value="">Anyone</option>${PPL.filter(q=>q.h!==ME.h).map(q=>`<option value="${q.h}">${esc(q.n)}</option>`).join('')}</select></div>
-  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="createRelay">Start Pass the Piece</button></div>`);
- },
- createRelay(){
-  const e=$('#err'),title=$('#r-title').value.trim(),kind=$('#r-kind').value,max=+$('#r-max').value,pass=$('#r-pass').value;
-  if(title.length<3){e.textContent='Give the piece a title.';return}
-  const t={id:'t'+Date.now(),by:ME.h,at:fmt(new Date())};
-  if(kind==='words'){const x=$('#r-text').value.trim();if(x.length<3){e.textContent='Write your opening line.';return}t.text=x}
-  else{if(!S.fileUrl){e.textContent='Choose an image to start with.';return}t.img=S.fileUrl;t.note=$('#r-note').value.trim()}
-  const r={id:'r'+Date.now(),title,kind,max,by:ME.h,passTo:pass||null,done:false,turns:[t]};
-  S.relays.unshift(r);
-  if(pass)notifyAcct(pass,`${ME.n} passed you “${title}”. It’s your turn.`,{name:'relay',id:r.id});
-  S.fileUrl=null;closeModal();S.callsTab='relays';toast('Pass the Piece started');go({name:'relay',id:r.id},true);
- },
- addTurn(d){
-  const r=RL(d.id),w=r.kind==='words',lt=lastTurn(r),fin=r.turns.length+1>=r.max;
-  S.file=null;S.fileUrl=null;
-  openModal(`<h2>Your turn</h2><p class="sub" style="margin-bottom:14px">${esc(r.title)} · turn ${r.turns.length+1} of ${r.max}</p>
-  ${w?`<div class="card pcard" style="margin:0 0 14px;padding:14px"><span class="mono sub">Last line</span><p style="font-family:var(--serif);font-size:20px;line-height:1.2;margin-top:4px">${esc(lt.text)}</p></div>`:`<div class="media" style="aspect-ratio:16/9;border-radius:20px;margin-bottom:14px">${lt.img?`<img src="${lt.img}" alt="">`:art(lt.art,'Previous turn')}</div>`}
-  <div class="gap">${w?`<div class="field"><label for="t-text">Add the next line</label><textarea id="t-text" maxlength="120" style="min-height:90px"></textarea></div>`:`${drop()}<div class="field"><label for="t-note">Note (optional)</label><input id="t-note" maxlength="80"></div>`}
-  ${fin?'<p class="sub">Your turn finishes the piece.</p>':`<div class="field"><label for="t-pass">Pass it to</label><select id="t-pass"><option value="">Anyone</option>${PPL.filter(q=>q.h!==ME.h&&q.h!==lt.by).map(q=>`<option value="${q.h}">${esc(q.n)}</option>`).join('')}</select></div>`}
-  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveTurn" data-id="${r.id}">${fin?'Finish the piece':'Pass it on'}</button></div>`);
- },
- saveTurn(d){
-  const r=RL(d.id),e=$('#err');if(!canAdd(r)){e.textContent='It isn’t your turn right now.';return}
-  const t={id:'t'+Date.now(),by:ME.h,at:fmt(new Date())};
-  if(r.kind==='words'){const x=$('#t-text').value.trim();if(x.length<3){e.textContent='Write a line of at least a few letters.';return}t.text=x}
-  else{if(!S.fileUrl){e.textContent='Choose an image for your turn.';return}t.img=S.fileUrl;t.note=$('#t-note').value.trim()}
-  const sel=$('#t-pass'),pass=sel?sel.value:'';
-  const others=authors(r).filter(x=>x!==ME.h);
-  r.turns.push(t);r.passTo=pass||null;
-  if(r.turns.length>=r.max){
-    r.done=true;r.passTo=null;
-    authors(r).forEach(x=>{
-      if(x===ME.h){if(!S.badges.some(b=>b.ch===r.id))S.badges.push({t:'Relay',s:r.title,ch:r.id})}
-      else{const a=acctOf(x);if(a){if(!a.data.badges.some(b=>b.ch===r.id))a.data.badges.push({t:'Relay',s:r.title,ch:r.id});notifyAcct(x,`“${r.title}” is finished. Your name is on it.`,{name:'relay',id:r.id})}}
-    });
-  }else{
-    others.forEach(x=>{if(x!==pass)notifyAcct(x,`${ME.n} added a turn to “${r.title}”.`,{name:'relay',id:r.id})});
-    if(pass)notifyAcct(pass,`${ME.n} passed you “${r.title}”. It’s your turn.`,{name:'relay',id:r.id});
-  }
-  S.fileUrl=null;closeModal();toast(r.done?'The piece is finished':'Passed on');render();
- },
- editTurn(d){
-  const r=RL(d.pid),t=r&&r.turns.find(x=>x.id===d.id);if(!t||(t.by!==ME.h&&!isOwner('relay',r)))return;
-  S.file=null;S.fileUrl=null;const w=r.kind==='words',modr=t.by!==ME.h;
-  openModal(`<h2>Edit ${modr?'their':'your'} turn</h2><p class="sub" style="margin-bottom:14px">${esc(r.title)}</p><div class="gap">${w?`<div class="field"><label for="te-text">The line</label><textarea id="te-text" maxlength="120" style="min-height:90px">${esc(t.text||'')}</textarea></div>`:`${modr?'':drop(t.img||'')}<div class="field"><label for="te-note">Note (optional)</label><input id="te-note" maxlength="80" value="${esc(t.note||'')}"></div>`}<p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveTurnEdit" data-id="${esc(t.id)}" data-pid="${esc(r.id)}">Save changes</button></div>`);
- },
- saveTurnEdit(d){
-  const r=RL(d.pid),t=r&&r.turns.find(x=>x.id===d.id),e=$('#err');if(!t||(t.by!==ME.h&&!isOwner('relay',r)))return;
-  if(r.kind==='words'){const x=$('#te-text').value.trim();if(x.length<3){e.textContent='Write a line of at least a few letters.';return}if(x!==t.text){t.text=x;t.edited=1}}
-  else{const n=$('#te-note').value.trim();if(S.fileUrl&&t.by===ME.h){t.img=S.fileUrl;delete t.art;t.edited=1}if(n!==(t.note||'')){t.note=n;t.edited=1}}
-  if(t.edited&&t.by!==ME.h){t.editedBy=ME.h;notifyAcct(t.by,`${ME.n} edited your turn in “${r.title}”.`,{name:'relay',id:r.id})}
-  S.fileUrl=null;closeModal();toast('Saved');render();
- },
- suggestEdit(d){
-  const r=RL(d.pid),t=r&&r.turns.find(x=>x.id===d.id);if(!t||t.by===ME.h)return;
-  if((t.sugg||[]).some(q=>q.by===ME.h))return toast('You already suggested an edit here.');
-  const w=r.kind==='words';
-  openModal(`<h2>Suggest an edit</h2><p class="sub" style="margin-bottom:14px">@${esc(t.by)} decides whether to use it.</p><div class="gap">${w?`<div class="field"><label for="sg-text">Your suggested wording</label><textarea id="sg-text" maxlength="120" style="min-height:90px">${esc(t.text||'')}</textarea></div><div class="field"><label for="sg-note">Why? (optional)</label><input id="sg-note" maxlength="100"></div>`:`<div class="field"><label for="sg-note">What would you change?</label><textarea id="sg-note" maxlength="140" style="min-height:90px"></textarea></div>`}<p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveSuggestion" data-id="${esc(t.id)}" data-pid="${esc(r.id)}">Send suggestion</button></div>`);
- },
- saveSuggestion(d){
-  const r=RL(d.pid),t=r&&r.turns.find(x=>x.id===d.id),e=$('#err');if(!t||t.by===ME.h||!S.activeId)return;
-  const w=r.kind==='words',note=$('#sg-note').value.trim();let text='';
-  if(w){text=$('#sg-text').value.trim();if(text.length<3){e.textContent='Write the wording you suggest.';return}if(text===t.text){e.textContent='Change something first.';return}}
-  else if(note.length<5){e.textContent='Say what you would change.';return}
-  (t.sugg=t.sugg||[]).push({id:'sg'+Date.now(),by:ME.h,text,note,at:fmt(new Date())});
-  notifyAcct(t.by,`${ME.n} suggested an edit to your turn in “${r.title}”.`,{name:'relay',id:r.id});
-  closeModal();toast('Suggestion sent');render();
- },
- applySugg(d){
-  const r=RL(d.pid),t=r&&r.turns.find(x=>x.id===d.id),q=t&&(t.sugg||[]).find(x=>x.id===d.s);if(!t||t.by!==ME.h||!q)return;
-  if(q.text){t.text=q.text;t.edited=1}t.sugg=t.sugg.filter(x=>x.id!==q.id);
-  notifyAcct(q.by,`${ME.n} used your suggestion in “${r.title}”.`,{name:'relay',id:r.id});toast('Edit applied');render();
- },
- dismissSugg(d){const r=RL(d.pid),t=r&&r.turns.find(x=>x.id===d.id);if(!t||t.by!==ME.h)return;t.sugg=(t.sugg||[]).filter(x=>x.id!==d.s);toast('Dismissed');render()},
- withdrawSugg(d){const r=RL(d.pid),t=r&&r.turns.find(x=>x.id===d.id);if(!t)return;t.sugg=(t.sugg||[]).filter(x=>x.by!==ME.h);toast('Suggestion withdrawn');render()},
- shareRelay(d){
-  const url='https://vantoqe.app/relay/'+d.id;
-  if(navigator.share){navigator.share({title:'Vantoqe',url}).catch(()=>{});return}
-  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(()=>toast('Link copied'),()=>toast('Link: '+url));else toast('Link: '+url);
- },
- payFilter(d){S.pay=d.id;render()},
- openCh(d){go({name:'challenge',id:d.id},true)},
- chTab(d){S.chTab=d.id;render()},
- join(d){
-  const c=CH(d.id),ex=entries(d.id).find(e=>e.by===ME.h),w=c.cat==='Creative writing';
-  S.file=null;S.fileUrl=null;
-  openModal(`<h2>${ex?'Edit your entry':'Join the challenge'}</h2><p class="sub" style="margin-bottom:16px">${esc(c.title)} · closes ${fmt(c.submitBy)}</p><div class="gap">
-  ${w?`<div class="field"><label for="f-text">Your entry</label><textarea id="f-text" maxlength="800" placeholder="Write it here">${esc(ex?ex.text:'')}</textarea>${c.words?`<span class="hint">Exactly ${c.words} words.</span>`:''}</div>`:drop(ex&&ex.img)}
-  <div class="field"><label for="f-title">Title</label><input id="f-title" maxlength="60" value="${esc(ex?ex.title:'')}"></div>
-  ${w?'':`<div class="field"><label for="f-desc">Description</label><textarea id="f-desc" maxlength="280">${esc(ex?ex.desc:'')}</textarea></div>`}
-  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="submitEntry" data-id="${c.id}">${ex?'Save changes':'Submit entry'}</button></div>`);
- },
- submitEntry(d){
-  const c=CH(d.id),e=$('#err');
-  if(stage(c)!=='active'){e.textContent='This challenge is not taking entries right now.';return}
-  const title=$('#f-title').value.trim();if(title.length<2){e.textContent='Add a title for your entry.';return}
-  const ex=entries(c.id).find(x=>x.by===ME.h),w=c.cat==='Creative writing';let text,img,desc;
-  if(w){text=$('#f-text').value.trim();if(!text){e.textContent='Write your entry.';return}
-   const n=text.split(/\s+/).length;if(c.words&&n!==c.words){e.textContent=`This challenge needs exactly ${c.words} words. You wrote ${n}.`;return}}
-  else{img=S.fileUrl||(ex&&ex.img);if(!img){e.textContent='Choose an image to submit.';return}desc=$('#f-desc').value.trim()}
-  if(ex)Object.assign(ex,{title,text,img,desc});
-  else{S.ents.push({id:'e'+Date.now(),ch:c.id,by:ME.h,title,text,img,desc,v:0});
-   if(!S.badges.some(b=>b.ch===c.id))S.badges.push({t:'Participant',s:c.title,ch:c.id});
-   note(`We received your entry to “${c.title}”.`,{name:'challenge',id:c.id})}
-  S.fileUrl=null;closeModal();toast(ex?'Entry updated':'Entry received');render();
- },
- vote(d){
-  const e=ENT(d.id),c=CH(e.ch);
-  if(stage(c)!=='voting')return toast('Voting is not open for this challenge.');
-  if(e.by===ME.h)return toast('You can’t vote for your own entry.');
-  if(S.myVotes.has(e.id)){S.myVotes.delete(e.id);toast('Vote removed')}
-  else{if(usedVotes(c.id)>=3)return toast('You’ve used all 3 votes. Remove one to vote again.');S.myVotes.add(e.id);toast('Vote counted')}
-  render();
- },
- removeEntry(d){const e=ENT(d.id);S.ents=S.ents.filter(x=>x.id!==d.id);S.myVotes.delete(d.id);if(e.by===ME.h)note('An entry of yours was removed by an administrator.');toast('Entry removed');render()},
- openVoting(d){const c=CH(d.id);c.submitBy=new Date(Date.now()-1000);note(`Voting is open for “${c.title}”.`,{name:'challenge',id:c.id});toast('Voting is open');render()},
- announce(d){
-  const c=CH(d.id),top=[...entries(c.id)].sort((a,b)=>votes(b)-votes(a)).slice(0,3);
-  if(!top.length)return toast('There are no entries to rank yet.');
-  top.forEach(e=>{e.v=votes(e);S.myVotes.delete(e.id)});
-  c.announced=1;c.winners=top.map(e=>e.id);
-  note(`Results are in for “${c.title}”.`,{name:'challenge',id:c.id});
-  top.forEach((e,i)=>{const pl=['1st','2nd','3rd'][i];if(e.by===ME.h){S.badges.push({t:pl+' place',s:c.title,ch:c.id});note(`You placed ${pl} in “${c.title}”.`,{name:'challenge',id:c.id})}else{const a=acctOf(e.by);if(a){a.data.badges.push({t:pl+' place',s:c.title,ch:c.id});a.data.notes.unshift({id:'n'+Date.now()+i,t:'info',text:`You placed ${pl} in “${c.title}”.`,go:{name:'challenge',id:c.id},unread:1,ago:'now'})}}});
-  toast('Winners announced');render();
- },
- newChallenge(){
-  openModal(`<h2>New challenge</h2><p class="sub" style="margin-bottom:16px">Admins only in the real app.</p><div class="gap">
-  <div class="field"><label for="n-title">Title</label><input id="n-title" maxlength="60"></div>
-  <div class="field"><label for="n-cat">Category</label><select id="n-cat">${[...CATS.filter(c=>c!=='Objects & craft'),'Other'].map(c=>`<option>${esc(c)}</option>`).join('')}</select></div>
-  <div class="field"><label for="n-desc">Description</label><textarea id="n-desc"></textarea></div>
-  <div class="field"><label for="n-rules">Rules</label><textarea id="n-rules" placeholder="One rule per line"></textarea></div>
-  <div class="field"><label for="n-s">Opens</label><input id="n-s" type="date"></div>
-  <div class="field"><label for="n-e">Entries close</label><input id="n-e" type="date"></div>
-  <div class="field"><label for="n-v">Voting ends</label><input id="n-v" type="date"></div>
-  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="createChallenge">Create challenge</button></div>`);
- },
- createChallenge(){
-  const e=$('#err'),title=$('#n-title').value.trim(),cat=$('#n-cat').value,desc=$('#n-desc').value.trim();
-  const dt=id=>{const v=$(id).value;return v?new Date(v+'T23:59:00'):null};
-  const s=dt('#n-s'),en=dt('#n-e'),v=dt('#n-v');
-  if(title.length<4){e.textContent='Give the challenge a title of at least 4 characters.';return}
-  if(!desc){e.textContent='Add a short description.';return}
-  if(!s||!en||!v){e.textContent='Set all three dates.';return}
-  if(!(s<en&&en<v)){e.textContent='Dates must run in order: opens, entries close, voting ends.';return}
-  const rules=$('#n-rules').value.split('\n').map(x=>x.trim()).filter(Boolean);
-  const c={id:'c'+Date.now(),title,cat,desc,start:s,submitBy:en,voteBy:v,art:{k:CATART[cat],c:PAL[S.chs.length%4],t:title[0].toUpperCase(),s:S.chs.length+2},rules:rules.length?rules:['One entry per creator.','Everything must be original work.']};
-  S.chs.unshift(c);note(`New challenge: “${title}”.`,{name:'challenge',id:c.id});closeModal();toast('Challenge created');go({name:'challenge',id:c.id},true);
- },
- newCall(){
-  openModal(`<h2>Publish a call</h2><p class="sub" style="margin-bottom:16px">Say what you need and what you can offer.</p><div class="gap">
-  <div class="field"><label for="o-title">Title</label><input id="o-title" maxlength="80"></div>
-  <div class="field"><label for="o-kind">Type</label><select id="o-kind">${['Collaboration','Photography assignment','Writing','Design project','Exhibition','Job','Competition'].map(k=>`<option>${k}</option>`).join('')}</select></div>
-  <div class="field"><label for="o-pay">Pay</label><select id="o-pay"><option>Paid</option><option>Unpaid</option><option>Volunteer</option></select></div>
-  <div class="field"><label for="o-where">Where</label><input id="o-where" placeholder="City or Remote" maxlength="40"></div>
-  <div class="field"><label for="o-desc">Details</label><textarea id="o-desc" maxlength="400"></textarea></div>
-  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="createCall">Publish call</button></div>`);
- },
- createCall(){
-  const e=$('#err'),title=$('#o-title').value.trim(),desc=$('#o-desc').value.trim(),where=$('#o-where').value.trim();
-  if(title.length<4){e.textContent='Add a clear title.';return}
-  if(!where){e.textContent='Say where this happens, or write Remote.';return}
-  if(desc.length<20){e.textContent='Add a few details, at least 20 characters.';return}
-  S.opps.unshift({id:'o'+Date.now(),title,by:ME.h,kind:$('#o-kind').value,pay:$('#o-pay').value,where,desc});
-  S.pay='All';S.callsTab='open';closeModal();toast('Published');render();
- },
- respond(d){
-  const o=S.opps.find(x=>x.id===d.id);
-  openModal(`<h2>Introduce yourself</h2><p class="sub" style="margin-bottom:16px">${esc(o.title)}</p><div class="gap">
-  <div class="field"><label for="r-note">Your note</label><textarea id="r-note" maxlength="500" placeholder="Say what you’d bring, and why this call caught your eye."></textarea><span class="hint">A note that says more than “I’m interested.”</span></div>
-  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="sendResponse" data-id="${o.id}">Send request</button></div>`);
- },
- sendResponse(d){
-  const t=$('#r-note').value.trim();if(t.length<20){$('#err').textContent='Say a little more. At least 20 characters.';return}
-  S.responded.add(d.id);closeModal();toast('Request sent');render();
- },
- collab(d){
-  const n=S.notes.find(x=>x.id===d.id);if(!n)return;n.pending=0;
-  const yes=d.v==='accept';n.status=yes?'Accepted':'Declined';
-  const snd=n.invId?acctOf(n.from):null;
-  if(snd)snd.data.invites=snd.data.invites.filter(i=>i.id!==n.invId);
-  if(yes){
-   S.collabs.push({id:'k'+Date.now(),h:n.from,t:n.what||'Photo and poem pairing'});
-   if(snd){snd.data.collabs.push({id:'k'+Date.now()+'s',h:ME.h,t:n.what||'Collaboration'});snd.data.notes.unshift({id:'n'+Date.now()+Math.random(),t:'info',text:`${ME.n} accepted your collaboration request.`,unread:1,ago:'now'})}
-   toast('Collaboration accepted');
-  }else toast('Declined');
-  render();
- },
- withdrawInvite(d){const i=S.invites.find(x=>x.id===d.id);if(!i)return;S.invites=S.invites.filter(x=>x.id!==d.id);const a=acctOf(i.to);if(a)a.data.notes=a.data.notes.filter(n=>n.invId!==i.id);toast('Request withdrawn');render()},
- postMenu(d){
-  const q=S.posts.find(x=>x.id===d.id);if(!q)return;
-  if(!S.activeId)return promptJoin('manage post options');
-  const own=q.by===ME.h,blocked=S.blockedUsers.has(q.by),muted=S.mutedUsers.has(q.by);
-  const items=own?[
-    ['Edit post','pencil','editPost'],['Delete post','trash','askDel','post']
-  ]:[
-    ['Not interested','eye-off','notInterested'],[muted?'Unmute account':'Mute account',muted?'volume-2':'volume-x','toggleMute'],[blocked?'Unblock account':'Block account',blocked?'user-check':'ban','toggleBlock'],['Report post','flag','reportPost']
-  ];
-  openModal(`<h2>Post options</h2><div class="post-menu-list">${items.map(([label,icon,act,kind])=>`<button class="post-menu-item ${act==='reportPost'||act==='toggleBlock'&&!blocked||act==='askDel'?'danger':''}" data-act="${act}" data-id="${esc(q.id)}" data-kind="${kind||''}">${ic(icon,21)}<span>${label}</span></button>`).join('')}</div>`);
- },
- notInterested(d){const q=S.posts.find(x=>x.id===d.id);if(!q||q.by===ME.h)return;S.notInterestedPosts.add(q.id);closeModal();scheduleSave();toast('You’ll see less like this');render()},
- toggleMute(d){const q=S.posts.find(x=>x.id===d.id);if(!q||q.by===ME.h)return;const on=!S.mutedUsers.has(q.by);on?S.mutedUsers.add(q.by):S.mutedUsers.delete(q.by);closeModal();scheduleSave();toast(on?'Account muted':'Account unmuted');render()},
- toggleBlock(d){const q=S.posts.find(x=>x.id===d.id);if(!q||q.by===ME.h)return;const on=!S.blockedUsers.has(q.by);if(on){openModal(`<h2>Block @${esc(q.by)}?</h2><p class="sub">They won’t be able to see your profile or posts. You can still see their public content unless they block you too.</p><div class="gap mt"><button class="btn block lift" data-act="confirmBlock" data-id="${esc(q.by)}">Block account</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`);return}S.blockedUsers.delete(q.by);closeModal();scheduleSave();toast('Account unblocked');render()},
- confirmBlock(d){if(!d.id||d.id===ME.h)return;S.blockedUsers.add(d.id);closeModal();scheduleSave();toast('Account blocked');render()},
- reportPost(d){const q=S.posts.find(x=>x.id===d.id);if(!q||q.by===ME.h)return;openModal(`<h2>Report post</h2><p class="sub">Tell us why this post should be reviewed.</p><div class="gap mt"><div class="field"><label for="post-report-reason">Reason</label><select id="post-report-reason"><option value="">Choose a reason</option><option>Spam</option><option>Harassment or bullying</option><option>Hate or abusive content</option><option>False or misleading content</option><option>Inappropriate content</option><option>Other</option></select></div><div class="field"><label for="post-report-details">Additional details (optional)</label><textarea id="post-report-details" maxlength="600" placeholder="Add context to help the review"></textarea></div><p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="submitPostReport" data-id="${esc(q.id)}">Submit report</button></div>`);},
- submitPostReport(d){const q=S.posts.find(x=>x.id===d.id),reason=$('#post-report-reason')?.value,details=$('#post-report-details')?.value.trim()||'';if(!q||q.by===ME.h)return;if(!reason){$('#err').textContent='Choose a reason before submitting.';return}S.menuReports.unshift({id:'r'+Date.now(),postId:q.id,postOwner:q.by,reason,details,createdAt:new Date().toISOString(),status:'pending'});closeModal();scheduleSave();toast('Report submitted for review');},
- sharePost(d){
-  const q=S.posts.find(x=>x.id===d.id);if(!q)return;
-  const url='https://vantoqe.app/p/'+q.id,text=`${q.title||'A post'} by ${person(q.by).n} on Vantoqe`;
-  if(navigator.share){navigator.share({title:'Vantoqe',text,url}).catch(()=>{});return}
-  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(()=>toast('Link copied'),()=>toast('Link: '+url));else toast('Link: '+url);
- },
- saveW(d){ACT.save(d);ACT.viewWork(d)},
- editComment(d){
-  const q=S.posts.find(x=>x.id===d.pid),m=q&&q.cm.find(x=>x.id===d.id);if(!m)return;
-  openModal(`<h2>Edit comment</h2><div class="gap mt"><div class="field"><label for="c-edit">Your comment</label><textarea id="c-edit" maxlength="240">${esc(m.t)}</textarea></div><p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveComment" data-id="${m.id}" data-pid="${d.pid}">Save changes</button></div>`);
- },
- saveComment(d){
-  const v=$('#c-edit').value.trim();if(!v){$('#err').textContent='A comment can’t be empty. Delete it instead.';return}
-  const q=S.posts.find(x=>x.id===d.pid),m=q.cm.find(x=>x.id===d.id);if(m.t!==v){m.t=v;m.edited=1}
-  closeModal();toast('Comment updated');render();
- },
- msgMenu(d){
-  const t=S.threads.find(x=>x.h===d.h),m=t&&t.msgs.find(x=>x.id===d.id);if(!m)return;
-  openModal(`<h2>Your message</h2><div class="gap mt"><div class="field"><label for="m-text">Message</label><textarea id="m-text" maxlength="500">${esc(m.t)}</textarea></div><p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveMsg" data-id="${m.id}" data-h="${d.h}">Save changes</button><button class="btn ghost block" data-act="askDel" data-kind="message" data-id="${m.id}" data-pid="${d.h}" style="color:var(--err)">${ic('trash',18)}Delete message</button></div>`);
- },
- saveMsg(d){
-  const v=$('#m-text').value.trim();if(!v){$('#err').textContent='A message can’t be empty. Delete it instead.';return}
-  const t=S.threads.find(x=>x.h===d.h),m=t.msgs.find(x=>x.id===d.id);
-  if(m.t!==v){m.t=v;m.edited=1;const a=acctOf(d.h);if(a){const th=a.data.threads.find(x=>x.h===ME.h),mm=th&&th.msgs.find(x=>x.id===d.id);if(mm){mm.t=v;mm.edited=1}}}
-  closeModal();toast('Message updated');render();
- },
- askDel(d){
-  const T={post:['Delete this post?','It will be removed from the feed and your portfolio. This can’t be undone.'],comment:['Delete this comment?','This can’t be undone.'],call:['Delete this call?','It will no longer appear in Open calls.'],entry:['Delete your entry?','It will be removed from the challenge along with its votes.'],collab:['Remove this collaboration?','It will disappear from your profile.'],message:['Delete this message?','It will be removed for everyone in the conversation.'],turn:['Delete your turn?','The piece closes up around the gap. You can add a new turn later if it’s open.']}[d.kind];
-  if(!T)return ACT.doDel(d);
-  openModal(`<h2>${T[0]}</h2><p class="sub" style="margin-bottom:18px">${T[1]}</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="doDel" data-kind="${esc(d.kind)}" data-id="${esc(d.id||'')}" data-pid="${esc(d.pid||'')}">Delete</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`);
- },
- doDel(d){
-  const k=d.kind,id=d.id,pid=d.pid;
-  if(k==='turn'){const r=RL(pid);if(r){const i=r.turns.findIndex(t=>t.id===id),t0=r.turns[i];if(i>=0&&(t0.by===ME.h||isOwner('relay',r))){if(!r.by)r.by=pOwner('relay',r);const rb=t0.by;r.turns.splice(i,1);if(r.done&&r.turns.length<r.max)r.done=false;if(i>=r.turns.length||!r.turns.length)r.passTo=null;if(rb!==ME.h)notifyAcct(rb,`${ME.n} removed your turn from “${r.title}”.`,{name:'relay',id:r.id});if(!r.turns.length){S.relays=S.relays.filter(x=>x.id!==pid);Object.assign(S,{route:{name:'calls'},stack:[],callsTab:'relays'})}else if(rb===ME.h&&!r.turns.some(t=>t.by===ME.h))S.badges=S.badges.filter(b=>b.ch!==pid)}}closeModal();toast('Deleted');render();return}
-  if(k==='post'){S.posts=S.posts.filter(x=>x.id!==id);S.saved.delete(id);S.liked.delete(id);S.openC.delete(id)}
-  else if(k==='comment'){const q=S.posts.find(x=>x.id===pid);if(q)q.cm=q.cm.filter(m=>m.id!==id)}
-  else if(k==='call'){S.opps=S.opps.filter(o=>o.id!==id)}
-  else if(k==='request'){S.responded.delete(id)}
-  else if(k==='entry'){const e=ENT(id);if(e){S.ents=S.ents.filter(x=>x.id!==id);S.myVotes.delete(id);if(!entries(e.ch).some(x=>x.by===ME.h))S.badges=S.badges.filter(b=>!(b.ch===e.ch&&b.t==='Participant'))}}
-  else if(k==='collab'){S.collabs=S.collabs.filter(c=>c.id!==id)}
-  else if(k==='note'){const n=S.notes.find(x=>x.id===id);if(n&&n.pending&&n.invId){const a=acctOf(n.from);if(a)a.data.invites=a.data.invites.filter(i=>i.id!==n.invId)}S.notes=S.notes.filter(x=>x.id!==id)}
-  else if(k==='message'){const t=S.threads.find(x=>x.h===pid);if(t)t.msgs=t.msgs.filter(m=>m.id!==id);const a=acctOf(pid);if(a){const th=a.data.threads.find(x=>x.h===ME.h);if(th)th.msgs=th.msgs.filter(m=>m.id!==id)}}
-  closeModal();toast(k==='request'?'Request withdrawn':k==='note'?'Removed':'Deleted');render();
- },
- goNote(d){const n=S.notes.find(x=>x.id===d.id);if(n&&n.go)go(Object.assign({},n.go),true)},
- async followRequest(d){try{await decideFollowRequest(d)}catch(error){toast(error.message||'Follow request could not be updated.')}},
- async thread(d){try{await syncVantoqeMessages();if(!S.threads.some(t=>t.h===d.id))throw new Error('This conversation could not be loaded. Please refresh your inbox and try again.');go({name:'thread',id:d.id},true)}catch(error){toast(error.message||'Could not open this conversation.')}},
- async startThread(d){try{await openCloudMessageThread(d.id);go({name:'thread',id:d.id},true)}catch(error){toast(error.message||'Could not open this conversation.')}},
- async findMsg(){
-  try{await loadMessageCreators()}catch(error){toast('Creator list could not be loaded.');}
-  openModal(`<h2>Find someone</h2><p class="sub" style="margin-bottom:14px">Choose a creator to message.</p><div class="gap">${PPL.filter(p=>p.h!==ME.h).map(p=>`<div class="card th" style="margin:0;display:flex;align-items:center;gap:12px"><button data-act="creator" data-id="${esc(p.h)}" aria-label="Open @${esc(p.h)} profile">${avatar(p,44)}</button><span class="wt" style="flex:1"><button data-act="creator" data-id="${esc(p.h)}"><b>${nm(p)}</b></button><span class="hd">${esc((p.sp||['Creator']).join(', '))}</span></span><button class="btn sm" data-act="startThread" data-id="${esc(p.h)}">Message</button></div>`).join('')}</div>`);
- },
- msgVideo(d){const p=person(d.id);openModal(`<h2>Video call</h2><p class="sub">Video calling is not connected to this version yet. A real call needs a signalling and media service; this button will not pretend to start one.</p><button class="btn block mt" data-act="closeModal">Close</button>`)},
- msgLink(d){openModal(`<h2>Share a link</h2><p class="sub">Paste a web link to send in this conversation.</p><div class="field mt"><input id="msg-link" type="url" placeholder="https://…"></div><button class="btn block mt" data-act="msgSendLink" data-id="${esc(d.id)}">Send link</button>`)},
- async msgSendLink(d){const el=$('#msg-link'),url=(el?.value||'').trim();if(!(url.startsWith('https://')||url.startsWith('http://')))return toast('Enter a valid web link.');const thread=S.threads.find(x=>x.h===d.id);if(!thread?.conversationId)return toast('Open the conversation again before sending.');try{await vantoqeMessageRequest('messages','POST',{conversation_id:thread.conversationId,sender_id:VANTOQE_SESSION.user.id,body:url,message_type:'link',client_nonce:crypto.randomUUID?crypto.randomUUID():null});await syncVantoqeMessages();closeModal();render()}catch(error){toast(error.message||'Link was not sent.')}},
- async uploadMessageAttachment(username,file,type,duration=0){
-  const thread=S.threads.find(x=>x.h===username);if(!thread?.conversationId)return toast('Open the conversation again before attaching a file.');
-  const isImage=type==='image',limit=isImage?15*1024*1024:20*1024*1024;
-  if(!file||file.size===0)return toast('That file is empty.');if(file.size>limit)return toast(isImage?'Choose a photo smaller than 15 MB.':'Choose an audio recording smaller than 20 MB.');
-  const allowed=isImage?['image/jpeg','image/png','image/webp','image/gif']:['audio/webm','audio/ogg','audio/mp4','audio/mpeg','audio/wav','audio/aac'];
-  if(!allowed.includes(file.type))return toast(isImage?'Choose a JPG, PNG, WebP or GIF photo.':'This device produced an unsupported audio format.');
-  const token=await ensureVantoqeSession(),ext=(file.type.split('/')[1]||'bin').replace('jpeg','jpg').replace(/[^a-z0-9]/g,'');
-  const path=thread.conversationId+'/'+VANTOQE_SESSION.user.id+'/'+Date.now()+'-'+(crypto.randomUUID?crypto.randomUUID():'upload')+'.'+ext;
-  const url=VANTOQE_SUPABASE_URL+'/storage/v1/object/vantoqe-messages/'+path.split('/').map(encodeURIComponent).join('/');
-  const up=await fetch(url,{method:'POST',headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+token,'Content-Type':file.type,'x-upsert':'false'},body:file});
-  if(!up.ok){const err=await up.json().catch(()=>({}));throw new Error(err.message||'Attachment upload failed.');}
-  try{await vantoqeMessageRequest('messages','POST',{conversation_id:thread.conversationId,sender_id:VANTOQE_SESSION.user.id,body:isImage?'Photo':'Voice note',message_type:type,attachment_path:path,attachment_mime:file.type,duration_seconds:duration||null,client_nonce:crypto.randomUUID?crypto.randomUUID():null});}
-  catch(error){await fetch(url,{method:'DELETE',headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+token}}).catch(()=>{});throw error;}
-  await syncVantoqeMessages();render();
- },
- msgPhoto(d){const input=document.createElement('input');input.type='file';input.accept='image/jpeg,image/png,image/webp,image/gif';input.onchange=async()=>{const file=input.files?.[0];if(!file)return;try{await ACT.uploadMessageAttachment(d.id,file,'image')}catch(error){toast(error.message||'Photo could not be sent.')}};input.click()},
- msgCamera(d){const input=document.createElement('input');input.type='file';input.accept='image/*';input.setAttribute('capture','environment');input.onchange=async()=>{const file=input.files?.[0];if(!file)return;try{await ACT.uploadMessageAttachment(d.id,file,'image')}catch(error){toast(error.message||'Photo could not be sent.')}};input.click()},
- msgVoice(d){if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return toast('Voice recording is not supported by this browser.');openModal(`<h2>Voice note</h2><p class="sub">Allow microphone access, then record your message.</p><div id="voice-status" class="card mt" style="text-align:center;padding:22px">Ready to record</div><div class="row mt"><button class="btn block" data-act="beginVoice" data-id="${esc(d.id)}">Start recording</button><button class="btn ghost" data-act="closeModal">Cancel</button></div>`)},
- async beginVoice(d){try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});const recorder=new MediaRecorder(stream);const chunks=[];const started=Date.now();recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onerror=()=>{stream.getTracks().forEach(t=>t.stop());toast('Recording failed. Please try again.');};recorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});try{await ACT.uploadMessageAttachment(d.id,blob,'audio',Math.round((Date.now()-started)/1000));closeModal()}catch(error){toast(error.message||'Voice note could not be sent.')}};recorder.start();const status=$('#voice-status');if(status)status.textContent='Recording…';const btn=document.querySelector('[data-act="beginVoice"]');if(btn){btn.textContent='Stop and send';btn.dataset.act='stopVoice';btn.dataset.id=d.id;btn.dataset.started=String(started)}window.__vantoqeRecorder=recorder; }catch(error){toast('Microphone permission is needed to record a voice note.')}},
- stopVoice(){const recorder=window.__vantoqeRecorder;if(recorder&&recorder.state!=='inactive')recorder.stop();window.__vantoqeRecorder=null},
- pickPerson(d){closeModal();ACT.startThread(d)},
- async sendMsg(d){
-  const i=$('#msg'),textValue=i?.value?.trim()||'';if(!textValue)return;
-  const thread=S.threads.find(x=>x.h===d.id);if(!thread?.conversationId)return toast('Open the conversation again before sending.');
-  const btn=document.querySelector('[data-act="sendMsg"][data-id="'+CSS.escape(d.id)+'"]');if(btn)btn.disabled=true;
-  try{
-   const nonce=crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)});
-   await vantoqeMessageRequest('messages','POST',{conversation_id:thread.conversationId,sender_id:VANTOQE_SESSION.user.id,body:textValue,message_type:'text',client_nonce:nonce});
-   await syncVantoqeMessages();render();const n=$('#msg');if(n)n.focus();window.scrollTo(0,document.body.scrollHeight);
-  }catch(error){toast(error.message||'Message was not sent. Please try again.');if(btn)btn.disabled=false;}
- },
- invite(d){
-  if(S.invites.some(x=>x.to===d.id))return toast('You already sent a request to '+person(d.id).n+'.');
-  const inv={id:'i'+Date.now(),to:d.id};S.invites.push(inv);
-  const a=acctOf(d.id);if(a)a.data.notes.unshift({id:'n'+Date.now()+Math.random(),t:'collab',from:ME.h,invId:inv.id,what:'Collaboration',text:`${ME.n} invited you to collaborate.`,pending:1,unread:1,ago:'now'});
-  toast('Request sent to '+person(d.id).n);render();
- },
- share(d){
-  const url=`vantoqe.app/${d.id}`;
-  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(()=>toast('Portfolio link copied'),()=>toast('Your link: '+url));else toast('Your link: '+url);
- },
- editProfile(){
-  S.file=null;S.fileUrl=null;S.rmPhoto=false;
-  openModal(`<h2>Edit profile</h2><div class="gap mt">
-  <div class="field avpick"><span style="font-weight:700;font-size:14px">Profile photo</span><div class="row"><div id="prev">${avatar(ME,84)}</div>
-   <div class="gap" style="gap:8px;justify-items:start"><label class="btn sm ghost" for="file">${ic('upload',16)}Change photo</label><input id="file" class="vh" type="file" accept="image/jpeg,image/png,image/webp">${ME.img?'<button class="btn sm ghost" data-act="removePhoto">Remove photo</button>':''}</div></div>
-   </div>
-  <div class="field"><label for="e-name">Display name</label><input id="e-name" maxlength="40" value="${esc(ME.n)}"></div>
-  <div class="field"><label for="e-bio">Bio</label><textarea id="e-bio" maxlength="160">${esc(ME.bio)}</textarea></div>
-  <div class="field"><label for="e-sp">Specialties</label><input id="e-sp" value="${esc(ME.sp.join(', '))}" placeholder="Photography, Poetry"></div>
-  <div class="field"><label for="e-link">Website</label><input id="e-link" value="${esc(ME.link)}" placeholder="yourname.com"></div>
-  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="saveProfile">Save changes</button></div>`);
- },
- saveProfile(){
-  const n=$('#e-name').value.trim();if(n.length<2){$('#err').textContent='Add a display name.';return}
-  if(S.fileUrl)ME.img=S.fileUrl;else if(S.rmPhoto)ME.img=null;
-  ME.n=n;ME.bio=$('#e-bio').value.trim();ME.sp=$('#e-sp').value.split(',').map(x=>x.trim()).filter(Boolean);if(!ME.sp.length)ME.sp=['Creator'];ME.link=$('#e-link').value.trim();
-  closeModal();toast('Saved');render();
- },
- people(d){peopleModal(d.id,d.kind)},
- async pfollow(d){try{const result=await toggleVantoqeFollow(d.id);if(result==='followed')notifyAcct(d.id,`${ME.n} started following you.`);await syncVantoqeFollowStats(d.id);await syncVantoqeFollowStats(d.h);peopleModal(d.h,d.kind);render();toast(result==='followed'?'Following':result==='unfollowed'?'Unfollowed':result==='requested'?'Follow request sent':'Follow request cancelled')}catch(error){toast(error.message||'Follow could not be updated.')}},
- openPerson(d){closeModal();ACT.creator(d)},
- removePhoto(){S.rmPhoto=true;S.fileUrl=null;$('#prev').innerHTML=`<span class="av" style="width:84px;height:84px;background:linear-gradient(150deg,#B04BFF,#5B5BFF)">${ic('user',46)}</span>`;toast('Photo will be removed when you save')},
- pfCat(d){S.pfCat=d.id;render()},
- viewWork(d){
-  const w=S.posts.find(p=>p.id===d.id),own=w.by===ME.h;
-  openModal(`<h2>${esc(w.title||'Untitled')}</h2><p class="sub" style="margin-bottom:14px">${esc(w.cat)} · ${esc(w.date)}</p><div class="media" style="border-radius:22px">${media(w)}</div>
-  ${w.cap&&!w.text?`<p class="mt">${esc(w.cap)}</p>`:''}
-  <div class="row wrap mt" style="gap:8px"><button class="btn sm ghost" data-act="saveW" data-id="${w.id}">${ic('bookmark',16)}${S.saved.has(w.id)?'Saved':'Save'}</button><button class="btn sm ghost" data-act="sharePost" data-id="${w.id}">${ic('share',16)}Share</button></div>`);
- },
- featureWork(d){const w=S.posts.find(p=>p.id===d.id);w.feat=w.feat?0:1;closeModal();toast(w.feat?'Featured':'Unfeatured');render()},
- deleteWork(d){S.posts=S.posts.filter(p=>p.id!==d.id);closeModal();toast('Deleted');render()},
- accounts(){accountsModal()},
- settings(){go({name:'settings'},true)},
- async requestCameraMic(){
-  try{await window.vantoqeRequestAppPermissions?.(['camera','microphone']);toast('Camera and microphone permission request sent. If blocked, open Android app settings.')}
-  catch(err){toast('Could not request camera and microphone permissions. Open Android app settings.')}
- },
- async enableNotifications(){
-  try{const result=await window.vantoqeRequestAppPermissions?.(['notifications']);const state=result?.notifications||'requested';toast(state==='granted'?'Notifications permission enabled.':'Notification permission request sent.')}
-  catch(err){toast('Could not request notification permission. Open Android app settings.')}
- },
- openPermissionSettings(){window.vantoqeOpenAppPermissionSettings?.()},
- savedPage(){go({name:'saved'},true)},
- authMode(d){S.auth.mode=d.id;S.auth.prefill='';render()},
- authCancel(){if(S.auth){S.auth=null;render();window.scrollTo(0,0)}},
- goAuth(d){closeModal();S.auth={mode:d.id};render();window.scrollTo(0,0)},
- addAccount(){closeModal();S.auth={mode:'in',adding:true};render();window.scrollTo(0,0)},
- pickAcct(d){
-  closeModal();const a=S.accounts.find(x=>x.id===d.id);if(!a)return;
-  if(a.loggedIn){activate(a);toast('Switched to @'+a.h)}
-  else{S.auth={mode:'in',prefill:a.h,adding:!!(S.auth&&S.auth.adding)||!!S.activeId};render();setTimeout(()=>{const f=$('#a-pass');if(f)f.focus()},0)}
- },
- switchAcc(d){closeModal();const a=S.accounts.find(x=>x.id===d.id);if(a&&a.id!==S.activeId){activate(a);toast('Switched to @'+a.h)}},
- async signIn(){
-  const e=$('#err'),u=$('#a-user').value.trim().toLowerCase().replace(/^@/,''),pw=$('#a-pass').value;
-  if(!u){e.textContent='Enter your username.';return}if(!pw){e.textContent='Enter your password.';return}
-  const b=$('[data-act="signIn"]');if(b)b.disabled=true;
-  try{const result=await vantoqeAuth({action:'login',username:u,password:pw});const meta=result.user?.user_metadata||{},display=meta.display_name||u;
-   let a=S.accounts.find(x=>x.id===result.user.id||x.h===u);
-   if(!a){a={id:result.user.id,h:u,pass:null,loggedIn:true,profile:{n:display,bio:'',sp:['Creator'],link:'',img:null},data:freshData()};S.accounts.push(a)}
-   else{a.id=result.user.id;a.h=u;a.pass=null;a.loggedIn=true;a.profile={...a.profile,n:display}}
-   storeVantoqeSession(result);activate(a);loadCloudShorts();toast('Welcome back, '+display.split(' ')[0]);
-  }catch(err){e.textContent=err.message||'Sign in failed. Please try again.'}finally{if(b)b.disabled=false}
- },
- async signUp(){
-  const e=$('#err'),n=$('#a-name').value.trim(),u=$('#a-user').value.trim().toLowerCase().replace(/^@/,''),pw=$('#a-pass').value;
-  if(n.length<2){e.textContent='Add your name.';return}if(!/^[a-z0-9_]{3,20}$/.test(u)){e.textContent='Usernames are 3 to 20 letters, numbers or underscores.';return}if(pw.length<8){e.textContent='Choose a password of at least 8 characters.';return}
-  const b=$('[data-act="signUp"]');if(b)b.disabled=true;
-  try{const result=await vantoqeAuth({action:'signup',username:u,password:pw,display_name:n});
-   const a={id:result.user.id,h:u,pass:null,loggedIn:true,profile:{n,bio:'New on Vantoqe.',sp:['Creator'],link:'',img:null},data:freshData()};
-   storeVantoqeSession(result);S.accounts.push(a);activate(a);loadCloudShorts();toast('Welcome to Vantoqe, '+n.split(' ')[0]);
-  }catch(err){e.textContent=err.message||'Account creation failed. Please try again.'}finally{if(b)b.disabled=false}
- },
- logout(){
-  saveSession();const a=S.accounts.find(x=>x.id===S.activeId);if(a)a.loggedIn=false;
-  clearVantoqeSession();if(liveRoom)endLiveSession(true);
-  S.activeId=null;enterGuest();rebuildShadows();closeModal();S.auth=null;render();window.scrollTo(0,0);toast('Logged out');
- },
- toggleAdmin(){S.admin=!S.admin;toast(S.admin?'Admin view on':'Admin view off');render()},
- closeModal
-};
-document.addEventListener('input',e=>{if(e.target?.id==='msg-search'){const q=e.target.value.trim().toLowerCase();document.querySelectorAll('.msg-conversation-row').forEach(row=>{row.hidden=!!q&&!row.dataset.search.includes(q)})}});
-document.addEventListener('click',e=>{if(LP.fired){LP.fired=false;e.preventDefault();e.stopPropagation();return}const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,f=ACT[a];if(!f)return;e.preventDefault();if(b.dataset.close)closeModal();if(a==='closeModal'&&liveRoom){endLiveSession(true);return}if(!S.activeId&&GATE[a]){promptJoin(GATE[a]);return}f(b.dataset,b)},true);
-document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;$('#results').innerHTML=exploreResults()}});
-document.addEventListener('keydown',e=>{
-  if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.enter&&!S.activeId&&GATE[e.target.dataset.enter]){e.preventDefault();promptJoin(GATE[e.target.dataset.enter]);return}
-  if(e.key==='Escape'){if($('#modal').classList.contains('on'))closeModal();else if(SV.on)closeShorts()}
-  if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.enter){e.preventDefault();ACT[e.target.dataset.enter](e.target.dataset)}
-});
-document.addEventListener('pointerdown',e=>{
-  const st=e.target.closest('.sstage.editing');if(!st||!S.sh||S.sh.id!==st.dataset.id)return;
-  const q=shPt(st,e);
-  if(S.sh.mode==='draw'){e.preventDefault();S.sh.cur={color:S.sh.color,w:S.sh.w,pts:[q]};try{st.setPointerCapture(e.pointerId)}catch(_){}shPending()}
-  else{S.sh.pos=q;shPending()}
-});
-document.addEventListener('pointermove',e=>{
-  if(!S.sh||!S.sh.cur)return;const st=$('.sstage.editing');if(!st)return;
-  const q=shPt(st,e),l=S.sh.cur.pts[S.sh.cur.pts.length-1];
-  if(Math.hypot(q[0]-l[0],q[1]-l[1])>.5){S.sh.cur.pts.push(q);shPending()}
-});
-['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>{
-  if(S.sh&&S.sh.cur){if(S.sh.cur.pts.length===1)S.sh.cur.pts.push([S.sh.cur.pts[0][0]+.1,S.sh.cur.pts[0][1]]);S.sh.strokes.push(S.sh.cur);S.sh.cur=null;shPending();render()}
-}));
-document.addEventListener('input',e=>{if(e.target.id==='sh-text'&&S.sh){S.sh.text=e.target.value;shPending()}});
-document.addEventListener('change',e=>{
-  if(e.target.id==='shfile'){
-    const f=e.target.files[0],er=$('#err');if(!f)return;
-    if(/^image\//.test(f.type)){
-      if(!['image/jpeg','image/png','image/webp'].includes(f.type)){if(er)er.textContent='That file type isn’t supported. Please choose another.';e.target.value='';return}
-      imgToDataUrl(f).then(u=>{S.shUrl=u;S.shType='image';if(er)er.textContent='';$('#shprev').innerHTML=`<img src="${u}" alt="Preview" style="width:100%;max-height:280px;object-fit:cover;border-radius:18px">`}).catch(()=>{if(er)er.textContent='That image can’t be read. Please choose another.'});return;
-    }
-    if(!/^video\//.test(f.type)){if(er)er.textContent='That file isn’t a photo or video. Please choose another.';e.target.value='';return}
-    if(f.size>80*1024*1024){if(er)er.textContent='That video is too large. Please choose a smaller one.';e.target.value='';return}
-    const url=URL.createObjectURL(f),vv=document.createElement('video');vv.preload='metadata';
-    vv.onloadedmetadata=()=>{if(vv.duration>60){if(er)er.textContent='That video is too long. Please keep it under 60 seconds.';URL.revokeObjectURL(url);e.target.value='';return}S.shUrl=url;S.shType='video';S.shVType=f.type;fileToData(f).then(u=>{if(u)S.shUrl=u});if(er)er.textContent='';$('#shprev').innerHTML=`<video class="vprev" src="${url}" muted playsinline controls></video>`};
-    vv.onerror=()=>{if(er)er.textContent='That video can’t be played here. Please choose another.';URL.revokeObjectURL(url);e.target.value=''};
-    vv.src=url;return;
-  }
-  if(e.target.id==='pvfile'){
-    const f=e.target.files[0],er=$('#err');if(!f)return;
-    if(!/^video\//.test(f.type)){if(er)er.textContent='That file isn’t a supported video. Please choose another.';e.target.value='';return}
-    if(f.size>80*1024*1024){if(er)er.textContent='That video is too large. Please choose a smaller one.';e.target.value='';return}
-    const url=URL.createObjectURL(f),vv=document.createElement('video');vv.preload='metadata';
-    vv.onloadedmetadata=()=>{if(vv.duration>120){if(er)er.textContent='That video is too long. Please keep it under 2 minutes.';URL.revokeObjectURL(url);e.target.value='';return}S.pvUrl=url;fileToData(f).then(u=>{if(u)S.pvUrl=u});if(er)er.textContent='';$('#pvprev').innerHTML=`<video class="vprev" src="${url}" muted playsinline controls></video><span class="sub">${esc(f.name)}</span>`};
-    vv.onerror=()=>{if(er)er.textContent='That video can’t be played here. Please choose another.';URL.revokeObjectURL(url);e.target.value=''};
-    vv.src=url;return;
-  }
-  if(e.target.id==='afile'){
-    const f=e.target.files[0],er=$('#err');if(!f)return;
-    if(!/^audio\//.test(f.type)){if(er)er.textContent='That file isn’t a supported audio file. Please choose another.';e.target.value='';return}
-    if(f.size>20*1024*1024){if(er)er.textContent='That audio file is too large. Please choose a smaller one.';e.target.value='';return}
-    if(S.aUrl&&String(S.aUrl).startsWith('blob:'))URL.revokeObjectURL(S.aUrl);S.aUrl=URL.createObjectURL(f);fileToData(f).then(u=>{if(u)S.aUrl=u});if(er)er.textContent='';
-    $('#aprev').innerHTML=`<audio controls src="${S.aUrl}" style="width:100%"></audio><span class="sub">${esc(f.name)}</span>`;return;
-  }
-  if(e.target.id!=='file')return;
-  const f=e.target.files[0],er=$('#err');if(!f)return;
-  if(!['image/jpeg','image/png','image/webp'].includes(f.type)){if(er)er.textContent='That file type isn’t supported. Please choose a photo.';e.target.value='';return}
-  if(f.size>10*1024*1024){if(er)er.textContent='That image is too large. Please choose a smaller one.';e.target.value='';return}
-  if(S.fileUrl&&String(S.fileUrl).startsWith('blob:'))URL.revokeObjectURL(S.fileUrl);
-  S.file=f;S.fileUrl=null;if(er)er.textContent='';S.rmPhoto=false;
-  const isAv=!!e.target.closest('.avpick');
-  imgToDataUrl(f).then(u=>{S.fileUrl=u;const pv=$('#prev');if(pv)pv.innerHTML=isAv?`<img class="avimg" src="${u}" alt="Preview of your new profile photo">`:`<img src="${u}" alt="Preview of your upload"><span class="sub">${esc(f.name)}</span>`}).catch(()=>{const e2=$('#err');if(e2)e2.textContent='That image can’t be read. Please choose another.'});
-});
-
-/* saving: accounts, posts and everything else survive a reload */
-const STATE_KEY='vantoqe-prototype-state';
-let BOOTED=false,LATE=false,SAVE_T=null,WARNED=false;
-const DB={
-  mode:'none',
-  async get(){
-    if(window.storage){try{const r=await window.storage.get(STATE_KEY,false);this.mode='storage';return r&&r.value}catch(e){if(e&&e.code==='read_failed')this.mode='storage';}}
-    try{const v=localStorage.getItem(STATE_KEY);this.mode='local';return v}catch(e){}
-    return null;
-  },
+ startRelay(){this.pieceNew()}, 
   async set(v){
     if(window.storage){try{const r=await window.storage.set(STATE_KEY,v,false);if(r){this.mode='storage';return true}}catch(e){}}
     try{localStorage.setItem(STATE_KEY,v);this.mode='local';return true}catch(e){return false}
