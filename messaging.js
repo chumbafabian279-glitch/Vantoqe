@@ -164,13 +164,16 @@
       const [membersQ,settingsQ,conversationsQ]=await Promise.all([
         c.sb.from('conversation_members').select('conversation_id,user_id').in('conversation_id',conversationIds),
         c.sb.from('conversation_user_settings').select('*').eq('user_id',c.cloudUser.id).in('conversation_id',conversationIds),
-        c.sb.from('conversations').select('id,is_group,title,group_calls_enabled,is_ended').in('id',conversationIds)
+        c.sb.from('conversations').select('id,is_group,title,photo_path,group_calls_enabled,is_ended').in('id',conversationIds)
       ]);
       if(membersQ.error)throw membersQ.error;
       if(settingsQ.error)throw settingsQ.error;
       if(conversationsQ.error)throw conversationsQ.error;
       conversationSettings=new Map((settingsQ.data||[]).map(x=>[x.conversation_id,x]));
       const conversationMeta=new Map((conversationsQ.data||[]).map(x=>[x.id,x]));
+      const groupPhotoPaths=[...new Set((conversationsQ.data||[]).filter(x=>x.is_group&&x.photo_path).map(x=>x.photo_path))];
+      const groupPhotoSigned=groupPhotoPaths.length?await c.sb.storage.from('vantoqe-group-media').createSignedUrls(groupPhotoPaths,3600):{data:[],error:null};
+      const groupPhotoUrls=new Map((groupPhotoSigned.data||[]).map(x=>[x.path,x.signedUrl]));
       const membersByConv=new Map(),peerIds=[];
       (membersQ.data||[]).forEach(x=>{if(x.user_id!==c.cloudUser.id){const list=membersByConv.get(x.conversation_id)||[];list.push(x.user_id);membersByConv.set(x.conversation_id,list);peerIds.push(x.user_id);}});
       const uniquePeerIds=[...new Set(peerIds)];
@@ -194,7 +197,7 @@
         if(meta.is_group){
           const people=memberIds.map(id=>profiles.get(id)).filter(Boolean);
           const groupName=meta.title||('Group · '+(people.slice(0,2).map(x=>x.display_name||x.username).join(', ')||'Group chat'));
-          p={id:cid,username:'group',display_name:groupName,avatar_url:null,is_group:true,group_calls_enabled:!!meta.group_calls_enabled,is_ended:!!meta.is_ended,group_members:people,member_count:memberIds.length+1};
+          p={id:cid,username:'group',display_name:groupName,avatar_url:groupPhotoUrls.get(meta.photo_path)||null,is_group:true,group_calls_enabled:!!meta.group_calls_enabled,is_ended:!!meta.is_ended,group_members:people,member_count:memberIds.length+1};
         }else p=profiles.get(memberIds[0]);
         if(!p)return null;
         return Object.assign(p,{conversation_id:cid,message_count:list.length,latest,unread_count:list.filter(x=>x.sender_id!==c.cloudUser.id&&!readSet.has(x.id)).length,last_activity:latest?latest.created_at:null,is_pinned:!!settings.is_pinned,is_muted:!!settings.is_muted,is_archived:!!settings.is_archived,is_hidden:!!settings.is_hidden});
