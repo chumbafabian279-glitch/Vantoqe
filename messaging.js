@@ -532,7 +532,7 @@
           '<button type="button" class="vq-msg-send" data-vqmsg="send" aria-label="Send message">'+msgIcon('send')+'</button>'+
           '<button type="button" class="vq-msg-voice" data-vqmsg="'+(recording?'stop-record':'record')+'" aria-label="'+(recording?'Stop voice recording':'Record voice message')+'">'+(recording?'■':'🎙')+'</button>'+
           '<input id="vq-msg-file" type="file" accept="image/*,video/*,audio/*,*/*" hidden>'+
-        '</div>'))+
+        '</div>')+
       '</section>';
     const sc=$('#vq-msg-thread');if(sc)sc.scrollTop=sc.scrollHeight;
     const input=$('#vq-msg-input');if(input)input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText();}});
