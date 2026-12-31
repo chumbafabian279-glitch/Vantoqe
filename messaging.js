@@ -897,9 +897,19 @@
     if(route.name==='messages'){
       stopSubscription();activePeer=null;
       const c=ctx(),userId=c&&c.cloudUser&&c.cloudUser.id;
-      if(userId){storiesLoadedFor=null;loadStories().then(paintInbox);}
-      if(!inboxLoadedFor || inboxLoadedFor!==userId)loadInbox();
-      paintInbox();
+      const root=$('#vq-message-root');
+      if(!root)return;
+      try{
+        paintInbox();
+      }catch(error){
+        console.error('Vantoqe messages render failed',error);
+        root.innerHTML='<section class="vq-msg-inbox"><header class="vq-msg-inbox-head"><h1>Messages</h1></header><div class="vq-msg-error" role="alert">Messages could not be displayed. Please close and reopen Messages. Your conversations have not been deleted.</div><button type="button" data-vqmsg="retry" style="margin:18px;padding:12px 18px;border:0;border-radius:12px;background:#7657ae;color:#fff;font-weight:700">Try again</button></section>';
+      }
+      if(userId){
+        storiesLoadedFor=null;
+        loadStories().then(()=>{if(ctx()&&ctx().S&&ctx().S.route&&ctx().S.route.name==='messages')paintInbox();}).catch(error=>console.warn('Vantoqe message stories failed',error));
+        if(!inboxLoadedFor || inboxLoadedFor!==userId)loadInbox();
+      }
       return;
     }
     if(route.name==='conversation'){
