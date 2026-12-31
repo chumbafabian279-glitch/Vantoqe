@@ -180,7 +180,7 @@
         let p;
         if(meta.is_group){
           const people=memberIds.map(id=>profiles.get(id)).filter(Boolean);
-          const groupName=meta.title||people.slice(0,2).map(x=>x.display_name||x.username).join(', ')||'Group chat';
+          const groupName=meta.title||('Group · '+(people.slice(0,2).map(x=>x.display_name||x.username).join(', ')||'Group chat'));
           p={id:cid,username:'group',display_name:groupName,avatar_url:null,is_group:true,group_members:people,member_count:memberIds.length+1};
         }else p=profiles.get(memberIds[0]);
         if(!p)return null;
@@ -345,15 +345,19 @@
       {label:p.is_muted?'Unmute notifications':'Mute notifications',run:()=>setConversationSetting(peerId,{is_muted:!p.is_muted})},
       {label:p.is_archived?'Unarchive conversation':'Archive conversation',run:()=>setConversationSetting(peerId,{is_archived:!p.is_archived})},
       {label:p.unread_count?'Mark as read':'Mark as unread',run:async()=>{const latest=p.latest||thread[thread.length-1];if(!latest)return;const q=p.unread_count?await c.sb.from('message_reads').upsert({message_id:latest.id,user_id:c.cloudUser.id,read_at:new Date().toISOString()},{onConflict:'message_id,user_id'}):await c.sb.from('message_reads').delete().eq('message_id',latest.id).eq('user_id',c.cloudUser.id);if(q.error)throw q.error;inboxLoadedFor=null;await loadInbox(true);}},
-      {label:'Block account',run:()=>blockUser(peerId)},
-      {label:'Report account',run:()=>reportUser(peerId)},
+      ...(p.is_group?[]:[
+        {label:'Block account',run:()=>blockUser(peerId)},
+        {label:'Report account',run:()=>reportUser(peerId)}
+      ]),
       {label:'Delete chat',run:async()=>{if(!window.confirm('Remove this conversation from your inbox? The other person’s copy will remain.'))return;await setConversationSetting(peerId,{is_hidden:true});inbox=inbox.filter(x=>x.id!==peerId);paintInbox();}}
     ];
     if(insideConversation){
-      items.push(
+      if(!p.is_group)items.push(
         {label:'📞 Voice call',run:()=>{if(typeof window.vantoqeStartVoiceCall==='function')return window.vantoqeStartVoiceCall(p.id);showError('Voice calls are not connected in this version yet.');}},
         {label:'🎥 Video call',run:()=>{if(typeof window.vantoqeStartVideoCall==='function')return window.vantoqeStartVideoCall(p.id);showError('Video calls are not connected in this version yet.');}},
-        {label:'View profile',run:()=>{const x=ctx();if(x)x.go({name:'creator',id:p.username},true);}},
+        {label:'View profile',run:()=>{const x=ctx();if(x)x.go({name:'creator',id:p.username},true);}}
+      );
+      items.push(
         {label:'Search in chat',run:()=>{const term=window.prompt('Search messages in this conversation');if(!term)return;const found=thread.find(m=>String(m.body||'').toLowerCase().includes(term.toLowerCase()));if(found){const el=document.querySelector('[data-message-id="'+CSS.escape(found.id)+'"]');el&&el.scrollIntoView({behavior:'smooth',block:'center'});}else showError('No matching messages found.');}},
         {label:'Shared media',run:()=>{const media=thread.filter(m=>m.attachment_path);openActionSheet('Shared media',media.map(m=>({label:previewText(m),run:()=>{closeActionSheet();const el=document.querySelector('[data-message-id="'+CSS.escape(m.id)+'"]');el&&el.scrollIntoView({behavior:'smooth',block:'center'});}})));}}
       );
@@ -477,7 +481,7 @@
     root.innerHTML =
       '<section class="vq-msg-conversation">'+
         '<header class="vq-msg-chat-head"><button type="button" class="vq-msg-back" data-vqmsg="back" aria-label="Back to inbox">←</button>'+
-          '<button type="button" class="vq-msg-peer" data-vqmsg="profile">'+avatar(activePeer,42)+'<span><b>'+esc(activePeer.display_name||activePeer.username)+'</b><small id="vq-msg-peer-status" class="vq-msg-peer-status">'+(peerOnline?'<i class="vq-msg-online-dot"></i> Active now':'@'+esc(activePeer.username))+'</small></span></button>'+
+          (activePeer.is_group?'<div class="vq-msg-peer">'+avatar(activePeer,42)+'<span><b>'+esc(activePeer.display_name||'Group chat')+'</b><small id="vq-msg-peer-status" class="vq-msg-peer-status">Group conversation</small></span></div>':'<button type="button" class="vq-msg-peer" data-vqmsg="profile">'+avatar(activePeer,42)+'<span><b>'+esc(activePeer.display_name||activePeer.username)+'</b><small id="vq-msg-peer-status" class="vq-msg-peer-status">'+(peerOnline?'<i class="vq-msg-online-dot"></i> Active now':'@'+esc(activePeer.username))+'</small></span></button>')+
           '<button type="button" class="vq-msg-icon-button" data-vqmsg="chat-header-actions" aria-label="Conversation options">'+msgIcon('more')+'</button></header>'+ 
         '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div>'+
         '<div class="vq-msg-thread" id="vq-msg-thread">'+
