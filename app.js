@@ -19,7 +19,7 @@ function showVantoqeLoader(){
   loader.setAttribute('role','status');
   loader.setAttribute('aria-label','Loading Vantoqe');
   const icon=document.createElement('img');
-  icon.src='assets/icon-256.png';
+  icon.src='/favicon.svg?v=20270101';
   icon.alt='';
   icon.decoding='async';
   loader.appendChild(icon);
