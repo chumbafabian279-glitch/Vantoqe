@@ -292,7 +292,7 @@
     closeStoryViewer();
     let at=Math.max(0,Math.min(index,group.stories.length-1));
     const viewer=document.createElement('div');viewer.className='vq-msg-story-viewer';storyViewerNode=viewer;
-    const render=()=>{
+    const render=async()=>{
       const story=group.stories[at],url=storyUrls.get(story.media_path),c=ctx();
       let myReaction=null,reactionCount=0,ownerReplies=[];
       if(c&&c.sb&&c.cloudUser&&story.user_id===c.cloudUser.id){const rp=await c.sb.from('story_replies').select('id,user_id,body,created_at').eq('story_id',story.id).order('created_at',{ascending:false}).limit(30);if(!rp.error){const ids=[...new Set((rp.data||[]).map(x=>x.user_id))];const ps=ids.length?await c.sb.from('profiles').select('id,username,display_name').in('id',ids):{data:[]};const by=new Map((ps.data||[]).map(x=>[x.id,x]));ownerReplies=(rp.data||[]).map(x=>({...x,profile:by.get(x.user_id)}));}}
@@ -302,11 +302,11 @@
         (story.caption?'<div class="vq-msg-story-caption">'+esc(story.caption)+'</div>':'')+
         '<button type="button" class="vq-msg-story-prev" aria-label="Previous story">‹</button><button type="button" class="vq-msg-story-next" aria-label="Next story">›</button>';
       const prev=viewer.querySelector('.vq-msg-story-prev'),next=viewer.querySelector('.vq-msg-story-next');
-      prev.onclick=e=>{e.stopPropagation();if(at>0){at--;render();}};
-      next.onclick=e=>{e.stopPropagation();if(at<group.stories.length-1){at++;render();}else closeStoryViewer();};
+      prev.onclick=e=>{e.stopPropagation();if(at>0){at--;render().catch(err=>console.warn('Story viewer refresh failed',err&&err.message));}};
+      next.onclick=e=>{e.stopPropagation();if(at<group.stories.length-1){at++;render().catch(err=>console.warn('Story viewer refresh failed',err&&err.message));}else closeStoryViewer();};
     };
     viewer.addEventListener('click',e=>{if(e.target===viewer)closeStoryViewer();});
-    document.body.appendChild(viewer);render();
+    document.body.appendChild(viewer);render().catch(err=>{console.warn('Story viewer failed',err&&err.message);closeStoryViewer();});
   }
   function paintInbox() {
     const root=$('#vq-message-root'); if(!root)return;
