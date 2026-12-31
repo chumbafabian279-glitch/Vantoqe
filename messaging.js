@@ -7,7 +7,7 @@
   let recorder = null, recorderStream = null, recorderChunks = [], recording = false;
   let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [];
   let inboxFilter='All', conversationSettings=new Map(), messageSearchIds=new Set(), draftByConversation=new Map(), messageRequests=[];
-  let messagePrivacy='Everyone',groupRestriction='require_approval',groupPeople=[],groupSelected=new Set(),groupSearch='';
+  let messagePrivacy='Everyone',groupRestriction='require_approval',groupPeople=[],groupSelected=new Set(),groupSearch='',groupInvites=[];
   let storyGroups=[], storyUrls=new Map(), storiesLoadedFor=null, storyViewerNode=null;
   let remotePresenceStatus='idle', remotePresenceTimer=null, typingTimer=null, lastActiveAt=null, presenceRefreshTimer=null, presenceHeartbeatTimer=null;
 
@@ -140,6 +140,18 @@
       const requestsQ=await c.sb.from('message_requests').select('id,sender_id,body,created_at').eq('recipient_id',c.cloudUser.id).eq('status','pending').order('created_at',{ascending:false});
       if(requestsQ.error)throw requestsQ.error;
       const requestRows=requestsQ.data||[];
+      const gi=await c.sb.from('group_invites').select('id,conversation_id,inviter_id,created_at').eq('invitee_id',c.cloudUser.id).eq('status','pending').order('created_at',{ascending:false});
+      if(gi.error)throw gi.error;
+      const inviteRows=gi.data||[];
+      const [inviteProfiles,inviteGroups]=await Promise.all([
+        inviteRows.length?c.sb.from('profiles').select('id,username,display_name,avatar_path').in('id',[...new Set(inviteRows.map(x=>x.inviter_id))]):Promise.resolve({data:[],error:null}),
+        inviteRows.length?c.sb.from('conversations').select('id,title').in('id',[...new Set(inviteRows.map(x=>x.conversation_id))]):Promise.resolve({data:[],error:null})
+      ]);
+      if(inviteProfiles.error)throw inviteProfiles.error;
+      if(inviteGroups.error)throw inviteGroups.error;
+      const ip=new Map((inviteProfiles.data||[]).map(x=>[x.id,mapProfile(x)]));
+      const ig=new Map((inviteGroups.data||[]).map(x=>[x.id,x]));
+      groupInvites=inviteRows.map(x=>Object.assign({},x,{inviter:ip.get(x.inviter_id)||{username:'creator'},group:ig.get(x.conversation_id)||{title:'Group'}}));
       const requestProfiles=requestRows.length?await c.sb.from('profiles').select('id,username,display_name,avatar_path').in('id',[...new Set(requestRows.map(x=>x.sender_id))]):{data:[],error:null};
       if(requestProfiles.error)throw requestProfiles.error;
       const rp=new Map((requestProfiles.data||[]).map(x=>[x.id,mapProfile(x)]));
@@ -292,7 +304,9 @@
       '</div>'+
       '<label class="vq-msg-search"><span aria-hidden="true">⌕</span><input id="vq-msg-search" type="search" placeholder="Search people and messages" value="'+esc(searchText)+'" autocomplete="off"></label>'+
       '<nav class="vq-msg-filters" aria-label="Message filters">'+['All','Unread','Archived','Requests'].map(x=>'<button type="button" class="vq-msg-filter '+(inboxFilter===x?'active':'')+'" data-vqmsg="filter" data-filter="'+x+'">'+x+'</button>').join('')+'</nav>'+
-      '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div><div class="vq-msg-list" aria-label="Conversations">'+
+      '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div>'+
+      (groupInvites.length?'<section class="vq-msg-settings-card"><h2>Group invitations</h2>'+groupInvites.map(x=>'<div class="vq-msg-group-person">'+avatar(x.inviter,42)+'<span><b>'+esc(x.group.title||'Group invitation')+'</b><small>Invited by @'+esc(x.inviter.username)+'</small></span><button type="button" data-vqmsg="accept-group-invite" data-id="'+esc(x.id)+'">Accept</button><button type="button" data-vqmsg="decline-group-invite" data-id="'+esc(x.id)+'">Decline</button></div>').join('')+'</section>':'')+
+      '<div class="vq-msg-list" aria-label="Conversations">'+
       (list.length?list.map(p=>p.is_request?'<div class="vq-msg-row-wrap"><div class="vq-msg-row"><span class="vq-msg-avatar-wrap">'+avatar(p,54)+'</span><span class="vq-msg-row-main"><b>'+esc(p.display_name||p.username)+'</b><span class="vq-msg-preview">'+esc(p.body)+'</span><time>'+esc(time(p.created_at))+'</time><span><button type="button" data-vqmsg="accept-request" data-id="'+esc(p.id)+'" data-peer="'+esc(p.sender_id)+'">Accept</button> <button type="button" data-vqmsg="decline-request" data-id="'+esc(p.id)+'">Delete</button> <button type="button" data-vqmsg="block-request" data-peer="'+esc(p.sender_id)+'">Block</button></span></span></div></div>':'<div class="vq-msg-row-wrap"><button class="vq-msg-row" type="button" data-vqmsg="open" data-peer="'+esc(p.id)+'"><span class="vq-msg-avatar-wrap">'+avatar(p,54)+(online(p.id)?'<i class="vq-msg-online" aria-label="Online"></i>':'')+'</span><span class="vq-msg-row-main"><span class="vq-msg-row-top"><b>'+esc(p.display_name||p.username)+'</b><time>'+esc(time(p.latest&&p.latest.created_at))+'</time></span><span class="vq-msg-row-bottom"><span class="vq-msg-preview">'+(p.latest&&p.latest.sender_id===ctx().cloudUser.id?'You: ':'')+esc(previewText(p.latest))+'</span>'+(p.is_pinned?'<span aria-label="Pinned">⌖</span>':'')+(p.is_muted?'<span aria-label="Muted">◌</span>':'')+(p.unread_count?'<i class="vq-msg-unread">'+(p.unread_count>99?'99+':p.unread_count)+'</i>':'')+'</span></span></button></div>').join(''):
       '<div class="vq-msg-empty"><h2>'+(searchText?'No matching conversations':inboxFilter==='Requests'?'No message requests':inboxFilter==='Archived'?'No archived conversations':inboxFilter==='Unread'?'No unread messages':'Your inbox is ready')+'</h2><p>Search for a creator or start a conversation.</p><button type="button" data-vqmsg="new">New message</button></div>')+'</div></section>';
     const input=$('#vq-msg-search');if(input)input.addEventListener('input',async e=>{
@@ -746,6 +760,7 @@
     if(action==='story'){e.preventDefault();showStoryGroup(b.dataset.peer);return;}
     if(action==='close-story'){e.preventDefault();closeStoryViewer();return;}
     if(action==='filter'){e.preventDefault();inboxFilter=b.dataset.filter||'All';paintInbox();return;}
+    if(action==='accept-group-invite'||action==='decline-group-invite'){e.preventDefault();const c=api();const r=await c.sb.rpc('respond_to_group_invite',{p_invite_id:id,p_accept:action==='accept-group-invite'});if(r.error){showError('Could not update this group invitation.');return;}groupInvites=groupInvites.filter(x=>x.id!==id);inboxLoadedFor=null;await loadInbox(true);return;}
     if(action==='accept-request'){e.preventDefault();const c=api();const q=await c.sb.rpc('accept_message_request',{p_request_id:id});if(q.error){showError('Could not accept this request.');return;}inboxLoadedFor=null;await loadInbox(true);await openConversation(b.dataset.peer);return;}
     if(action==='decline-request'){e.preventDefault();const c=api();const q=await c.sb.from('message_requests').update({status:'declined',updated_at:new Date().toISOString()}).eq('id',id).eq('recipient_id',c.cloudUser.id);if(q.error){showError('Could not delete this request.');return;}messageRequests=messageRequests.filter(x=>x.id!==id);paintInbox();return;}
     if(action==='block-request'){e.preventDefault();const c=api();if(!confirm('Block this account?'))return;const q=await c.sb.from('user_blocks').upsert({blocker_id:c.cloudUser.id,blocked_id:b.dataset.peer},{onConflict:'blocker_id,blocked_id'});if(q.error){showError('Could not block this account.');return;}const rq=messageRequests.find(x=>x.sender_id===b.dataset.peer);if(rq)await c.sb.from('message_requests').update({status:'declined'}).eq('id',rq.id);messageRequests=messageRequests.filter(x=>x.sender_id!==b.dataset.peer);paintInbox();return;}
