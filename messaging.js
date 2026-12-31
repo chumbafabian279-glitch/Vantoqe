@@ -322,7 +322,7 @@
       return !p.is_archived;
     });
     root.innerHTML='<section class="vq-msg-inbox">'+
-      '<header class="vq-msg-inbox-head"><div><h1>Messages</h1></div><div class="vq-msg-inbox-tools"><button class="vq-msg-icon-button" type="button" data-vqmsg="refresh" aria-label="Refresh conversations" title="Refresh conversations">'+msgIcon('refresh',20)+'</button><button class="vq-msg-icon-button" type="button" data-vqmsg="message-settings" aria-label="Message privacy settings" title="Who can message you">'+msgIcon('settings',20)+'</button></div></header>'+
+      '<header class="vq-msg-inbox-head"><div><h1>Messages</h1></div><div class="vq-msg-inbox-tools"><button class="vq-msg-icon-button" type="button" data-vqmsg="refresh" aria-label="Refresh conversations" title="Refresh conversations">'+msgIcon('refresh',20)+'</button><button class="vq-msg-icon-button" type="button" data-vqmsg="message-settings" aria-label="Message privacy settings" title="Who can message you">'+msgIcon('menu',20)+'</button></div></header>'+
       '<div class="vq-msg-story-strip" aria-label="Stories">'+
         '<button type="button" class="vq-msg-story" data-vqmsg="my-story"><span class="vq-msg-story-ring">'+avatar(ctx()&&ctx().cloudUser?{display_name:'You'}:null,56)+'<i class="vq-msg-story-add">+</i></span><span class="vq-msg-story-name">My story</span></button>'+
         storyGroups.filter(g=>g.user.id!==(ctx()&&ctx().cloudUser&&ctx().cloudUser.id)).map(g=>'<button type="button" class="vq-msg-story" data-vqmsg="story" data-peer="'+esc(g.user.id)+'"><span class="vq-msg-story-ring">'+avatar(g.user,56)+'</span><span class="vq-msg-story-name">'+esc((g.user.display_name||g.user.username||'').split(' ')[0])+'</span></button>').join('')+
