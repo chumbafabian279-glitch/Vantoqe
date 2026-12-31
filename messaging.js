@@ -9,7 +9,7 @@
   let inboxFilter='All', conversationSettings=new Map(), messageSearchIds=new Set(), draftByConversation=new Map(), messageRequests=[];
   let messagePrivacy='Everyone',groupRestriction='require_approval',groupPeople=[],groupSelected=new Set(),groupSearch='',groupInvites=[];
   let storyGroups=[], storyUrls=new Map(), storiesLoadedFor=null, storyViewerNode=null;
-  let groupDetails=null, groupDetailMembers=[], groupDetailRequests=[], groupDetailEvents=[], groupSharedMedia=[], groupAddMode=false, groupBlockedPeers=[];
+  let groupDetails=null, groupDetailMembers=[], groupDetailRequests=[], groupDetailEvents=[], groupSharedMedia=[], groupAddMode=false, groupBlockedPeers=[], groupDraftTitle='', groupDraftDescription='';
   let remotePresenceStatus='idle', remotePresenceTimer=null, typingTimer=null, lastActiveAt=null, presenceRefreshTimer=null, presenceHeartbeatTimer=null;
 
   const ctx = () => window.vantoqeMessagingContext ? window.vantoqeMessagingContext() : null;
@@ -713,10 +713,11 @@
   }
   function paintGroupPicker(){
     const root=$('#vq-message-root');if(!root)return;
+    const titleField=$('#vq-msg-group-title'),descriptionField=$('#vq-msg-group-description');if(titleField)groupDraftTitle=titleField.value;if(descriptionField)groupDraftDescription=descriptionField.value;
     const q=groupSearch.trim().toLowerCase();
     const list=groupPeople.filter(p=>(String(p.display_name||'')+' '+String(p.username||'')).toLowerCase().includes(q));
     root.innerHTML='<section class="vq-msg-settings-page"><header class="vq-msg-settings-head"><button class="vq-msg-settings-back" type="button" data-vqmsg="group-back" aria-label="Back">'+msgIcon('back',21)+'</button><h1>Start a group</h1></header>'+
-      '<section class="vq-msg-settings-card"><h2>New group</h2><p>Give your group a name. A description is optional.</p><label class="vq-msg-choice"><span>Group name</span><input id="vq-msg-group-title" maxlength="60" required placeholder="Enter a group name"></label><label class="vq-msg-choice"><span>Description</span><textarea id="vq-msg-group-description" maxlength="1000" placeholder="What is this group about?"></textarea></label><h2>Invite people</h2><p>Search for people and select who you want to invite.</p><input class="vq-msg-settings-search" id="vq-msg-group-search" type="search" placeholder="Search people" value="'+esc(groupSearch)+'" autocomplete="off">'+
+      '<section class="vq-msg-settings-card"><h2>New group</h2><p>Give your group a name. A description is optional.</p><label class="vq-msg-choice"><span>Group name</span><input id="vq-msg-group-title" maxlength="60" required placeholder="Enter a group name" value="'+esc(groupDraftTitle)+'"></label><label class="vq-msg-choice"><span>Description</span><textarea id="vq-msg-group-description" maxlength="1000" placeholder="What is this group about?">'+esc(groupDraftDescription)+'</textarea></label><h2>Invite people</h2><p>Search for people and select who you want to invite.</p><input class="vq-msg-settings-search" id="vq-msg-group-search" type="search" placeholder="Search people" value="'+esc(groupSearch)+'" autocomplete="off">'+
       '<div>'+ (list.length?list.map(p=>'<label class="vq-msg-group-person">'+avatar(p,44)+'<span><b>'+esc(p.display_name||p.username)+'</b><small>@'+esc(p.username)+'</small></span><input type="checkbox" data-vqmsg="group-toggle" data-peer="'+esc(p.id)+'" '+(groupSelected.has(p.id)?'checked':'')+' aria-label="Invite @'+esc(p.username)+'"></label>').join(''):'<p>No matching people you follow yet.</p>')+'</div>'+
       '<div class="vq-msg-settings-error" id="vq-msg-group-error" role="alert"></div><button type="button" class="vq-msg-settings-primary" data-vqmsg="create-group" '+(groupSelected.size<1?'disabled':'')+'>Invite '+groupSelected.size+' '+(groupSelected.size===1?'person':'people')+'</button></section></section>';
     const input=$('#vq-msg-group-search');if(input)input.addEventListener('input',e=>{groupSearch=e.target.value;paintGroupPicker();const n=$('#vq-msg-group-search');if(n){n.focus();n.setSelectionRange(groupSearch.length,groupSearch.length);}});
@@ -846,9 +847,9 @@
     if(action==='privacy-choice'){e.preventDefault();await saveMessagePrivacy(b.dataset.value);return;}
     if(action==='group-restriction'){e.preventDefault();await saveGroupRestriction(b.dataset.value);return;}
     if(action==='start-group'){e.preventDefault();await loadGroupPeople();paintGroupPicker();return;}
-    if(action==='group-back'){e.preventDefault();paintMessageSettings();return;}
+    if(action==='group-back'){e.preventDefault();groupDraftTitle='';groupDraftDescription='';paintMessageSettings();return;}
     if(action==='group-toggle'){e.preventDefault();const uid=b.dataset.peer;if(groupSelected.has(uid))groupSelected.delete(uid);else groupSelected.add(uid);if(groupAddMode)paintGroupAddPicker();else paintGroupPicker();return;}
-    if(action==='create-group'){e.preventDefault();await createMessageGroup();return;}
+    if(action==='create-group'){e.preventDefault();groupDraftTitle=$('#vq-msg-group-title')&&$('#vq-msg-group-title').value||'';groupDraftDescription=$('#vq-msg-group-description')&&$('#vq-msg-group-description').value||'';await createMessageGroup();return;}
     if(action==='group-details'){e.preventDefault();await openGroupDetails();return;}
     if(action==='add-group-people'){e.preventDefault();groupSelected.clear();groupSearch='';await paintGroupAddPicker();return;}
     if(action==='group-add-back'){e.preventDefault();groupAddMode=false;await openGroupDetails();return;}
