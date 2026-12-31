@@ -799,7 +799,7 @@
     if(p.error)throw p.error;
     if(g.data.photo_path){const photo=await c.sb.storage.from('vantoqe-group-media').createSignedUrl(g.data.photo_path,3600);if(!photo.error&&photo.data&&photo.data.signedUrl){g.data.photo_url=photo.data.signedUrl;if(activePeer)activePeer.avatar_url=photo.data.signedUrl;}}
     const profiles=new Map((p.data||[]).map(x=>[x.id,mapProfile(x)]));
-    groupDetails=Object.assign({},g.data,{my_membership:me.data||{},my_role:(me.data&&me.data.role)||'member'});
+    groupDetails=Object.assign({},g.data,{my_membership:me.data||{},my_role:(me.data&&me.data.role)||'member'});if(activePeer){activePeer.is_ended=!!g.data.is_ended;activePeer.group_calls_enabled=!!g.data.group_calls_enabled;activePeer.display_name=g.data.title||activePeer.display_name;}
     groupDetailMembers=(m.data||[]).map(x=>Object.assign({},x,{profile:profiles.get(x.user_id)||{username:'creator'}}));
     groupDetailRequests=(r.data||[]).map(x=>Object.assign({},x,{profile:profiles.get(x.requester_id)||{username:'creator'}}));
     groupDetailInvites=(inv.data||[]).map(x=>Object.assign({},x,{profile:profiles.get(x.invitee_id)||{username:'creator'}}));
