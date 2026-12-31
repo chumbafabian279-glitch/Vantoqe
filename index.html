@@ -1661,7 +1661,7 @@ function relayCard(r){
 }
 function vRelays(){
   const vis=S.relays.filter(r=>pVisible('relay',r)),mine=vis.filter(r=>!r.done&&!r.cancelled&&r.passTo===ME.h),open=vis.filter(r=>!r.done&&!r.cancelled&&!mine.includes(r)),fin=vis.filter(r=>r.done&&!r.cancelled),cx=vis.filter(r=>r.cancelled);
-  return `<button class="btn lift block" data-act="startRelay">${ic('plus',20)}Start a piece</button><button class="btn ghost block mt" data-act="startProject">${ic('users',20)}Start a collab project</button><button class="btn ghost block mt" data-act="startShared">${ic('image',20)}Start a shared post</button>${sharedSections()}${projectSections()}
+  return `<button class="btn lift block" data-act="startRelay">${ic('plus',20)}Pass the Piece</button><button class="btn ghost block mt" data-act="startShared">${ic('image',20)}Start a Shared Post</button>${sharedSections()}${projectSections()}
   ${mine.length?`<h2 class="sec mt2">Passed to you</h2>${mine.map(relayCard).join('')}`:''}
   ${open.length?`<h2 class="sec mt2">Waiting for a turn</h2>${open.map(relayCard).join('')}`:''}
   ${fin.length?`<h2 class="sec mt2">Finished pieces</h2>${fin.map(relayCard).join('')}`:''}
@@ -2077,7 +2077,7 @@ function vCalls(){
   return `${S.activeId?`<div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="ibtn circ" data-act="tab" data-id="studio" aria-label="Edit your posts">${ic('pencil',21)}</button></div>`:''}
   <h1 class="h1" style="margin-top:10px">Make something together.</h1>
   
-  <div class="seg" role="group" aria-label="Calls and projects"><button data-act="callsTab" data-id="open" aria-pressed="${S.callsTab==='open'}">Open calls</button><button data-act="callsTab" data-id="relays" aria-pressed="${S.callsTab==='relays'}">Relays</button></div>
+  <div class="seg" role="group" aria-label="Calls and projects"><button data-act="callsTab" data-id="open" aria-pressed="${S.callsTab==='open'}">Open Calls</button><button data-act="callsTab" data-id="relays" aria-pressed="${S.callsTab==='relays'}">Relays</button></div>
   <div class="mt2">${S.callsTab==='relays'?vRelays():vOpen()}</div>`;
 }
 function vCallDetail(id){
