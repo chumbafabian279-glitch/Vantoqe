@@ -182,7 +182,7 @@
     }
   }
   const msgIcon = (name,size=20) => {
-    const paths={back:'<path d="m15 18-6-6 6-6"/><path d="M9 12h12"/>',more:'<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',refresh:'<path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/>',bookmark:'<path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4z"/>',send:'<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',plus:'<path d="M12 5v14M5 12h14"/>'};
+    const paths={back:'<path d="m15 18-6-6 6-6"/><path d="M9 12h12"/>',more:'<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 1.7-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.2h-2.4v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1L8 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H6.7v-2.4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L8 8.6l1.7-1.7.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5v-.2h2.4v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.7 1.7-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.2V14h-.2a1.7 1.7 0 0 0-1.5 1z"/>',refresh:'<path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/>',bookmark:'<path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4z"/>',send:'<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',plus:'<path d="M12 5v14M5 12h14"/>'};
     return '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(paths[name]||'')+'</svg>';
   };
 
@@ -273,7 +273,7 @@
       return !p.is_archived;
     });
     root.innerHTML='<section class="vq-msg-inbox">'+
-      '<header class="vq-msg-inbox-head"><div><h1>Messages</h1></div><button class="vq-msg-icon-button" type="button" data-vqmsg="new" aria-label="New message">＋</button></header>'+
+      '<header class="vq-msg-inbox-head"><div><h1>Messages</h1></div><button class="vq-msg-icon-button" type="button" data-vqmsg="message-settings" aria-label="Message privacy settings" title="Who can message you">'+msgIcon('settings',20)+'</button></header>'+
       '<div class="vq-msg-story-strip" aria-label="Stories">'+
         '<button type="button" class="vq-msg-story" data-vqmsg="my-story"><span class="vq-msg-story-ring">'+avatar(ctx()&&ctx().cloudUser?{display_name:'You'}:null,56)+'<i class="vq-msg-story-add">+</i></span><span class="vq-msg-story-name">My story</span></button>'+
         storyGroups.filter(g=>g.user.id!==(ctx()&&ctx().cloudUser&&ctx().cloudUser.id)).map(g=>'<button type="button" class="vq-msg-story" data-vqmsg="story" data-peer="'+esc(g.user.id)+'"><span class="vq-msg-story-ring">'+avatar(g.user,56)+'</span><span class="vq-msg-story-name">'+esc((g.user.display_name||g.user.username||'').split(' ')[0])+'</span></button>').join('')+
@@ -662,6 +662,7 @@
     if(action==='block-request'){e.preventDefault();const c=api();if(!confirm('Block this account?'))return;const q=await c.sb.from('user_blocks').upsert({blocker_id:c.cloudUser.id,blocked_id:b.dataset.peer},{onConflict:'blocker_id,blocked_id'});if(q.error){showError('Could not block this account.');return;}const rq=messageRequests.find(x=>x.sender_id===b.dataset.peer);if(rq)await c.sb.from('message_requests').update({status:'declined'}).eq('id',rq.id);messageRequests=messageRequests.filter(x=>x.sender_id!==b.dataset.peer);paintInbox();return;}
 
     if(action==='new'){e.preventDefault();const c=ctx();if(c)c.go({name:'explore'},true);return;}
+    if(action==='message-settings'){e.preventDefault();const c=ctx();if(c)c.go({name:'settings'},true);return;}
     if(action==='chat-actions'){e.preventDefault();await chatActions(b.dataset.peer,false);return;}
     if(action==='chat-header-actions'){e.preventDefault();await chatActions(activePeer&&activePeer.id,true);return;}
 
