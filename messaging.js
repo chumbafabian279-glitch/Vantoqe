@@ -791,17 +791,23 @@
 
   function mount(route) {
     if(!route)return;
+    const currentUser=ctx()&&ctx().cloudUser;
+    const inviteToken=new URLSearchParams(location.search).get('group_invite');
+    if(currentUser&&inviteToken&&!window.__vqGroupInviteHandled){
+      window.__vqGroupInviteHandled=true;
+      api().sb.rpc('group_join_by_link',{p_token:inviteToken}).then(async result=>{
+        history.replaceState({},'',location.pathname);
+        if(result.error)showError('This group invitation link is invalid, expired or unavailable.');
+        else{inboxLoadedFor=null;await loadInbox(true);showError('Group invitation processed.');}
+      }).catch(()=>showError('Could not join this group.'));
+    }
     document.body.classList.toggle('vq-msg-chat-open',route.name==='conversation');
     if(!['messages','conversation','message-settings'].includes(route.name))return;
     if(route.name==='message-settings'){stopSubscription();loadMessagePrivacy().then(paintMessageSettings).catch(()=>{paintMessageSettings();const e=$('#vq-msg-settings-error');if(e)e.textContent='Your message setting could not be loaded.';});return;}
     if(route.name==='messages'){
       stopSubscription();activePeer=null;
       const c=ctx(),userId=c&&c.cloudUser&&c.cloudUser.id;
-      if(userId){
-        const params=new URLSearchParams(location.search),invite=params.get('group_invite');
-        if(invite&&!window.__vqGroupInviteHandled){window.__vqGroupInviteHandled=true;api().sb.rpc('group_join_by_link',{p_token:invite}).then(async result=>{history.replaceState({},'',location.pathname);if(result.error)showError('This group invitation link is invalid, expired or unavailable.');else{inboxLoadedFor=null;await loadInbox(true);showError('Group invitation processed.');}}).catch(()=>showError('Could not join this group.')); }
-        storiesLoadedFor=null;loadStories().then(paintInbox);
-      }
+      if(userId){storiesLoadedFor=null;loadStories().then(paintInbox);}
       if(!inboxLoadedFor || inboxLoadedFor!==userId)loadInbox();
       paintInbox();
       return;
