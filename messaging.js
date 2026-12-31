@@ -14,6 +14,8 @@
 
   const ctx = () => window.vantoqeMessagingContext ? window.vantoqeMessagingContext() : null;
 
+  window.addEventListener('error',event=>{const c=ctx();if(!c||!c.S||!c.S.route||c.S.route.name!=='messages')return;const root=$('#vq-message-root');if(root&&!root.querySelector('.vq-msg-inbox')){root.innerHTML='<section class="vq-msg-inbox"><header class="vq-msg-inbox-head"><h1>Messages</h1></header><div class="vq-msg-error" role="alert">Messages encountered a loading error. Please try again.</div><button type="button" data-vqmsg="retry" style="margin:18px;padding:12px 18px;border:0;border-radius:12px;background:#7657ae;color:#fff;font-weight:700">Try again</button></section>';}console.error('Vantoqe messaging window error',event.message);});
+  window.addEventListener('unhandledrejection',event=>{const c=ctx();if(!c||!c.S||!c.S.route||c.S.route.name!=='messages')return;console.error('Vantoqe messaging promise rejection',event.reason);});
   const style=document.createElement('style');style.dataset.vantoqeMessageEnhancements='true';style.textContent=
     '.vq-msg-line{position:relative;overflow:visible}'+
     '.vq-msg-meta{display:flex;align-items:center;justify-content:flex-end;gap:6px}'+
