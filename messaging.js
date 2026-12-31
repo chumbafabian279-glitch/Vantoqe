@@ -664,21 +664,20 @@
   async function loadGroupPeople(){
     try{
       const c=api();groupSelected.clear();groupSearch='';
-      const f=await c.sb.from('follows').select('following_id').eq('follower_id',c.cloudUser.id).limit(500);
-      if(f.error)throw f.error;
-      const ids=[...new Set((f.data||[]).map(x=>x.following_id).filter(Boolean))];
-      if(!ids.length){groupPeople=[];return;}
-      const p=await c.sb.from('profiles').select('id,username,display_name,avatar_path').in('id',ids).order('username').limit(500);
+      const p=await c.sb.from('profiles').select('id,username,display_name,avatar_path').neq('id',c.cloudUser.id).order('username').limit(500);
       if(p.error)throw p.error;
-      groupPeople=(p.data||[]).map(mapProfile);
-    }catch(err){groupPeople=[];showError('People you follow could not be loaded. Please try again.');}
+      const blocks=await c.sb.from('user_blocks').select('blocker_id,blocked_id').or('blocker_id.eq.'+c.cloudUser.id+',blocked_id.eq.'+c.cloudUser.id);
+      if(blocks.error)throw blocks.error;
+      const blocked=new Set((blocks.data||[]).map(x=>x.blocker_id===c.cloudUser.id?x.blocked_id:x.blocker_id));
+      groupPeople=(p.data||[]).filter(x=>!blocked.has(x.id)).map(mapProfile);
+    }catch(err){groupPeople=[];}
   }
   function paintGroupPicker(){
     const root=$('#vq-message-root');if(!root)return;
     const q=groupSearch.trim().toLowerCase();
     const list=groupPeople.filter(p=>(String(p.display_name||'')+' '+String(p.username||'')).toLowerCase().includes(q));
     root.innerHTML='<section class="vq-msg-settings-page"><header class="vq-msg-settings-head"><button class="vq-msg-settings-back" type="button" data-vqmsg="group-back" aria-label="Back">'+msgIcon('back',21)+'</button><h1>Start a group</h1></header>'+
-      '<section class="vq-msg-settings-card"><h2>Invite people</h2><p>Select at least one person you follow.</p><input class="vq-msg-settings-search" id="vq-msg-group-search" type="search" placeholder="Search people you follow" value="'+esc(groupSearch)+'" autocomplete="off">'+
+      '<section class="vq-msg-settings-card"><h2>Invite people</h2><p>Search for people and select who you want to invite.</p><input class="vq-msg-settings-search" id="vq-msg-group-search" type="search" placeholder="Search people" value="'+esc(groupSearch)+'" autocomplete="off">'+
       '<div>'+ (list.length?list.map(p=>'<label class="vq-msg-group-person">'+avatar(p,44)+'<span><b>'+esc(p.display_name||p.username)+'</b><small>@'+esc(p.username)+'</small></span><input type="checkbox" data-vqmsg="group-toggle" data-peer="'+esc(p.id)+'" '+(groupSelected.has(p.id)?'checked':'')+' aria-label="Invite @'+esc(p.username)+'"></label>').join(''):'<p>No matching people you follow yet.</p>')+'</div>'+
       '<div class="vq-msg-settings-error" id="vq-msg-group-error" role="alert"></div><button type="button" class="vq-msg-settings-primary" data-vqmsg="create-group" '+(groupSelected.size<1?'disabled':'')+'>Invite '+groupSelected.size+' '+(groupSelected.size===1?'person':'people')+'</button></section></section>';
     const input=$('#vq-msg-group-search');if(input)input.addEventListener('input',e=>{groupSearch=e.target.value;paintGroupPicker();const n=$('#vq-msg-group-search');if(n){n.focus();n.setSelectionRange(groupSearch.length,groupSearch.length);}});
