@@ -152,7 +152,7 @@ function rebuildShadows(){
 function activate(a){saveSession();a.loggedIn=true;loadSession(a);rebuildShadows();S.auth=null;render();window.scrollTo(0,0)}
 function notifyAcct(h,text,go){const a=acctOf(h);if(a)a.data.notes.unshift({id:'n'+Date.now()+Math.random(),t:'info',text,from:ME.h,go,unread:1,ago:'now'})}
 function deliver(h,t,id){const a=acctOf(h);if(!a)return;let th=a.data.threads.find(x=>x.h===ME.h);if(!th){th={h:ME.h,msgs:[]};a.data.threads.unshift(th)}th.msgs.push({id,me:0,t});notifyAcct(h,`${ME.n} sent you a message.`)}
-const GATE={newShot:'create a Shot',startShared:'start a shared post',shMode:'edit this post',suggestEdit:'suggest an edit',startProject:'start a collab project',takeRole:'join a collab project',svLike:'like shorts',svSave:'save shorts',svFollow:'follow creators',addShortComment:'comment on shorts',svShare:'share shorts',like:'like posts',save:'save posts',saveW:'save posts',addComment:'comment on posts',follow:'follow creators',pfollow:'follow creators',startThread:'send messages',invite:'collaborate with creators',compose:'post your work',respond:'respond to calls',newCall:'publish a call',join:'join challenges',vote:'vote in challenges',sharePost:'share posts',share:'share portfolios',editProfile:'edit your profile',findMsg:'send messages',sendMsg:'send messages',toggleAdmin:'use admin tools',startRelay:'start Pass the Piece',addTurn:'add to a piece',shareRelay:'share pieces'};
+const GATE={newShot:'create a Shot',startShared:'start a shared post',shMode:'edit this post',suggestEdit:'suggest an edit',startProject:'start Pass the Piece',takeRole:'join a collab project',svLike:'like shorts',svSave:'save shorts',svFollow:'follow creators',addShortComment:'comment on shorts',svShare:'share shorts',like:'like posts',save:'save posts',saveW:'save posts',addComment:'comment on posts',follow:'follow creators',pfollow:'follow creators',startThread:'send messages',invite:'collaborate with creators',compose:'post your work',respond:'respond to calls',newCall:'publish a call',join:'join challenges',vote:'vote in challenges',sharePost:'share posts',share:'share portfolios',editProfile:'edit your profile',findMsg:'send messages',sendMsg:'send messages',toggleAdmin:'use admin tools',startRelay:'start Pass the Piece',addTurn:'add to a piece',shareRelay:'share pieces'};
 function enterGuest(){
   Object.assign(ME,{h:'',n:'',bio:'',sp:['Creator'],link:'',img:null,f:0});
   const g=freshData();SESSION_KEYS.forEach(k=>S[k]=g[k]);MENU_SESSION_KEYS.forEach(k=>S[k]=g[k]);S.notes=[];
@@ -743,7 +743,7 @@ function relayTeaser(){
 function vCalls(){
   return `<h1 class="h1">Make something together.</h1>
   
-  <div class="seg" role="group" aria-label="Calls and challenges"><button data-act="callsTab" data-id="open" aria-pressed="${S.callsTab==='open'}">Open calls</button><button data-act="callsTab" data-id="challenges" aria-pressed="${S.callsTab==='challenges'}">Challenges</button><button data-act="callsTab" data-id="relays" aria-pressed="${S.callsTab==='relays'}">Relays</button></div>
+  <div class="seg" role="group" aria-label="Calls and challenges"><button data-act="callsTab" data-id="open" aria-pressed="${S.callsTab==='open'}">Open calls</button><button data-act="callsTab" data-id="challenges" aria-pressed="${S.callsTab==='challenges'}">Challenges</button><button data-act="callsTab" data-id="relays" aria-pressed="${S.callsTab==='relays'}">Pass the Piece</button></div>
   <div class="mt2">${S.callsTab==='open'?vOpen():S.callsTab==='relays'?vRelays():vChallenges()}</div>`;
 }
 const PAYC={Paid:'gold',Unpaid:'lav',Volunteer:'mint'};
@@ -1484,12 +1484,9 @@ const ACT={
  },
  openProject(d){go({name:'project',id:d.id},true)},
  startProject(){
-  openModal(`<h2>Start a collab project</h2><div class="gap mt">
-  <div class="field"><label for="p-ttl">Title</label><input id="p-ttl" maxlength="50"></div>
-  <div class="field"><label for="p-brief">The idea</label><textarea id="p-brief" maxlength="200" placeholder="What are you making together?" style="min-height:90px"></textarea></div>
-  <div class="field"><label>Roles you need</label><div id="role-chips" style="display:flex;flex-wrap:wrap;gap:8px">${Object.keys(ROLES).map(k=>`<label class="chip rolechk"><input type="checkbox" name="roles" value="${k}" ${k==='Photographer'||k==='Writer'||k==='Musician'?'checked':''}>${k}</label>`).join('')}</div></div>
-  <div class="field"><label for="p-custom">Need a different role? Type it</label><div class="inline"><input id="p-custom" maxlength="30" placeholder="e.g. Voice actor" data-enter="addCustomRole"><select id="p-ctype" aria-label="What they will add" style="width:auto;flex:none"><option value="image">Image</option><option value="text">Writing</option><option value="audio">Audio</option><option value="video">Video</option></select></div><button class="btn sm ghost" data-act="addCustomRole" style="justify-self:start">${ic('plus',16)}Add role</button></div>
-  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="createProject">Start the project</button></div>`);
+  /* Legacy entry point now opens Pass the Piece instead of the old project form. */
+  S.callsTab='relays';go({name:'calls'});setTimeout(()=>ACT.startRelay(),0);
+
  },
  addCustomRole(){
   const i=$('#p-custom'),e=$('#err'),name=i.value.trim().replace(/\s+/g,' '),type=$('#p-ctype').value;
