@@ -145,23 +145,27 @@
     if(!force && inboxLoadedFor===c.cloudUser.id)return;
     loadingInbox=true; inboxLoadedFor=c.cloudUser.id;
     try {
-      const requestsQ=await c.sb.from('message_requests').select('id,sender_id,body,created_at').eq('recipient_id',c.cloudUser.id).eq('status','pending').order('created_at',{ascending:false});
-      if(requestsQ.error)throw requestsQ.error;
-      const requestRows=requestsQ.data||[];
-      const gi=await c.sb.from('group_invites').select('id,conversation_id,inviter_id,created_at').eq('invitee_id',c.cloudUser.id).eq('status','pending').order('created_at',{ascending:false});
-      if(gi.error)throw gi.error;
-      const inviteRows=gi.data||[];
+      // Requests and group invitations are secondary inbox sections. A problem in either
+      // must never prevent the actual conversation list from loading.
+      const [requestsQ,gi]=await Promise.all([
+        c.sb.from('message_requests').select('id,sender_id,body,created_at').eq('recipient_id',c.cloudUser.id).eq('status','pending').order('created_at',{ascending:false}),
+        c.sb.from('group_invites').select('id,conversation_id,inviter_id,created_at').eq('invitee_id',c.cloudUser.id).eq('status','pending').order('created_at',{ascending:false})
+      ]);
+      if(requestsQ.error)console.warn('Message requests unavailable',requestsQ.error.message);
+      if(gi.error)console.warn('Group invitations unavailable',gi.error.message);
+      const requestRows=requestsQ.error?[]:(requestsQ.data||[]);
+      const inviteRows=gi.error?[]:(gi.data||[]);
       const [inviteProfiles,inviteGroups]=await Promise.all([
         inviteRows.length?c.sb.from('profiles').select('id,username,display_name,avatar_path').in('id',[...new Set(inviteRows.map(x=>x.inviter_id))]):Promise.resolve({data:[],error:null}),
         inviteRows.length?c.sb.from('conversations').select('id,title').in('id',[...new Set(inviteRows.map(x=>x.conversation_id))]):Promise.resolve({data:[],error:null})
       ]);
-      if(inviteProfiles.error)throw inviteProfiles.error;
-      if(inviteGroups.error)throw inviteGroups.error;
+      if(inviteProfiles.error)console.warn('Group inviter profiles unavailable',inviteProfiles.error.message);
+      if(inviteGroups.error)console.warn('Group invitation details unavailable',inviteGroups.error.message);
       const ip=new Map((inviteProfiles.data||[]).map(x=>[x.id,mapProfile(x)]));
       const ig=new Map((inviteGroups.data||[]).map(x=>[x.id,x]));
       groupInvites=inviteRows.map(x=>Object.assign({},x,{inviter:ip.get(x.inviter_id)||{username:'creator'},group:ig.get(x.conversation_id)||{title:'Group'}}));
       const requestProfiles=requestRows.length?await c.sb.from('profiles').select('id,username,display_name,avatar_path').in('id',[...new Set(requestRows.map(x=>x.sender_id))]):{data:[],error:null};
-      if(requestProfiles.error)throw requestProfiles.error;
+      if(requestProfiles.error)console.warn('Message request profiles unavailable',requestProfiles.error.message);
       const rp=new Map((requestProfiles.data||[]).map(x=>[x.id,mapProfile(x)]));
       messageRequests=requestRows.map(x=>Object.assign(rp.get(x.sender_id)||{},x,{is_request:true})).filter(x=>x.id&&x.username);
       const mine=await c.sb.from('conversation_members').select('conversation_id').eq('user_id',c.cloudUser.id);
@@ -174,12 +178,13 @@
         c.sb.from('conversations').select('id,is_group,title,photo_path,group_calls_enabled,is_ended').in('id',conversationIds)
       ]);
       if(membersQ.error)throw membersQ.error;
-      if(settingsQ.error)throw settingsQ.error;
+      if(settingsQ.error)console.warn('Conversation preferences unavailable',settingsQ.error.message);
       if(conversationsQ.error)throw conversationsQ.error;
       conversationSettings=new Map((settingsQ.data||[]).map(x=>[x.conversation_id,x]));
       const conversationMeta=new Map((conversationsQ.data||[]).map(x=>[x.id,x]));
       const groupPhotoPaths=[...new Set((conversationsQ.data||[]).filter(x=>x.is_group&&x.photo_path).map(x=>x.photo_path))];
       const groupPhotoSigned=groupPhotoPaths.length?await c.sb.storage.from('vantoqe-group-media').createSignedUrls(groupPhotoPaths,3600):{data:[],error:null};
+      if(groupPhotoSigned.error)console.warn('Group photos unavailable',groupPhotoSigned.error.message);
       const groupPhotoUrls=new Map((groupPhotoSigned.data||[]).map(x=>[x.path,x.signedUrl]));
       const membersByConv=new Map(),peerIds=[];
       (membersQ.data||[]).forEach(x=>{if(x.user_id!==c.cloudUser.id){const list=membersByConv.get(x.conversation_id)||[];list.push(x.user_id);membersByConv.set(x.conversation_id,list);peerIds.push(x.user_id);}});
@@ -188,7 +193,7 @@
         uniquePeerIds.length?c.sb.from('profiles').select('id,username,display_name,avatar_path,message_visibility,show_activity,activity_visibility').in('id',uniquePeerIds):Promise.resolve({data:[],error:null}),
         c.sb.from('messages').select('id,conversation_id,sender_id,body,message_type,created_at,attachment_path').in('conversation_id',conversationIds).order('created_at',{ascending:false}).limit(2500)
       ]);
-      if(profilesQ.error)throw profilesQ.error;
+      if(profilesQ.error)console.warn('Conversation participant profiles unavailable',profilesQ.error.message);
       if(messagesQ.error)throw messagesQ.error;
       const profiles=new Map((profilesQ.data||[]).map(x=>[x.id,mapProfile(x)]));
       const msgByConv=new Map();
@@ -205,7 +210,10 @@
           const people=memberIds.map(id=>profiles.get(id)).filter(Boolean);
           const groupName=meta.title||('Group · '+(people.slice(0,2).map(x=>x.display_name||x.username).join(', ')||'Group chat'));
           p={id:cid,username:'group',display_name:groupName,avatar_url:groupPhotoUrls.get(meta.photo_path)||null,is_group:true,group_calls_enabled:!!meta.group_calls_enabled,is_ended:!!meta.is_ended,group_members:people,member_count:memberIds.length+1};
-        }else p=profiles.get(memberIds[0]);
+        }else p=profiles.get(memberIds[0])||{
+          id:memberIds[0],username:'creator',display_name:'Conversation',avatar_url:null,
+          conversation_id:cid,is_unresolved_profile:true
+        };
         if(!p)return null;
         return Object.assign(p,{conversation_id:cid,message_count:list.length,latest,unread_count:list.filter(x=>x.sender_id!==c.cloudUser.id&&!readSet.has(x.id)).length,last_activity:latest?latest.created_at:null,is_pinned:!!settings.is_pinned,is_muted:!!settings.is_muted,is_archived:!!settings.is_archived,is_hidden:!!settings.is_hidden});
       }).filter(Boolean).filter(p=>!p.is_hidden);
@@ -213,7 +221,9 @@
       loadingInbox=false;paintInbox();
     } catch(err) {
       console.warn('Vantoqe messaging inbox failed',err && err.message);
-      loadingInbox=false;inboxLoadedFor=null;showError('Your messages could not be loaded. Please try again.');
+      loadingInbox=false;inboxLoadedFor=null;
+      try{paintInbox();showError('Your conversations could not be loaded right now. Tap refresh to try again.');}
+      catch(renderError){console.error('Vantoqe inbox fallback render failed',renderError);const root=$('#vq-message-root');if(root)root.innerHTML='<section class="vq-msg-inbox"><header class="vq-msg-inbox-head"><h1>Messages</h1></header><p class="vq-msg-error" role="alert">Messages are temporarily unavailable.</p><button type="button" data-vqmsg="retry">Try again</button></section>';}
     }
   }
   const msgIcon = (name,size=20) => {
