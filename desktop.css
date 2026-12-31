@@ -231,7 +231,7 @@
 
 
 /* Desktop messaging layout: preserve the desktop sidebar and use a two-pane inbox. */
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   body.vq-msg-inbox-open,
   body.vq-msg-chat-open {
     min-width: 900px !important;
@@ -316,6 +316,8 @@
   }
   body.vq-msg-inbox-open .vq-msg-inbox {
     display: grid !important;
+    max-width: none !important;
+    margin: 0 !important;
     grid-template-columns: minmax(320px, 390px) minmax(0, 1fr) !important;
     grid-template-rows: auto auto auto auto auto auto minmax(0, 1fr) !important;
     align-content: stretch !important;
