@@ -367,6 +367,7 @@
       {label:'Delete chat',run:async()=>{if(!window.confirm('Remove this conversation from your inbox? The other person’s copy will remain.'))return;await setConversationSetting(peerId,{is_hidden:true});inbox=inbox.filter(x=>x.id!==peerId);paintInbox();}}
     ];
     if(insideConversation){
+      if(p.is_group&&!p.is_ended&&p.group_calls_enabled)items.push({label:'Start group call',run:()=>{if(typeof window.vantoqeStartGroupCall==='function')return window.vantoqeStartGroupCall(p.conversation_id);showError('Group calls are not connected yet.');}});
       if(!p.is_group)items.push(
         {label:'📞 Voice call',run:()=>{if(typeof window.vantoqeStartVoiceCall==='function')return window.vantoqeStartVoiceCall(p.id);showError('Voice calls are not connected in this version yet.');}},
         {label:'🎥 Video call',run:()=>{if(typeof window.vantoqeStartVideoCall==='function')return window.vantoqeStartVideoCall(p.id);showError('Video calls are not connected in this version yet.');}},
@@ -379,9 +380,10 @@
     }
     openActionSheet(p.display_name||p.username||'Conversation',items);
   }
-  function openMessageMenu(id){
+  async function openMessageMenu(id){
     const m=thread.find(x=>String(x.id)===String(id));if(!m||String(id).startsWith('tmp-'))return;
     const c=api(),mine=m.sender_id===c.cloudUser.id,saved=readLocalSet(savedMessageKey()),hidden=readLocalSet(hiddenMessageKey());
+    let groupRole=null;if(activePeer&&activePeer.is_group){const rr=await c.sb.rpc('group_member_role',{p_group:activeConversation});if(!rr.error)groupRole=rr.data;}
     const items=[];
     if(!m.deleted_at){
       items.push({label:'Reply',run:()=>{replyTo=m.id;editingMessageId=null;paintThread();$('#vq-msg-input')&&$('#vq-msg-input').focus();}});
@@ -392,6 +394,7 @@
       if(mine&&m.message_type==='text')items.push({label:'Edit',run:()=>{editingMessageId=m.id;replyTo=null;const input=$('#vq-msg-input');if(input){input.value=m.body||'';input.focus();}showError('Edit your message, then press Send to save the change.');}});
       if(mine)items.push({label:'Unsend for everyone',run:async()=>{if(!window.confirm('Unsend this message for everyone?'))return;const q=await c.sb.from('messages').delete().eq('id',m.id).eq('sender_id',c.cloudUser.id);if(q.error)throw q.error;thread=thread.filter(x=>x.id!==m.id);await loadThread(activeConversation,activePeer.id);}});
       else items.push({label:'Report',run:async()=>{const reason=window.prompt('Why are you reporting this message?');if(!reason)return;const q=await c.sb.from('content_reports').insert({reporter_id:c.cloudUser.id,reported_user_id:m.sender_id,content_type:'message',content_id:m.id,reason:'other',details:reason});if(q.error)throw q.error;showError('Report submitted.');}});
+      if(activePeer&&activePeer.is_group&&!mine&&['owner','admin'].includes(groupRole))items.push({label:'Remove message for everyone',run:async()=>{if(!confirm('Remove this message for everyone in the group?'))return;const q=await c.sb.rpc('group_remove_message',{p_group:activeConversation,p_message:m.id});if(q.error)throw q.error;await loadThread(activeConversation,activePeer.id);}});
     }
     items.push({label:'Delete for me',run:()=>{hidden.add(m.id);writeLocalSet(hiddenMessageKey(),hidden);thread=thread.filter(x=>x.id!==m.id);paintThread();}});
     const footer='<div class="vq-msg-action-reactions">'+EMOJIS.map(e=>'<button type="button" data-sheet-reaction="'+esc(e)+'" aria-label="React '+esc(e)+'">'+e+'</button>').join('')+'</div>';
