@@ -205,7 +205,7 @@ const ICON=document.querySelector('link[rel="icon"]').href;
 /* chrome */
 function chrome(){
   const r=S.route.name,u=unread();
-  const callsBtn=`<button class="ibtn" data-act="tab" data-id="calls" aria-label="Calls" ${['calls','challenge','relay','project','shared'].includes(r)?'aria-current="true"':''}>${ic('briefcase',24)}</button>`;
+  const callsBtn=`<button class="ibtn" data-act="tab" data-id="calls" aria-label="Calls" ${['calls','challenge','relay','project','shared','pieceStudio'].includes(r)?'aria-current="true"':''}>${ic('briefcase',24)}</button>`;
   const navItem=(t,cur,u)=>t[0]==='fab'?`<button class="fab" data-act="compose" aria-label="Post your work">${ic('plus',28)}</button>`:t[0]==='shorts'?`<button class="tab" data-act="openShorts">${ic('play',22)}<span>Shots</span></button>`:`<button class="tab" data-act="tab" data-id="${t[0]}" ${cur===t[0]?'aria-current="page"':''}>${ic(t[2],22)}<span>${t[1]}</span>${t[0]==='activity'&&u?'<span class="dot"></span>':''}</button>`;
   if(!S.activeId){
     $('#top').innerHTML=`<button class="brand" data-act="tab" data-id="home" aria-label="Vantoqe home"><img class="logo-img" src="${ICON}" alt="" width="40" height="40"><span class="wm1">vantoqe</span></button>${callsBtn}<button class="btn ghost sm" data-act="goAuth" data-id="in">Sign in</button><button class="btn sm" data-act="goAuth" data-id="up">Join</button>`;
@@ -217,7 +217,7 @@ function chrome(){
   $('#nav').style.gridTemplateColumns='';
   $('#top').innerHTML=`<button class="brand" data-act="tab" data-id="home" aria-label="Vantoqe home"><img class="logo-img" src="${ICON}" alt="" width="40" height="40"><span class="wm1">vantoqe</span></button>
    ${callsBtn}`;
-  const cur=({creator:'explore',challenge:'calls',relay:'calls',project:'calls',shared:'calls',thread:'messages',settings:'profile',saved:'profile'})[r]||r;
+  const cur=({creator:'explore',challenge:'calls',relay:'calls',project:'calls',shared:'calls',pieceStudio:'calls',thread:'messages',settings:'profile',saved:'profile'})[r]||r;
   const T=[['home','Home','home'],['explore','Explore','compass'],['shorts'],['fab'],['activity','Activity','bell'],['messages','Messages','mail'],['profile','Profile','user']];
   $('#nav').innerHTML=T.map(t=>navItem(t,cur,u)).join('');
 }
@@ -238,13 +238,14 @@ function renderInner(){
   else if(r.name==='settings')h=vSettings();
   else if(r.name==='saved')h=vSaved();
   else if(r.name==='relay')h=vRelay(r.id);
+  else if(r.name==='pieceStudio')h=pieceStudioView(r.id);
   else if(r.name==='project')h=vProject(r.id);
   else if(r.name==='shared')h=vShared(r.id);
   if(r.name!=='shared')S.sh=null;
   $('#view').innerHTML=h;chrome();if(r.name==='shared')shPending();
 }
 function go(route,push){
-  if(!S.activeId&&['activity','messages','thread','profile','settings','saved'].includes(route.name)){promptJoin('see your activity, messages and profile');return}
+  if(!S.activeId&&['activity','messages','thread','profile','settings','saved','pieceStudio'].includes(route.name)){promptJoin('see your activity, messages and profile');return}
   if(S.route.name==='activity')S.notes.forEach(n=>n.unread=0);
   if(push)S.stack.push(S.route);else S.stack=[];
   S.route=route;S.pfCat='All';S.chTab='entries';
@@ -448,12 +449,94 @@ function relayCard(r){
   return `<button class="card ch" data-act="openRelay" data-id="${r.id}"><span class="cv">${prev}</span><span><span class="row wrap" style="gap:6px">${relayPill(r)}</span><h3>${esc(r.title)}</h3><span class="sub">${r.turns.length} of ${r.max} turns · ${authors(r).slice(0,3).map(x=>'@'+x).join(', ')}</span></span></button>`;
 }
 function vRelays(){
-  const mine=S.relays.filter(r=>canAdd(r)&&r.passTo===ME.h),open=S.relays.filter(r=>!r.done&&!mine.includes(r)),fin=S.relays.filter(r=>r.done);
-  return `<button class="btn lift block" data-act="startRelay">${ic('plus',20)}Pass the Piece</button><button class="btn ghost block mt" data-act="startShared">${ic('image',20)}Start a shared post</button>${sharedSections()}
-  ${mine.length?`<h2 class="sec mt2">Passed to you</h2>${mine.map(relayCard).join('')}`:''}
-  ${open.length?`<h2 class="sec mt2">Waiting for a turn</h2>${open.map(relayCard).join('')}`:''}
-  ${fin.length?`<h2 class="sec mt2">Finished pieces</h2>${fin.map(relayCard).join('')}`:''}`;
+ const list=S.pieceProjects||[];
+ const cards=list.filter(p=>!p._invited).map(p=>'<article class="card pcard"><span class="pill lav">'+esc((p.formats||[]).join(' · ')||'Creative project')+'</span><h3 class="sec mt">'+esc(p.title)+'</h3><p class="sub">'+esc(p.description||'Collaborative creative work')+'</p><p class="sub">'+esc(p.visibility)+' · '+(p._branches||[]).length+' branches</p><button class="btn sm block mt" data-act="pieceOpen" data-id="'+p.id+'">Open studio</button></article>').join('');
+ const invites=list.filter(p=>p._invited).map(p=>'<article class="card pcard"><h3>'+esc(p.title)+'</h3><p class="sub">You have been invited to collaborate.</p><button class="btn sm" data-act="pieceAccept" data-id="'+p._inviteId+'">Accept invitation</button></article>').join('');
+ return '<section><div class="card pcard" style="padding:22px;background:linear-gradient(135deg,#17131e,#241832)"><span class="mono sub">VANTOQE CREATIVE STUDIO</span><h2 class="h1">Pass the Piece</h2><p class="sub">Create a shared work with photography, video, Shorts, writing, illustration and audio. Continue the same sequence or branch into a Remix without overwriting the original.</p><button class="btn lift block" data-act="pieceNew">'+ic('plus',18)+'Create a piece</button></div>'+
+ (invites?'<h2 class="sec mt2">Invitations</h2>'+invites:'')+
+ (cards?'<h2 class="sec mt2">Your creative projects</h2>'+cards:'')+
+ (S.pieceLoading?'<p class="sub mt">Loading your studio…</p>':'')+
+ (S.activeId&&!list.length&&!S.pieceLoading?'<div class="empty"><h3>Your studio is ready</h3><p>Start with a creative idea and add formats as the work grows.</p></div>':'')+
+ (!S.activeId?'<div class="empty"><h3>Sign in to create and join pieces</h3></div>':'')+'</section>';
 }
+
+(function(){if(document.getElementById('piece-studio-css'))return;const e=document.createElement('style');e.id='piece-studio-css';e.textContent='.piece-hero{padding:22px;border:1px solid #40344d;border-radius:22px;background:linear-gradient(135deg,#17131e,#241832);margin-bottom:20px}.piece-studio video,.piece-studio img{width:100%;max-height:460px;object-fit:cover;border-radius:12px}.piece-toolbar,.piece-branches,.piece-tools,.piece-invite{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.piece-item,.piece-section{padding:14px;margin:12px 0;border:1px solid #40344d;border-radius:16px;background:#141119}.piece-item textarea{width:100%;min-height:150px;padding:14px;color:#fff;background:#0c0b10;border:1px solid #4b4057;border-radius:12px;font:16px/1.5 var(--serif)}.piece-tools select,.piece-section select,.piece-invite input{background:#0c0b10;color:#fff;border:1px solid #4b4057;border-radius:9px;padding:9px;min-height:40px}.piece-invite input{flex:1;min-width:120px}';document.head.appendChild(e)})();
+/* Pass the Piece v2.0 — Supabase-backed collaborative studio */
+S.pieceProjects=[];S.pieceLoading=false;S.pieceCurrent=null;S.pieceBranch=null;S.pieceVersions=[];
+function pieceReq(path,method,body){return vantoqeMessageRequest(path,method||'GET',body===undefined?null:body)}
+async function pieceLoad(){
+ if(!S.activeId||!VANTOQE_SESSION?.user?.id)return;S.pieceLoading=true;
+ try{const rows=await pieceReq('creative_projects?select=*&order=updated_at.desc&limit=100');const out=[];
+ for(const p of rows||[]){const a=await pieceReq('creative_project_contributors?project_id=eq.'+p.id+'&select=*');const b=await pieceReq('creative_project_branches?project_id=eq.'+p.id+'&select=*');const inv=(a||[]).find(x=>x.user_id===VANTOQE_SESSION.user.id&&x.status==='invited');p._contributors=a||[];p._branches=b||[];p._invited=!!inv;p._inviteId=inv?.id;out.push(p)}S.pieceProjects=out;
+ }catch(e){toast(e.message||'Could not load Pass the Piece projects.')}finally{S.pieceLoading=false;if(S.route.name==='calls'&&S.callsTab==='relays')render()}
+}
+async function pieceOpen(id){
+ let p=(S.pieceProjects||[]).find(x=>x.id===id);if(!p){const q=await pieceReq('creative_projects?id=eq.'+id+'&select=*&limit=1');p=q?.[0]}if(!p)throw new Error('This piece is unavailable.');
+ const b=await pieceReq('creative_project_branches?project_id=eq.'+id+'&select=*&order=created_at.asc');const c=await pieceReq('creative_project_contributors?project_id=eq.'+id+'&select=*');p._branches=b||[];p._contributors=c||[];
+ if(!S.pieceBranch||!p._branches.some(x=>x.id===S.pieceBranch))S.pieceBranch=p._branches[0]?.id;
+ p._items=S.pieceBranch?await pieceReq('creative_project_items?project_id=eq.'+id+'&branch_id=eq.'+S.pieceBranch+'&select=*&order=sort_order.asc,created_at.asc'):[];
+ for(const x of p._items||[])if(x.storage_path)x._url=await pieceSigned(x.storage_path);
+ const ids=[...new Set([p.owner_id,...p._contributors.map(x=>x.user_id),(p._items||[]).map(x=>x.contributor_id)].flat())];if(ids.length){const ps=await pieceReq('profiles?id=in.('+ids.join(',')+')&select=id,username,display_name');(ps||[]).forEach(cacheMessageProfile)}
+ S.pieceCurrent=p;return p;
+}
+async function pieceSigned(path){
+ const token=await ensureVantoqeSession(),r=await fetch(VANTOQE_SUPABASE_URL+'/storage/v1/object/sign/piece-assets/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});
+ if(!r.ok)return '';const d=await r.json();return d.signedURL?(d.signedURL.startsWith('http')?d.signedURL:VANTOQE_SUPABASE_URL+'/storage/v1'+d.signedURL):'';
+}
+function pieceStudioView(id){
+ const p=S.pieceCurrent;if(!p||p.id!==id)return '<button class="back" data-act="back">Back</button><div class="empty">Opening studio…</div>';
+ const owner=p.owner_id===VANTOQE_SESSION?.user?.id,member=(p._contributors||[]).find(x=>x.user_id===VANTOQE_SESSION?.user?.id&&x.status==='accepted'),edit=owner||!!(member&&member.role==='editor');
+ const branches=(p._branches||[]).map(b=>'<button class="chip" data-act="pieceBranch" data-id="'+b.id+'" aria-pressed="'+(b.id===S.pieceBranch)+'">'+esc(b.title)+' · '+esc(b.branch_type)+'</button>').join('');
+ const items=(p._items||[]).map(x=>{const c=x.content||{},u=PPL.find(q=>q.id===x.contributor_id);let body=x.item_type==='writing'?'<textarea class="piece-writing" data-piece-id="'+x.id+'" aria-label="Writing contribution">'+esc(c.text||'')+'</textarea>':x._url?(x.item_type==='video'||x.item_type==='short'?'<video controls playsinline src="'+esc(x._url)+'"></video>':'<img src="'+esc(x._url)+'" alt="'+esc(x.title)+'" style="filter:'+esc(c.filter||'none')+';transform:rotate('+Number(c.rotation||0)+'deg)">'):'<p class="sub">Media preview unavailable</p>';
+ return '<article class="card pcard piece-item"><div class="row between"><span class="sub">'+esc(x.item_type)+' · '+esc(u?.h||String(x.contributor_id).slice(0,8))+'</span><span class="sub">'+new Date(x.created_at).toLocaleDateString()+'</span></div><h3 class="sec mt">'+esc(x.title||'Contribution')+'</h3>'+body+(edit&&x.item_type!=='writing'?'<div class="piece-tools"><label>Filter <select data-piece-filter="'+x.id+'"><option value="none">Original</option><option value="grayscale(1)" '+(c.filter==='grayscale(1)'?'selected':'')+'>Mono</option><option value="sepia(.5)" '+(c.filter==='sepia(.5)'?'selected':'')+'>Warm</option><option value="saturate(1.6)" '+(c.filter==='saturate(1.6)'?'selected':'')+'>Vivid</option></select></label><label>Rotate <select data-piece-rotate="'+x.id+'"><option value="0">0°</option><option value="90" '+(Number(c.rotation)===90?'selected':'')+'>90°</option><option value="180" '+(Number(c.rotation)===180?'selected':'')+'>180°</option><option value="270" '+(Number(c.rotation)===270?'selected':'')+'>270°</option></select></label></div>':'')+(c.caption?'<p class="bio">'+esc(c.caption)+'</p>':'')+'</article>'}).join('');
+ const people=(p._contributors||[]).map(x=>'<p class="sub">'+esc(PPL.find(q=>q.id===x.user_id)?.h||String(x.user_id).slice(0,8))+' · '+esc(x.role)+' · '+esc(x.status)+'</p>').join('');
+ return '<section class="piece-studio"><button class="back" data-act="back">← Pass the Piece</button><span class="mono sub">CREATIVE STUDIO</span><h1 class="h1">'+esc(p.title)+'</h1><p class="sub">'+esc(p.description||'Collaborative creative work')+' · '+esc(p.visibility)+'</p><div class="piece-toolbar">'+(edit?'<button class="btn sm" data-act="pieceAddWriting">＋ Writing</button><button class="btn sm ghost" data-act="pieceUpload">＋ Photo / video / audio</button><button class="btn sm ghost" data-act="pieceSaveVersion">Save version</button>':'')+'<button class="btn sm ghost" data-act="pieceVersions">Version history</button>'+(edit&&p.allow_continue?'<button class="btn sm ghost" data-act="pieceContinue">Continue</button>':'')+(edit&&p.allow_remix?'<button class="btn sm ghost" data-act="pieceRemix">Remix</button>':'')+'</div><div class="piece-branches">'+branches+'</div><p class="sub" id="piece-save-status">Autosave is on for writing contributions.</p>'+(items||'<div class="empty">Add the first contribution to this branch.</div>')+'<div class="card pcard mt"><h3 class="sec">Contributors & attribution</h3><p class="sub">Project owner · '+esc(PPL.find(q=>q.id===p.owner_id)?.h||String(p.owner_id).slice(0,8))+'</p>'+people+(owner?'<div class="piece-invite"><input id="piece-invite-name" placeholder="Invite by username"><button class="btn sm" data-act="pieceInvite">Invite</button></div>':'')+'</div>'+(owner?'<div class="card pcard mt"><h3 class="sec">Project controls</h3><label>Visibility <select id="piece-vis"><option value="private" '+(p.visibility==='private'?'selected':'')+'>Private</option><option value="unlisted" '+(p.visibility==='unlisted'?'selected':'')+'>Unlisted</option><option value="public" '+(p.visibility==='public'?'selected':'')+'>Public</option></select></label> <label>Contribution <select id="piece-mode"><option value="both" '+(p.contribution_mode==='both'?'selected':'')+'>Continue & Remix</option><option value="continue" '+(p.contribution_mode==='continue'?'selected':'')+'>Continue only</option><option value="remix" '+(p.contribution_mode==='remix'?'selected':'')+'>Remix only</option></select></label> <button class="btn sm" data-act="pieceSettings">Save</button></div>':'')+'<div id="piece-version-list" class="card pcard mt" hidden></div><input id="piece-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/wav" hidden></section>';
+}
+async function pieceCreate(){
+ const title=$('#piece-title').value.trim(),description=$('#piece-description').value.trim(),formats=[...document.querySelectorAll('[name=piece-format]:checked')].map(x=>x.value),visibility=$('#piece-new-vis').value,mode=$('#piece-new-mode').value,e=$('#piece-create-error');
+ if(title.length<3){e.textContent='Enter a title of at least 3 characters.';return}if(!formats.length){e.textContent='Choose at least one format.';return}
+ try{const rows=await pieceReq('creative_projects','POST',{owner_id:VANTOQE_SESSION.user.id,title,description,formats,visibility,contribution_mode:mode,allow_continue:mode!=='remix',allow_remix:mode!=='continue',status:'active'});const p=rows?.[0];if(!p)throw new Error('Project creation failed.');
+ const b=await pieceReq('creative_project_branches','POST',{project_id:p.id,branch_type:'original',title:'Original',created_by:VANTOQE_SESSION.user.id});if(!b?.[0])throw new Error('Could not create the first branch.');
+ await pieceReq('creative_project_versions','POST',{project_id:p.id,branch_id:b[0].id,version_number:1,snapshot:[],created_by:VANTOQE_SESSION.user.id});closeModal();await pieceLoad();await pieceOpen(p.id);go({name:'pieceStudio',id:p.id},true);
+ }catch(err){e.textContent=err.message||'Could not create the piece.'}
+}
+async function pieceAdd(type){
+ const p=S.pieceCurrent,rows=await pieceReq('creative_project_items','POST',{project_id:p.id,branch_id:S.pieceBranch,contributor_id:VANTOQE_SESSION.user.id,item_type:type,title:type==='writing'?'Writing contribution':type+' contribution',content:type==='writing'?{text:''}:{filter:'none',rotation:0},sort_order:(p._items||[]).length});
+ if(!rows?.[0])throw new Error('Could not add contribution.');await pieceOpen(p.id);render();
+}
+async function pieceUploadFile(file){
+ if(!file)return;const p=S.pieceCurrent;if(file.size>100*1024*1024)throw new Error('Maximum upload size is 100 MB.');
+ const type=file.type.startsWith('video/')?'video':file.type.startsWith('audio/')?'audio':'photo',token=await ensureVantoqeSession(),path=p.id+'/'+Date.now()+'_'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+ const r=await fetch(VANTOQE_SUPABASE_URL+'/storage/v1/object/piece-assets/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{apikey:VANTOQE_STORAGE_KEY,Authorization:'Bearer '+token,'Content-Type':file.type,'x-upsert':'false'},body:file});
+ if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.message||'Upload failed.')}
+ await pieceReq('creative_project_items','POST',{project_id:p.id,branch_id:S.pieceBranch,contributor_id:VANTOQE_SESSION.user.id,item_type:type,title:file.name,storage_path:path,content:{filter:'none',rotation:0},sort_order:(p._items||[]).length});await pieceOpen(p.id);render();
+}
+async function pieceSaveText(id,text){
+ const item=S.pieceCurrent?._items?.find(x=>x.id===id);if(!item)return;item.content={...(item.content||{}),text};
+ try{await pieceReq('creative_project_items?id=eq.'+id,'PATCH',{content:item.content,updated_at:new Date().toISOString()});const n=$('#piece-save-status');if(n)n.textContent='Saved'}catch(e){const n=$('#piece-save-status');if(n)n.textContent='Autosave failed. Check your connection.'}
+}
+async function pieceSaveVersion(){
+ const p=S.pieceCurrent,branch=S.pieceBranch,vs=await pieceReq('creative_project_versions?branch_id=eq.'+branch+'&select=version_number&order=version_number.desc&limit=1'),num=(vs?.[0]?.version_number||0)+1;
+ const snapshot=(p._items||[]).map(x=>({item_type:x.item_type,title:x.title,content:x.content||{},storage_path:x.storage_path||null,sort_order:x.sort_order}));
+ await pieceReq('creative_project_versions','POST',{project_id:p.id,branch_id:branch,version_number:num,snapshot,created_by:VANTOQE_SESSION.user.id});toast('Version '+num+' saved');
+}
+async function pieceVersions(){
+ const rows=await pieceReq('creative_project_versions?branch_id=eq.'+S.pieceBranch+'&select=id,version_number,created_at,snapshot&order=version_number.desc&limit=30');S.pieceVersions=rows||[];const box=$('#piece-version-list');box.hidden=false;box.innerHTML='<h3 class="sec">Version history</h3>'+S.pieceVersions.map(x=>'<div class="row between mt"><span class="sub">Version '+x.version_number+' · '+new Date(x.created_at).toLocaleString()+'</span><button class="btn sm ghost" data-act="pieceRestore" data-id="'+x.id+'">Restore</button></div>').join('')||'<p class="sub">No versions yet.</p>';
+}
+async function pieceRestore(id){
+ const v=S.pieceVersions.find(x=>x.id===id),p=S.pieceCurrent;if(!v)return;if(!confirm('Restore this version to the current branch?'))return;
+ await pieceReq('creative_project_items?branch_id=eq.'+S.pieceBranch,'DELETE');const rows=(v.snapshot||[]).map((x,i)=>({project_id:p.id,branch_id:S.pieceBranch,contributor_id:VANTOQE_SESSION.user.id,item_type:x.item_type,title:x.title,content:x.content||{},storage_path:x.storage_path,sort_order:i}));
+ if(rows.length)await pieceReq('creative_project_items','POST',rows);await pieceOpen(p.id);render();toast('Version restored');
+}
+async function pieceRemix(){
+ const p=S.pieceCurrent,title=prompt('Name your Remix branch','Remix by '+ME.h);if(!title?.trim())return;const b=await pieceReq('creative_project_branches','POST',{project_id:p.id,parent_branch_id:S.pieceBranch,branch_type:'remix',title:title.trim().slice(0,80),created_by:VANTOQE_SESSION.user.id}),branch=b?.[0];if(!branch)throw new Error('Could not create remix branch.');
+ const rows=(p._items||[]).map((x,i)=>({project_id:p.id,branch_id:branch.id,contributor_id:VANTOQE_SESSION.user.id,item_type:x.item_type,title:x.title,content:{...(x.content||{}),source_contributor_id:x.contributor_id,remixed_from_item:x.id},storage_path:x.storage_path,sort_order:i}));if(rows.length)await pieceReq('creative_project_items','POST',rows);S.pieceBranch=branch.id;await pieceOpen(p.id);render();toast('Remix created. Original branch preserved.');
+}
+async function pieceInvite(){
+ const p=S.pieceCurrent,u=$('#piece-invite-name').value.trim().replace(/^@/,'').toLowerCase(),rows=await pieceReq('profiles?username=eq.'+encodeURIComponent(u)+'&select=id&limit=1');if(!rows?.length)throw new Error('Creator not found.');
+ await pieceReq('creative_project_contributors','POST',{project_id:p.id,user_id:rows[0].id,invited_by:VANTOQE_SESSION.user.id,role:'editor',status:'invited'});await pieceOpen(p.id);render();toast('Invitation sent');
+}
+
 /* shared posts: one post that everyone adds to */
 const SH_COLORS=['#FFFFFF','#2A2142','#E1503A','#F5CB5C','#3E7FD0','#6CC4A1'];
 const SH_EMOJI=['🌅','✨','❤️','🔥','🌿','🥁','🎶','📷','🖌️','👏','🌍','⭐'];
@@ -1444,7 +1527,7 @@ const ACT={
   if(S.fileUrl)p.img=S.fileUrl;else{p.text=cap;p.bg='#3F2B63'}
   S.posts.unshift(p);S.fileUrl=null;closeModal();toast('Published');go({name:'home'});
  },
- callsTab(d){S.callsTab=d.id;render()},
+ callsTab(d){S.callsTab=d.id;render();if(d.id==='relays'&&S.activeId)pieceLoad()},
  newShot(){shotStartMenu()},
  startShotRecord(){shotStartRecording()},
  chooseShotUpload(){const input=$('#shot-file');if(input)input.click()},
@@ -2082,8 +2165,30 @@ const ACT={
   S.activeId=null;enterGuest();rebuildShadows();closeModal();S.auth=null;render();window.scrollTo(0,0);toast('Logged out');
  },
  toggleAdmin(){S.admin=!S.admin;toast(S.admin?'Admin view on':'Admin view off');render()},
+
+ pieceNew(){if(!S.activeId){promptJoin('create a Pass the Piece');return;}openModal('<h2>Create a piece</h2><div class="gap mt"><div class="field"><label for="piece-title">Title</label><input id="piece-title" maxlength="100"></div><div class="field"><label for="piece-description">Creative direction</label><textarea id="piece-description" maxlength="2000"></textarea></div><fieldset class="field"><legend>Formats</legend>'+['photo','video','short','writing','illustration','audio'].map(x=>'<label><input type="checkbox" name="piece-format" value="'+x+'" '+(x==='writing'?'checked':'')+'> '+x+'</label> ').join('')+'</fieldset><div class="field"><label for="piece-new-vis">Visibility</label><select id="piece-new-vis"><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></div><div class="field"><label for="piece-new-mode">Contribution mode</label><select id="piece-new-mode"><option value="both">Continue & Remix</option><option value="continue">Continue only</option><option value="remix">Remix only</option></select></div><p id="piece-create-error" class="err" role="alert"></p><button class="btn block lift" data-act="pieceCreate">Create studio</button></div>')},
+ async pieceCreate(){await pieceCreate()},
+ async pieceOpen(d){try{await pieceOpen(d.id);go({name:'pieceStudio',id:d.id},true)}catch(e){toast(e.message||'Could not open studio')}},
+ async pieceAccept(d){try{await pieceReq('creative_project_contributors?id=eq.'+d.id,'PATCH',{status:'accepted'});await pieceLoad();toast('Invitation accepted')}catch(e){toast(e.message||'Could not accept invitation')}},
+ async pieceAddWriting(){try{await pieceAdd('writing')}catch(e){toast(e.message||'Could not add writing')}},
+ pieceUpload(){const f=$('#piece-file');if(f)f.click()},
+ async pieceBranch(d){try{S.pieceBranch=d.id;await pieceOpen(S.pieceCurrent.id);render()}catch(e){toast(e.message||'Could not switch branch')}},
+ async pieceContinue(){try{await pieceAdd('writing')}catch(e){toast(e.message||'Could not continue')}},
+ async pieceRemix(){try{await pieceRemix()}catch(e){toast(e.message||'Could not create remix')}},
+ async pieceSaveVersion(){try{await pieceSaveVersion()}catch(e){toast(e.message||'Could not save version')}},
+ async pieceVersions(){try{await pieceVersions()}catch(e){toast(e.message||'Could not load versions')}},
+ async pieceRestore(d){try{await pieceRestore(d.id)}catch(e){toast(e.message||'Could not restore version')}},
+ async pieceInvite(){try{await pieceInvite()}catch(e){toast(e.message||'Could not invite creator')}},
+ async pieceSettings(){try{const p=S.pieceCurrent,m=$('#piece-mode').value,v=$('#piece-vis').value;await pieceReq('creative_projects?id=eq.'+p.id,'PATCH',{visibility:v,contribution_mode:m,allow_continue:m!=='remix',allow_remix:m!=='continue',updated_at:new Date().toISOString()});await pieceOpen(p.id);render();toast('Saved')}catch(e){toast(e.message||'Could not save controls')}},
  closeModal
 };
+
+document.addEventListener('change',async e=>{
+ if(e.target?.id==='piece-file'){const f=e.target.files?.[0];if(f){try{await pieceUploadFile(f)}catch(err){toast(err.message||'Upload failed')}e.target.value='';}}
+ const el=e.target;if(el?.matches('[data-piece-filter],[data-piece-rotate]')){const id=el.dataset.pieceFilter||el.dataset.pieceRotate,item=S.pieceCurrent?._items?.find(x=>x.id===id);if(!item)return;const c={...(item.content||{})};if(el.dataset.pieceFilter)c.filter=el.value;else c.rotation=Number(el.value);item.content=c;try{await pieceReq('creative_project_items?id=eq.'+id,'PATCH',{content:c,updated_at:new Date().toISOString()});const img=el.closest('.piece-item')?.querySelector('img');if(img){img.style.filter=c.filter||'none';img.style.transform='rotate('+Number(c.rotation||0)+'deg')}}catch(err){toast('Edit could not be saved')}}
+});
+let pieceAutosaveTimer=null;
+document.addEventListener('input',e=>{const el=e.target;if(el?.matches('.piece-writing')){clearTimeout(pieceAutosaveTimer);pieceAutosaveTimer=setTimeout(()=>pieceSaveText(el.dataset.pieceId,el.value),800)}});
 document.addEventListener('input',e=>{if(e.target?.id==='msg-search'){const q=e.target.value.trim().toLowerCase();document.querySelectorAll('.msg-conversation-row').forEach(row=>{row.hidden=!!q&&!row.dataset.search.includes(q)})}});
 document.addEventListener('click',e=>{if(LP.fired){LP.fired=false;e.preventDefault();e.stopPropagation();return}const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,f=ACT[a];if(!f)return;e.preventDefault();if(b.dataset.close)closeModal();if(a==='closeModal'&&liveRoom){endLiveSession(true);return}if(!S.activeId&&GATE[a]){promptJoin(GATE[a]);return}f(b.dataset,b)},true);
 document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;$('#results').innerHTML=exploreResults()}});
