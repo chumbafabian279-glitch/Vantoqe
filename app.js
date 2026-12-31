@@ -152,7 +152,7 @@ function rebuildShadows(){
 function activate(a){saveSession();a.loggedIn=true;loadSession(a);rebuildShadows();S.auth=null;render();window.scrollTo(0,0)}
 function notifyAcct(h,text,go){const a=acctOf(h);if(a)a.data.notes.unshift({id:'n'+Date.now()+Math.random(),t:'info',text,from:ME.h,go,unread:1,ago:'now'})}
 function deliver(h,t,id){const a=acctOf(h);if(!a)return;let th=a.data.threads.find(x=>x.h===ME.h);if(!th){th={h:ME.h,msgs:[]};a.data.threads.unshift(th)}th.msgs.push({id,me:0,t});notifyAcct(h,`${ME.n} sent you a message.`)}
-const GATE={newShot:'create a Shot',startShared:'start a shared post',shMode:'edit this post',suggestEdit:'suggest an edit',startProject:'start a collab project',takeRole:'join a collab project',svLike:'like shorts',svSave:'save shorts',svFollow:'follow creators',addShortComment:'comment on shorts',svShare:'share shorts',like:'like posts',save:'save posts',saveW:'save posts',addComment:'comment on posts',follow:'follow creators',pfollow:'follow creators',startThread:'send messages',invite:'collaborate with creators',compose:'post your work',respond:'respond to calls',newCall:'publish a call',join:'join challenges',vote:'vote in challenges',sharePost:'share posts',share:'share portfolios',editProfile:'edit your profile',findMsg:'send messages',sendMsg:'send messages',toggleAdmin:'use admin tools',startRelay:'start a piece',addTurn:'add to a piece',shareRelay:'share pieces'};
+const GATE={newShot:'create a Shot',startShared:'start a shared post',shMode:'edit this post',suggestEdit:'suggest an edit',startProject:'start a collab project',takeRole:'join a collab project',svLike:'like shorts',svSave:'save shorts',svFollow:'follow creators',addShortComment:'comment on shorts',svShare:'share shorts',like:'like posts',save:'save posts',saveW:'save posts',addComment:'comment on posts',follow:'follow creators',pfollow:'follow creators',startThread:'send messages',invite:'collaborate with creators',compose:'post your work',respond:'respond to calls',newCall:'publish a call',join:'join challenges',vote:'vote in challenges',sharePost:'share posts',share:'share portfolios',editProfile:'edit your profile',findMsg:'send messages',sendMsg:'send messages',toggleAdmin:'use admin tools',startRelay:'start Pass the Piece',addTurn:'add to a piece',shareRelay:'share pieces'};
 function enterGuest(){
   Object.assign(ME,{h:'',n:'',bio:'',sp:['Creator'],link:'',img:null,f:0});
   const g=freshData();SESSION_KEYS.forEach(k=>S[k]=g[k]);MENU_SESSION_KEYS.forEach(k=>S[k]=g[k]);S.notes=[];
@@ -449,7 +449,7 @@ function relayCard(r){
 }
 function vRelays(){
   const mine=S.relays.filter(r=>canAdd(r)&&r.passTo===ME.h),open=S.relays.filter(r=>!r.done&&!mine.includes(r)),fin=S.relays.filter(r=>r.done);
-  return `<button class="btn lift block" data-act="startRelay">${ic('plus',20)}Start a piece</button><button class="btn ghost block mt" data-act="startProject">${ic('users',20)}Start a collab project</button><button class="btn ghost block mt" data-act="startShared">${ic('image',20)}Start a shared post</button>${sharedSections()}${projectSections()}
+  return `<button class="btn lift block" data-act="startRelay">${ic('plus',20)}Pass the Piece</button><button class="btn ghost block mt" data-act="startShared">${ic('image',20)}Start a shared post</button>${sharedSections()}
   ${mine.length?`<h2 class="sec mt2">Passed to you</h2>${mine.map(relayCard).join('')}`:''}
   ${open.length?`<h2 class="sec mt2">Waiting for a turn</h2>${open.map(relayCard).join('')}`:''}
   ${fin.length?`<h2 class="sec mt2">Finished pieces</h2>${fin.map(relayCard).join('')}`:''}`;
@@ -1693,7 +1693,7 @@ const ACT={
  },
  startRelay(){
   S.file=null;S.fileUrl=null;
-  openModal(`<h2>Start a piece</h2><div class="gap mt">
+  openModal(`<h2>Pass the Piece</h2><div class="gap mt">
   <div class="field"><label for="r-title">Title</label><input id="r-title" maxlength="50" placeholder="Name the piece"></div>
   <div class="seg" role="group" aria-label="Kind of piece"><button data-act="relayKind" data-id="words" aria-pressed="true">Words</button><button data-act="relayKind" data-id="image" aria-pressed="false">Images</button></div>
   <input type="hidden" id="r-kind" value="words">
@@ -1701,7 +1701,7 @@ const ACT={
   <div id="blk-image" style="display:none" class="gap">${drop()}<div class="field"><label for="r-note">Note (optional)</label><input id="r-note" maxlength="80"></div></div>
   <div class="field"><label for="r-max">Turns in the piece</label><select id="r-max">${[3,4,5,6,7,8].map(n=>`<option ${n===5?'selected':''}>${n}</option>`).join('')}</select></div>
   <div class="field"><label for="r-pass">Pass the next turn to</label><select id="r-pass"><option value="">Anyone</option>${PPL.filter(q=>q.h!==ME.h).map(q=>`<option value="${q.h}">${esc(q.n)}</option>`).join('')}</select></div>
-  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="createRelay">Start the piece</button></div>`);
+  <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="createRelay">Start Pass the Piece</button></div>`);
  },
  createRelay(){
   const e=$('#err'),title=$('#r-title').value.trim(),kind=$('#r-kind').value,max=+$('#r-max').value,pass=$('#r-pass').value;
@@ -1712,7 +1712,7 @@ const ACT={
   const r={id:'r'+Date.now(),title,kind,max,by:ME.h,passTo:pass||null,done:false,turns:[t]};
   S.relays.unshift(r);
   if(pass)notifyAcct(pass,`${ME.n} passed you “${title}”. It’s your turn.`,{name:'relay',id:r.id});
-  S.fileUrl=null;closeModal();S.callsTab='relays';toast('Piece started');go({name:'relay',id:r.id},true);
+  S.fileUrl=null;closeModal();S.callsTab='relays';toast('Pass the Piece started');go({name:'relay',id:r.id},true);
  },
  addTurn(d){
   const r=RL(d.id),w=r.kind==='words',lt=lastTurn(r),fin=r.turns.length+1>=r.max;
