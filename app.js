@@ -419,7 +419,7 @@ function pCard(p){
 }
 function exploreResults(){
   const q=S.q.trim();
-  let list=PPL.filter(p=>S.cat==='All'||p.cat===S.cat).map(p=>[p,score(p,q)]).filter(x=>x[1]>0);
+  let list=PPL.filter(p=>p.h!==ME.h&&p.h!==(VANTOQE_SESSION?.user?.user_metadata?.username||'')&&(S.cat==='All'||p.cat===S.cat)).map(p=>[p,score(p,q)]).filter(x=>x[1]>0);
   if(q)list.sort((a,b)=>b[1]-a[1]||a[0].f-b[0].f);
   if(!list.length)return `<div class="empty"><div class="ico">${ic('search',30)}</div><h3>No creators match yet.</h3><p>Nothing for “${esc(q||S.cat)}”. Try a craft like photography, a city like Lagos, or clear the filter.</p><button class="btn ghost" data-act="clearSearch">Clear search</button></div>`;
   const fresh=!q&&S.cat==='All'?PPL.filter(p=>p.isNew||p.f<1000):[];
