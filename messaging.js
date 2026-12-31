@@ -7,6 +7,7 @@
   let recorder = null, recorderStream = null, recorderChunks = [], recording = false;
   let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [];
   let inboxFilter='All', conversationSettings=new Map(), messageSearchIds=new Set(), draftByConversation=new Map(), messageRequests=[];
+  let messagePrivacy='Everyone',groupPeople=[],groupSelected=new Set(),groupSearch='';
   let storyGroups=[], storyUrls=new Map(), storiesLoadedFor=null, storyViewerNode=null;
   let remotePresenceStatus='idle', remotePresenceTimer=null, typingTimer=null, lastActiveAt=null, presenceRefreshTimer=null, presenceHeartbeatTimer=null;
 
@@ -146,15 +147,18 @@
       if(mine.error)throw mine.error;
       const conversationIds=[...new Set((mine.data||[]).map(x=>x.conversation_id))];
       if(!conversationIds.length){inbox=[];conversationSettings.clear();loadingInbox=false;paintInbox();return;}
-      const [membersQ,settingsQ]=await Promise.all([
+      const [membersQ,settingsQ,conversationsQ]=await Promise.all([
         c.sb.from('conversation_members').select('conversation_id,user_id').in('conversation_id',conversationIds),
-        c.sb.from('conversation_user_settings').select('*').eq('user_id',c.cloudUser.id).in('conversation_id',conversationIds)
+        c.sb.from('conversation_user_settings').select('*').eq('user_id',c.cloudUser.id).in('conversation_id',conversationIds),
+        c.sb.from('conversations').select('id,is_group,title').in('id',conversationIds)
       ]);
       if(membersQ.error)throw membersQ.error;
       if(settingsQ.error)throw settingsQ.error;
+      if(conversationsQ.error)throw conversationsQ.error;
       conversationSettings=new Map((settingsQ.data||[]).map(x=>[x.conversation_id,x]));
-      const peerByConv=new Map(),peerIds=[];
-      (membersQ.data||[]).forEach(x=>{if(x.user_id!==c.cloudUser.id){peerByConv.set(x.conversation_id,x.user_id);peerIds.push(x.user_id);}});
+      const conversationMeta=new Map((conversationsQ.data||[]).map(x=>[x.id,x]));
+      const membersByConv=new Map(),peerIds=[];
+      (membersQ.data||[]).forEach(x=>{if(x.user_id!==c.cloudUser.id){const list=membersByConv.get(x.conversation_id)||[];list.push(x.user_id);membersByConv.set(x.conversation_id,list);peerIds.push(x.user_id);}});
       const uniquePeerIds=[...new Set(peerIds)];
       const [profilesQ,messagesQ]=await Promise.all([
         uniquePeerIds.length?c.sb.from('profiles').select('id,username,display_name,avatar_path,message_visibility,show_activity,activity_visibility').in('id',uniquePeerIds):Promise.resolve({data:[],error:null}),
@@ -170,8 +174,15 @@
       if(ids.length){const rd=await c.sb.from('message_reads').select('message_id,user_id').in('message_id',ids);if(!rd.error)reads=rd.data||[];}
       const readSet=new Set(reads.filter(x=>x.user_id===c.cloudUser.id).map(x=>x.message_id));
       inbox=conversationIds.map(cid=>{
-        const p=profiles.get(peerByConv.get(cid));if(!p)return null;
+        const meta=conversationMeta.get(cid)||{},memberIds=membersByConv.get(cid)||[];
         const list=msgByConv.get(cid)||[],latest=list[0]||null,settings=conversationSettings.get(cid)||{};
+        let p;
+        if(meta.is_group){
+          const people=memberIds.map(id=>profiles.get(id)).filter(Boolean);
+          const groupName=meta.title||people.slice(0,2).map(x=>x.display_name||x.username).join(', ')||'Group chat';
+          p={id:cid,username:'group',display_name:groupName,avatar_url:null,is_group:true,group_members:people,member_count:memberIds.length+1};
+        }else p=profiles.get(memberIds[0]);
+        if(!p)return null;
         return Object.assign(p,{conversation_id:cid,message_count:list.length,latest,unread_count:list.filter(x=>x.sender_id!==c.cloudUser.id&&!readSet.has(x.id)).length,last_activity:latest?latest.created_at:null,is_pinned:!!settings.is_pinned,is_muted:!!settings.is_muted,is_archived:!!settings.is_archived,is_hidden:!!settings.is_hidden});
       }).filter(Boolean).filter(p=>!p.is_hidden);
       inbox.sort((a,b)=>(Number(b.is_pinned)-Number(a.is_pinned))||((b.last_activity?new Date(b.last_activity).getTime():0)-(a.last_activity?new Date(a.last_activity).getTime():0)));
@@ -627,10 +638,69 @@
   function scheduleThreadRefresh(){clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(activeConversation&&activePeer&&!loadingThread)loadThread(activeConversation,activePeer.id);},300);}
   function stopSubscription(){const c=ctx();broadcastPresence('idle');if(realtimeChannel&&c&&c.sb)c.sb.removeChannel(realtimeChannel);realtimeChannel=null;activeConversation=null;activePeer=null;thread=[];remotePresenceStatus='idle';lastActiveAt=null;clearTimeout(remotePresenceTimer);clearTimeout(typingTimer);clearInterval(presenceRefreshTimer);clearInterval(presenceHeartbeatTimer);presenceHeartbeatTimer=null;}
 
+  async function loadMessagePrivacy(){
+    const c=api();
+    const q=await c.sb.from('profiles').select('message_visibility').eq('id',c.cloudUser.id).maybeSingle();
+    if(q.error)throw q.error;
+    messagePrivacy=q.data&&q.data.message_visibility==='Followers'?'Followers':'Everyone';
+  }
+  function paintMessageSettings(){
+    const root=$('#vq-message-root');if(!root)return;
+    root.innerHTML='<section class="vq-msg-settings-page">'+
+      '<header class="vq-msg-settings-head"><button class="vq-msg-settings-back" type="button" data-vqmsg="settings-back" aria-label="Back">'+msgIcon('back',21)+'</button><h1>Messages and calls</h1></header>'+
+      '<section class="vq-msg-settings-card"><h2>Who can message you</h2><p>People you follow can always message you. Choose what happens when someone else tries to reach you.</p>'+
+      '<label class="vq-msg-choice"><input type="radio" name="vq-message-privacy" data-vqmsg="privacy-choice" data-value="Everyone" '+(messagePrivacy==='Everyone'?'checked':'')+'><span>Message requests<small>People you don’t follow can send a request. You decide whether to accept it.</small></span></label>'+
+      '<label class="vq-msg-choice"><input type="radio" name="vq-message-privacy" data-vqmsg="privacy-choice" data-value="Followers" '+(messagePrivacy==='Followers'?'checked':'')+'><span>Block message requests<small>People you don’t follow can’t send you a message request.</small></span></label>'+
+      '<div id="vq-msg-settings-error" class="vq-msg-settings-error" role="alert"></div></section>'+
+      '<section class="vq-msg-settings-card"><h2>Start a group</h2><p>Choose people you follow and invite them into a group conversation.</p><button type="button" class="vq-msg-settings-primary" data-vqmsg="start-group">Start a group</button></section></section>';
+  }
+  async function saveMessagePrivacy(next){
+    const c=api(),old=messagePrivacy;messagePrivacy=next;paintMessageSettings();
+    const q=await c.sb.from('profiles').update({message_visibility:next,updated_at:new Date().toISOString()}).eq('id',c.cloudUser.id);
+    if(q.error){messagePrivacy=old;paintMessageSettings();const e=$('#vq-msg-settings-error');if(e)e.textContent='Could not save this setting. Your previous choice has been restored.';return;}
+    const e=$('#vq-msg-settings-error');if(e)e.textContent='Saved';
+  }
+  async function loadGroupPeople(){
+    try{
+      const c=api();groupSelected.clear();groupSearch='';
+      const f=await c.sb.from('follows').select('following_id').eq('follower_id',c.cloudUser.id).limit(500);
+      if(f.error)throw f.error;
+      const ids=[...new Set((f.data||[]).map(x=>x.following_id).filter(Boolean))];
+      if(!ids.length){groupPeople=[];return;}
+      const p=await c.sb.from('profiles').select('id,username,display_name,avatar_path').in('id',ids).order('username').limit(500);
+      if(p.error)throw p.error;
+      groupPeople=(p.data||[]).map(mapProfile);
+    }catch(err){groupPeople=[];showError('People you follow could not be loaded. Please try again.');}
+  }
+  function paintGroupPicker(){
+    const root=$('#vq-message-root');if(!root)return;
+    const q=groupSearch.trim().toLowerCase();
+    const list=groupPeople.filter(p=>(String(p.display_name||'')+' '+String(p.username||'')).toLowerCase().includes(q));
+    root.innerHTML='<section class="vq-msg-settings-page"><header class="vq-msg-settings-head"><button class="vq-msg-settings-back" type="button" data-vqmsg="group-back" aria-label="Back">'+msgIcon('back',21)+'</button><h1>Start a group</h1></header>'+
+      '<section class="vq-msg-settings-card"><h2>Invite people</h2><p>Select at least one person you follow.</p><input class="vq-msg-settings-search" id="vq-msg-group-search" type="search" placeholder="Search people you follow" value="'+esc(groupSearch)+'" autocomplete="off">'+
+      '<div>'+ (list.length?list.map(p=>'<label class="vq-msg-group-person">'+avatar(p,44)+'<span><b>'+esc(p.display_name||p.username)+'</b><small>@'+esc(p.username)+'</small></span><input type="checkbox" data-vqmsg="group-toggle" data-peer="'+esc(p.id)+'" '+(groupSelected.has(p.id)?'checked':'')+' aria-label="Invite @'+esc(p.username)+'"></label>').join(''):'<p>No matching people you follow yet.</p>')+'</div>'+
+      '<div class="vq-msg-settings-error" id="vq-msg-group-error" role="alert"></div><button type="button" class="vq-msg-settings-primary" data-vqmsg="create-group" '+(groupSelected.size<1?'disabled':'')+'>Invite '+groupSelected.size+' '+(groupSelected.size===1?'person':'people')+'</button></section></section>';
+    const input=$('#vq-msg-group-search');if(input)input.addEventListener('input',e=>{groupSearch=e.target.value;paintGroupPicker();const n=$('#vq-msg-group-search');if(n){n.focus();n.setSelectionRange(groupSearch.length,groupSearch.length);}});
+  }
+  async function createMessageGroup(){
+    const c=api(),ids=[...groupSelected];if(!ids.length)return;
+    const button=$('[data-vqmsg="create-group"]');if(button){button.disabled=true;button.textContent='Inviting…';}
+    const titleInput=$('#vq-msg-group-title');
+    const q=await c.sb.rpc('create_message_group',{p_member_ids:ids,p_title:titleInput?titleInput.value.trim():null});
+    if(q.error){paintGroupPicker();const e=$('#vq-msg-group-error');if(e)e.textContent=window.vantoqeExplainError?window.vantoqeExplainError(q.error,'The group could not be created. Please try again.'):'The group could not be created. Please try again.';return;}
+    inboxLoadedFor=null;await loadInbox(true);
+    const group=inbox.find(x=>x.conversation_id===q.data);
+    if(!group){paintGroupPicker();const e=$('#vq-msg-group-error');if(e)e.textContent='The group was created, but it could not be opened. Refresh your inbox to find it.';return;}
+    activePeer=group;activeConversation=q.data;thread=[];replyTo=null;
+    c.go({name:'conversation',id:q.data,peerId:q.data},true);
+    subscribeConversation(q.data);await loadThread(q.data,q.data);
+  }
+
   function mount(route) {
     if(!route)return;
     document.body.classList.toggle('vq-msg-chat-open',route.name==='conversation');
-    if(!['messages','conversation'].includes(route.name))return;
+    if(!['messages','conversation','message-settings'].includes(route.name))return;
+    if(route.name==='message-settings'){stopSubscription();paintMessageSettings();return;}
     if(route.name==='messages'){
       stopSubscription();activePeer=null;
       const c=ctx(),userId=c&&c.cloudUser&&c.cloudUser.id;
@@ -662,7 +732,13 @@
     if(action==='block-request'){e.preventDefault();const c=api();if(!confirm('Block this account?'))return;const q=await c.sb.from('user_blocks').upsert({blocker_id:c.cloudUser.id,blocked_id:b.dataset.peer},{onConflict:'blocker_id,blocked_id'});if(q.error){showError('Could not block this account.');return;}const rq=messageRequests.find(x=>x.sender_id===b.dataset.peer);if(rq)await c.sb.from('message_requests').update({status:'declined'}).eq('id',rq.id);messageRequests=messageRequests.filter(x=>x.sender_id!==b.dataset.peer);paintInbox();return;}
 
     if(action==='new'){e.preventDefault();const c=ctx();if(c)c.go({name:'explore'},true);return;}
-    if(action==='message-settings'){e.preventDefault();const c=ctx();if(c)c.go({name:'settings'},true);return;}
+    if(action==='message-settings'){e.preventDefault();const c=ctx();if(c)c.go({name:'message-settings'},true);return;}
+    if(action==='settings-back'){e.preventDefault();const c=ctx();if(c){const prior=c.S&&c.S.stack&&c.S.stack.length?c.S.stack.pop():{name:'messages'};c.S.route=prior;c.render();window.scrollTo(0,0);}return;}
+    if(action==='privacy-choice'){e.preventDefault();await saveMessagePrivacy(b.dataset.value);return;}
+    if(action==='start-group'){e.preventDefault();await loadGroupPeople();paintGroupPicker();return;}
+    if(action==='group-back'){e.preventDefault();paintMessageSettings();return;}
+    if(action==='group-toggle'){e.preventDefault();const uid=b.dataset.peer;if(groupSelected.has(uid))groupSelected.delete(uid);else groupSelected.add(uid);paintGroupPicker();return;}
+    if(action==='create-group'){e.preventDefault();await createMessageGroup();return;}
     if(action==='chat-actions'){e.preventDefault();await chatActions(b.dataset.peer,false);return;}
     if(action==='chat-header-actions'){e.preventDefault();await chatActions(activePeer&&activePeer.id,true);return;}
 
