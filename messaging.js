@@ -2,7 +2,7 @@
   'use strict';
   const EMOJIS = ['❤️','😂','🔥','👏','😎','🤝'];
   let inbox = [], thread = [], activePeer = null, activeConversation = null;
-  let loadingInbox = false, loadingThread = false, inboxLoadedFor = null, inboxRealtimeRefreshTimer = null;
+  let loadingInbox = false, loadingThread = false, inboxLoadedFor = null, inboxRealtimeRefreshTimer = null, groupDetailsRefreshTimer = null;
   let searchText = '', replyTo = null, realtimeChannel = null, refreshTimer = null;
   let recorder = null, recorderStream = null, recorderChunks = [], recording = false;
   let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [];
@@ -663,11 +663,24 @@
       .on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+id},()=>scheduleThreadRefresh())
       .on('postgres_changes',{event:'*',schema:'public',table:'message_reads'},()=>scheduleThreadRefresh())
       .on('postgres_changes',{event:'*',schema:'public',table:'message_reactions'},()=>scheduleThreadRefresh())
+      .on('postgres_changes',{event:'*',schema:'public',table:'group_events',filter:'conversation_id=eq.'+id},()=>scheduleGroupDetailsRefresh())
+      .on('postgres_changes',{event:'*',schema:'public',table:'group_invite_requests',filter:'conversation_id=eq.'+id},()=>scheduleGroupDetailsRefresh())
+      .on('postgres_changes',{event:'*',schema:'public',table:'group_invites',filter:'conversation_id=eq.'+id},()=>scheduleGroupDetailsRefresh())
+      .on('postgres_changes',{event:'*',schema:'public',table:'conversation_members',filter:'conversation_id=eq.'+id},()=>scheduleGroupDetailsRefresh())
+      .on('postgres_changes',{event:'*',schema:'public',table:'conversations',filter:'id=eq.'+id},()=>scheduleGroupDetailsRefresh())
       .subscribe();
     loadPeerLastActive(activePeer&&activePeer.id).catch(()=>{});
     clearInterval(presenceRefreshTimer);presenceRefreshTimer=setInterval(()=>{if(activePeer)loadPeerLastActive(activePeer.id).catch(()=>{});},45000);
   }
   function scheduleThreadRefresh(){clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(activeConversation&&activePeer&&!loadingThread)loadThread(activeConversation,activePeer.id);},300);}
+  function scheduleGroupDetailsRefresh(){
+    clearTimeout(groupDetailsRefreshTimer);
+    groupDetailsRefreshTimer=setTimeout(()=>{
+      const root=$('#vq-message-root');
+      if(groupDetails&&root&&root.querySelector('#vq-g-title'))openGroupDetails();
+      else scheduleThreadRefresh();
+    },350);
+  }
   function stopSubscription(){const c=ctx();broadcastPresence('idle');if(realtimeChannel&&c&&c.sb)c.sb.removeChannel(realtimeChannel);realtimeChannel=null;activeConversation=null;activePeer=null;thread=[];remotePresenceStatus='idle';lastActiveAt=null;clearTimeout(remotePresenceTimer);clearTimeout(typingTimer);clearInterval(presenceRefreshTimer);clearInterval(presenceHeartbeatTimer);presenceHeartbeatTimer=null;}
 
   async function loadMessagePrivacy(){
@@ -756,7 +769,7 @@
       }
       groupDraftPhoto=null;if(groupDraftPhotoUrl)URL.revokeObjectURL(groupDraftPhotoUrl);groupDraftPhotoUrl=null;groupDraftRules='';groupDraftTitle='';groupDraftDescription='';groupCreateStep=1;
       inboxLoadedFor=null;await loadInbox(true);
-      const group=inbox.find(x=>x.conversation_id===groupId)||{id:groupId,conversation_id:groupId,is_group:true,title:title,peer:{id:groupId,username:title,display_name:title}};
+      const group=inbox.find(x=>x.conversation_id===groupId)||{id:groupId,conversation_id:groupId,is_group:true,title:title,username:title,display_name:title,avatar_url:null};
       activePeer=group;activeConversation=groupId;thread=[];replyTo=null;
       c.go({name:'conversation',id:groupId,peerId:groupId},true);
       subscribeConversation(groupId);await loadThread(groupId,groupId);
