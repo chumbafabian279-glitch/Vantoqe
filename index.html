@@ -1301,7 +1301,7 @@ function renderInner(){
   else if(r.name==='activity')h=vActivity();
   else if(r.name==='notification')h=vNotification(r.id);
   else if(r.name==='notificationSettings')h=vNotificationSettings();
-  else if(r.name==='messages')h='<div id="vq-message-root"></div>';
+  else if(r.name==='messages')h='<div id="vq-message-root"><section class="vq-msg-inbox"><header class="vq-msg-inbox-head"><h1>Messages</h1></header><div class="vq-msg-loading">Loading your conversations…</div></section></div>';
   else if(r.name==='message-settings')h='<div id="vq-message-root"></div>';
   else if(r.name==='conversation')h='<div id="vq-message-root"></div>';
   else if(r.name==='creator')h=vProfile(person(r.id));
@@ -5457,6 +5457,16 @@ window.addEventListener('pagehide',()=>{if(shortRecorder&&shortRecorder.state!==
 .activity-empty h3{font:700 21px 'Fraunces',Georgia,serif;color:#2a2040;margin:0 0 7px}
 .activity-empty p{font-size:14px;margin:0}
 @media(prefers-color-scheme:dark){body:not([data-theme=light]) .activity-screen{background:#18132a;color:#f6f1ea}body:not([data-theme=light]) .activity-head h1,body:not([data-theme=light]) .activity-section>h2,body:not([data-theme=light]) .activity-empty h3{color:#f6f1ea}body:not([data-theme=light]) .activity-head p,body:not([data-theme=light]) .activity-item-copy>small{color:#b3abc8}body:not([data-theme=light]) .activity-filter{background:#221b38;border-color:#3a3154;color:#f6f1ea}body:not([data-theme=light]) .activity-filter.active{background:#f6f1ea;color:#18132a}body:not([data-theme=light]) .activity-requests{background:#54441f}body:not([data-theme=light]) .activity-item{border-color:#3a3154}body:not([data-theme=light]) .activity-item-copy{color:#f6f1ea}body:not([data-theme=light]) .activity-kind-icon{background:#44263a;color:#ff7a62}body:not([data-theme=light]) .activity-decline{background:#221b38;color:#f6f1ea;border-color:#3a3154}}
+/* Activity contrast correction: keep all notification copy readable in either theme. */
+.activity-screen,.activity-screen *{text-shadow:none}
+.activity-screen .activity-item-copy,.activity-screen .activity-item-copy>span,.activity-screen .activity-item-copy b,.activity-screen .activity-item-copy strong{color:#2a2040!important}
+.activity-screen .activity-item-copy>small,.activity-screen .activity-head p{color:#625875!important}
+.activity-screen .activity-section>h2,.activity-screen .activity-empty h3{color:#2a2040!important}
+.activity-screen .activity-empty,.activity-screen .activity-empty p{color:#625875!important}
+.activity-screen .activity-filter{color:#2a2040!important}
+.activity-screen .activity-filter.active{color:#fff!important}
+.activity-screen .activity-approve{color:#fff!important}
+@media(prefers-color-scheme:dark){body:not([data-theme=light]) .activity-screen .activity-item-copy,body:not([data-theme=light]) .activity-screen .activity-item-copy>span,body:not([data-theme=light]) .activity-screen .activity-item-copy b,body:not([data-theme=light]) .activity-screen .activity-item-copy strong,body:not([data-theme=light]) .activity-screen .activity-section>h2,body:not([data-theme=light]) .activity-screen .activity-empty h3{color:#f6f1ea!important}body:not([data-theme=light]) .activity-screen .activity-item-copy>small,body:not([data-theme=light]) .activity-screen .activity-head p,body:not([data-theme=light]) .activity-screen .activity-empty,body:not([data-theme=light]) .activity-screen .activity-empty p{color:#c7bfd8!important}}
 /* Messaging: phone-width layout, exact cream/plum/coral palette and simple rows. */
 .vq-msg-inbox,.vq-msg-conversation{width:100%!important;max-width:430px!important;margin:0 auto!important;background:#f8f5f0!important;color:#2b2045!important;font-family:'DM Sans',system-ui,sans-serif!important}
 .vq-msg-inbox{height:100%!important;min-height:0!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;padding:0 0 8px!important}
