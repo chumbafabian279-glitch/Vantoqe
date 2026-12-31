@@ -7,7 +7,7 @@
   let recorder = null, recorderStream = null, recorderChunks = [], recording = false;
   let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [];
   let inboxFilter='All', conversationSettings=new Map(), messageSearchIds=new Set(), draftByConversation=new Map(), messageRequests=[];
-  let messagePrivacy='Everyone',groupPeople=[],groupSelected=new Set(),groupSearch='';
+  let messagePrivacy='Everyone',groupRestriction='require_approval',groupPeople=[],groupSelected=new Set(),groupSearch='';
   let storyGroups=[], storyUrls=new Map(), storiesLoadedFor=null, storyViewerNode=null;
   let remotePresenceStatus='idle', remotePresenceTimer=null, typingTimer=null, lastActiveAt=null, presenceRefreshTimer=null, presenceHeartbeatTimer=null;
 
@@ -649,9 +649,9 @@
 
   async function loadMessagePrivacy(){
     const c=api();
-    const q=await c.sb.from('profiles').select('message_visibility').eq('id',c.cloudUser.id).maybeSingle();
+    const q=await c.sb.from('profiles').select('message_visibility,group_invite_visibility').eq('id',c.cloudUser.id).maybeSingle();
     if(q.error)throw q.error;
-    messagePrivacy=q.data&&q.data.message_visibility==='Followers'?'Followers':'Everyone';
+    messagePrivacy=q.data&&q.data.message_visibility==='Followers'?'Followers':'Everyone';groupRestriction=q.data&&['allow','require_approval','block'].includes(q.data.group_invite_visibility)?q.data.group_invite_visibility:'require_approval';
   }
   function paintMessageSettings(){
     const root=$('#vq-message-root');if(!root)return;
@@ -661,13 +661,24 @@
       '<label class="vq-msg-choice"><input type="radio" name="vq-message-privacy" data-vqmsg="privacy-choice" data-value="Everyone" '+(messagePrivacy==='Everyone'?'checked':'')+'><span>Message requests<small>People you don’t follow can send a request. You decide whether to accept it.</small></span></label>'+
       '<label class="vq-msg-choice"><input type="radio" name="vq-message-privacy" data-vqmsg="privacy-choice" data-value="Followers" '+(messagePrivacy==='Followers'?'checked':'')+'><span>Block message requests<small>People you don’t follow can’t send you a message request.</small></span></label>'+
       '<div id="vq-msg-settings-error" class="vq-msg-settings-error" role="alert"></div></section>'+
-      '<section class="vq-msg-settings-card"><h2>Start a group</h2><p>Choose people you follow and invite them into a group conversation.</p><button type="button" class="vq-msg-settings-primary" data-vqmsg="start-group">Start a group</button></section></section>';
+      '<section class="vq-msg-settings-card"><h2>Start a group</h2><p>Choose people and invite them into a group conversation.</p><button type="button" class="vq-msg-settings-primary" data-vqmsg="start-group">Start a group</button></section>'+
+      '<section class="vq-msg-settings-card"><h2>Group restrictions</h2><p>Choose how other people can add you to their group conversations.</p>'+
+      '<label class="vq-msg-choice"><input type="radio" name="vq-group-restriction" data-vqmsg="group-restriction" data-value="allow" '+(groupRestriction==='allow'?'checked':'')+'><span>Allow invitations<small>People can add you directly to their groups.</small></span></label>'+
+      '<label class="vq-msg-choice"><input type="radio" name="vq-group-restriction" data-vqmsg="group-restriction" data-value="require_approval" '+(groupRestriction==='require_approval'?'checked':'')+'><span>Require approval<small>You receive an invitation and choose whether to join.</small></span></label>'+
+      '<label class="vq-msg-choice"><input type="radio" name="vq-group-restriction" data-vqmsg="group-restriction" data-value="block" '+(groupRestriction==='block'?'checked':'')+'><span>Block invitations<small>People cannot add or invite you to groups.</small></span></label>'+
+      '<div id="vq-group-settings-error" class="vq-msg-settings-error" role="alert"></div></section></section>';
   }
   async function saveMessagePrivacy(next){
     const c=api(),old=messagePrivacy;messagePrivacy=next;paintMessageSettings();
     const q=await c.sb.from('profiles').update({message_visibility:next,updated_at:new Date().toISOString()}).eq('id',c.cloudUser.id);
     if(q.error){messagePrivacy=old;paintMessageSettings();const e=$('#vq-msg-settings-error');if(e)e.textContent='Could not save this setting. Your previous choice has been restored.';return;}
     const e=$('#vq-msg-settings-error');if(e)e.textContent='Saved';
+  }
+  async function saveGroupRestriction(next){
+    const c=api(),old=groupRestriction;groupRestriction=next;paintMessageSettings();
+    const q=await c.sb.from('profiles').update({group_invite_visibility:next,updated_at:new Date().toISOString()}).eq('id',c.cloudUser.id);
+    if(q.error){groupRestriction=old;paintMessageSettings();const e=$('#vq-group-settings-error');if(e)e.textContent='Could not save this setting. Your previous choice has been restored.';return;}
+    const e=$('#vq-group-settings-error');if(e)e.textContent='Saved';
   }
   async function loadGroupPeople(){
     try{
@@ -743,6 +754,7 @@
     if(action==='message-settings'){e.preventDefault();const c=ctx();if(c)c.go({name:'message-settings'},true);return;}
     if(action==='settings-back'){e.preventDefault();const c=ctx();if(c){const prior=c.S&&c.S.stack&&c.S.stack.length?c.S.stack.pop():{name:'messages'};c.S.route=prior;c.render();window.scrollTo(0,0);}return;}
     if(action==='privacy-choice'){e.preventDefault();await saveMessagePrivacy(b.dataset.value);return;}
+    if(action==='group-restriction'){e.preventDefault();await saveGroupRestriction(b.dataset.value);return;}
     if(action==='start-group'){e.preventDefault();await loadGroupPeople();paintGroupPicker();return;}
     if(action==='group-back'){e.preventDefault();paintMessageSettings();return;}
     if(action==='group-toggle'){e.preventDefault();const uid=b.dataset.peer;if(groupSelected.has(uid))groupSelected.delete(uid);else groupSelected.add(uid);paintGroupPicker();return;}
