@@ -397,6 +397,10 @@
         const follow=await c.sb.from('follows').select('follower_id').eq('follower_id',c.cloudUser.id).eq('following_id',peerId).maybeSingle();
         if(follow.error)throw follow.error;
         if(!follow.data){
+          if(peer.message_visibility!=='Everyone'){
+            showError('This creator is not accepting message requests.');
+            return;
+          }
           activePeer=peer;activeConversation='request:'+peerId;replyTo=null;thread=[];paintThread();
           c.go({name:'conversation',id:activeConversation,peerId:peerId},true);return;
         }
