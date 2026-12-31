@@ -956,6 +956,7 @@
     const jump=e.target.closest('a[href^="#vq-group-"]');if(jump){const target=document.querySelector(jump.getAttribute('href'));if(target){e.preventDefault();if(target.tagName==='DETAILS')target.open=true;target.scrollIntoView({behavior:'smooth',block:'start'});}return;}
     const b=e.target.closest('[data-vqmsg]');if(!b)return;
     const action=b.dataset.vqmsg,id=b.dataset.id;
+    if(action==='retry'){e.preventDefault();inboxLoadedFor=null;await loadInbox(true);return;}
     if(action==='open'){e.preventDefault();await openConversation(b.dataset.peer);return;}
     if(action==='my-story'){e.preventDefault();await loadStories();const mine=storyGroups.find(g=>g.user.id===(ctx()&&ctx().cloudUser&&ctx().cloudUser.id));if(mine)showStoryGroup(mine.user.id);else chooseStoryFile();return;}
     if(action==='story'){e.preventDefault();await loadStories();showStoryGroup(b.dataset.peer);return;}
