@@ -607,3 +607,8 @@ body.messaging-active{overflow:hidden!important;background:#090811}
 .activity-page .ash .sec{color:var(--ink)}
 .activity-page .anch{color:var(--ink)}
 .activity-page .anact .btn{min-height:38px}
+
+
+/* Keep Activity's selected bottom-navigation state identical to the other tabs. */
+#nav .tab[data-id="activity"][aria-current="page"]{color:var(--coral)!important;background:var(--coral-soft)!important;box-shadow:0 0 14px rgba(225,80,58,.18)!important}
+#nav .tab[data-id="activity"][aria-current="page"] svg{color:var(--coral)!important;fill:none}
