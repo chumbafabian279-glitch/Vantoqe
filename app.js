@@ -826,7 +826,7 @@ function relayTeaser(){
 function vCalls(){
   return `<h1 class="h1">Make something together.</h1>
   
-  <div class="seg" role="group" aria-label="Calls and challenges"><button data-act="callsTab" data-id="open" aria-pressed="${S.callsTab==='open'}">Open calls</button><button data-act="callsTab" data-id="challenges" aria-pressed="${S.callsTab==='challenges'}">Challenges</button><button data-act="callsTab" data-id="relays" aria-pressed="${S.callsTab==='relays'}">Relays</button></div>
+  <div class="seg" role="group" aria-label="Calls and challenges"><button data-act="callsTab" data-id="open" aria-pressed="${S.callsTab==='open'}">Open calls</button><button data-act="callsTab" data-id="challenges" aria-pressed="${S.callsTab==='challenges'}">Challenges</button><button data-act="callsTab" data-id="relays" aria-pressed="${S.callsTab==='relays'}">Pass the Piece</button></div>
   <div class="mt2">${S.callsTab==='open'?vOpen():S.callsTab==='relays'?vRelays():vChallenges()}</div>`;
 }
 const PAYC={Paid:'gold',Unpaid:'lav',Volunteer:'mint'};
