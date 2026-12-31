@@ -1302,6 +1302,7 @@ function renderInner(){
   else if(r.name==='notification')h=vNotification(r.id);
   else if(r.name==='notificationSettings')h=vNotificationSettings();
   else if(r.name==='messages')h='<div id="vq-message-root"></div>';
+  else if(r.name==='message-settings')h='<div id="vq-message-root"></div>';
   else if(r.name==='conversation')h='<div id="vq-message-root"></div>';
   else if(r.name==='creator')h=vProfile(person(r.id));
   else if(r.name==='profile')h=vProfile(ME);
@@ -1316,7 +1317,7 @@ function renderInner(){
   else if(r.name==='shared')h=vShared(r.id);
   else if(r.name==='studio')h=vStudio();
   if(r.name!=='shared')S.sh=null;
-  $('#view').innerHTML=h;chrome();if(r.name==='home')ACT.refreshHomeLive();if(r.name==='messages'||r.name==='conversation'){document.body.classList.add('vq-msg-fullscreen');$('#top').style.display='none';$('#nav').style.display=''}else document.body.classList.remove('vq-msg-fullscreen');if((r.name==='messages'||r.name==='conversation')&&window.vantoqeMessaging)window.vantoqeMessaging.mount(r);if(r.name==='shared')shPending();
+  $('#view').innerHTML=h;chrome();if(r.name==='home')ACT.refreshHomeLive();if(r.name==='messages'||r.name==='conversation'){document.body.classList.add('vq-msg-fullscreen');$('#top').style.display='none';$('#nav').style.display=''}else document.body.classList.remove('vq-msg-fullscreen');if((r.name==='messages'||r.name==='conversation'||r.name==='message-settings')&&window.vantoqeMessaging)window.vantoqeMessaging.mount(r);if(r.name==='shared')shPending();
 }
 function returnHomeAndShuffle(){
   feedOrderCache.clear();
@@ -1328,7 +1329,7 @@ function returnHomeAndShuffle(){
   window.scrollTo(0,0);
 }
 function go(route,push){
-  if(!S.activeId&&['activity','messages','profile','settings','saved','studio','notificationSettings'].includes(route.name)){promptJoin('see your activity, messages and profile');return}
+  if(!S.activeId&&['activity','messages','message-settings','profile','settings','saved','studio','notificationSettings'].includes(route.name)){promptJoin('see your activity, messages and profile');return}
     if(vantoqeRestriction&&route.name!=='accessRestricted'){toast('Your account access is restricted.');return}
   if(push)S.stack.push(S.route);else S.stack=[];
   S.route=route;S.pfCat='All';S.chTab='entries';
@@ -1368,6 +1369,7 @@ function vSettings(){
   <button class="settings-action" data-act="savedPage">${ic('bookmark',22)}<span class="wt"><b>Saved posts</b></span><span class="pill">${[...S.posts,...S.relays,...S.shared,...S.projects].filter(x=>S.saved.has(x.id)).length}</span></button>
   ${vantoqeIsAdmin?'<h2 class="sec mt2" style="font-size:22px">Owner tools</h2><button class="settings-action" data-act="moderationOpen">'+ic('shield-check',22)+'<span class="wt"><b>Moderation center</b></span>'+ic('chevron-right',18)+'</button>':''}\n  <h2 class="sec mt2" style="font-size:22px">Privacy</h2>
   <button class="settings-action" data-act="privacyPage">${ic('shield',22)}<span class="wt"><b>Privacy</b></span>${ic('chevron-right',18)}</button>
+  <button class="settings-action" data-act="messageSettingsOpen">${ic('messages-square',22)}<span class="wt"><b>Messages and calls</b><span class="hd">Who can message you and start groups</span></span>${ic('chevron-right',18)}</button>
   <h2 class="sec mt2" style="font-size:22px">Notifications</h2>
   <button class="settings-action" data-act="notificationSettings">${ic('bell',22)}<span class="wt"><b>Notifications</b></span>${ic('chevron-right',18)}</button>
   <h2 class="sec mt2" style="font-size:22px">Accounts</h2>
@@ -2943,6 +2945,7 @@ async function vantoqeAuthErrorMessage(invokeError,data,action){
  return action==='signup'?'Account creation could not be completed. Please try again.':'Login could not be completed. Please try again.';
 }
 const ACT={
+ messageSettingsOpen(){go({name:'message-settings'},true)},
  profileMenu(d){
   const handle=String(d.id||'');if(!handle||handle===ME.h)return;
   const muted=S.mutedUsers.has(handle);
