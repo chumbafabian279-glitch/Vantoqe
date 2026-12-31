@@ -422,7 +422,7 @@ function exploreResults(){
   let list=PPL.filter(p=>p.h!==ME.h&&p.h!==(VANTOQE_SESSION?.user?.user_metadata?.username||'')&&(S.cat==='All'||p.cat===S.cat)).map(p=>[p,score(p,q)]).filter(x=>x[1]>0);
   if(q)list.sort((a,b)=>b[1]-a[1]||a[0].f-b[0].f);
   if(!list.length)return `<div class="empty"><div class="ico">${ic('search',30)}</div><h3>No creators match yet.</h3><p>Nothing for “${esc(q||S.cat)}”. Try a craft like photography, a city like Lagos, or clear the filter.</p><button class="btn ghost" data-act="clearSearch">Clear search</button></div>`;
-  const fresh=!q&&S.cat==='All'?PPL.filter(p=>p.isNew||p.f<1000):[];
+  const fresh=!q&&S.cat==='All'?PPL.filter(p=>p.h!==ME.h&&p.h!==(VANTOQE_SESSION?.user?.user_metadata?.username||'')&&(p.isNew||p.f<1000)):[ ];
   return (fresh.length?`<h2 class="sec mt2">New to Vantoqe</h2><p class="sub">Fresh voices, no follower count needed.</p><div class="hrow mt">${fresh.map(p=>`<button class="card mini" data-act="creator" data-id="${p.h}">${avatar(p,52)}<b>${esc(p.n)}</b><span class="sub">${esc(p.sp[0])}${p.loc?' · '+esc(p.loc):''}</span></button>`).join('')}</div>`:'')
    +`<h2 class="sec mt2">${q?'Results':'Everyone'}</h2>`+list.map(x=>pCard(x[0])).join('');
 }
