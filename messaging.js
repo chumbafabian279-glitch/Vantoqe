@@ -9,7 +9,7 @@
   let inboxFilter='All', conversationSettings=new Map(), messageSearchIds=new Set(), draftByConversation=new Map(), messageRequests=[];
   let messagePrivacy='Everyone',groupRestriction='require_approval',groupPeople=[],groupSelected=new Set(),groupSearch='',groupInvites=[];
   let storyGroups=[], storyUrls=new Map(), storiesLoadedFor=null, storyViewerNode=null;
-  let groupDetails=null, groupDetailMembers=[], groupDetailRequests=[], groupDetailEvents=[], groupSharedMedia=[], groupAddMode=false, groupBlockedPeers=[], groupDraftTitle='', groupDraftDescription='', groupDraftRules='', groupDraftPhoto=null, groupDraftPhotoUrl=null, groupCreateStep=1;
+  let groupDetails=null, groupDetailMembers=[], groupDetailRequests=[], groupDetailInvites=[], groupDetailEvents=[], groupSharedMedia=[], groupAddMode=false, groupBlockedPeers=[], groupDraftTitle='', groupDraftDescription='', groupDraftRules='', groupDraftPhoto=null, groupDraftPhotoUrl=null, groupCreateStep=1;
   let remotePresenceStatus='idle', remotePresenceTimer=null, typingTimer=null, lastActiveAt=null, presenceRefreshTimer=null, presenceHeartbeatTimer=null;
 
   const ctx = () => window.vantoqeMessagingContext ? window.vantoqeMessagingContext() : null;
@@ -738,22 +738,29 @@
       const q=await c.sb.rpc('create_message_group',{p_member_ids:ids,p_title:title,p_description:groupDraftDescription.trim()||null});
       if(q.error)throw q.error;
       const groupId=q.data;
-      let photoPath=null;
+      let postCreateNotice='';
+      const patch={};
       if(groupDraftPhoto){
-        const ext=(groupDraftPhoto.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
-        photoPath=groupId+'/'+crypto.randomUUID()+'.'+ext;
-        const up=await c.sb.storage.from('vantoqe-group-media').upload(photoPath,groupDraftPhoto,{contentType:groupDraftPhoto.type,upsert:false});
-        if(up.error)throw up.error;
+        try{
+          const ext=(groupDraftPhoto.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
+          const photoPath=groupId+'/'+crypto.randomUUID()+'.'+ext;
+          const up=await c.sb.storage.from('vantoqe-group-media').upload(photoPath,groupDraftPhoto,{contentType:groupDraftPhoto.type,upsert:false});
+          if(up.error)throw up.error;
+          patch.photo_path=photoPath;
+        }catch(photoError){postCreateNotice='Group created. The photo could not be uploaded; you can add it from Group details.';}
       }
-      const patch={};if(photoPath)patch.photo_path=photoPath;if(groupDraftRules.trim())patch.rules=groupDraftRules.trim();
-      if(Object.keys(patch).length){const saved=await c.sb.rpc('group_update_settings',{p_group:groupId,p_patch:patch});if(saved.error)throw saved.error;}
-      groupDraftPhoto=null;groupDraftPhotoUrl=null;groupDraftRules='';groupDraftTitle='';groupDraftDescription='';groupCreateStep=1;
+      if(groupDraftRules.trim())patch.rules=groupDraftRules.trim();
+      if(Object.keys(patch).length){
+        const saved=await c.sb.rpc('group_update_settings',{p_group:groupId,p_patch:patch});
+        if(saved.error)postCreateNotice=postCreateNotice||'Group created, but some details could not be saved. You can update them in Group details.';
+      }
+      groupDraftPhoto=null;if(groupDraftPhotoUrl)URL.revokeObjectURL(groupDraftPhotoUrl);groupDraftPhotoUrl=null;groupDraftRules='';groupDraftTitle='';groupDraftDescription='';groupCreateStep=1;
       inboxLoadedFor=null;await loadInbox(true);
-      const group=inbox.find(x=>x.conversation_id===groupId);
-      if(!group){showError('Your group was created. Refresh Messages to open it.');paintMessageSettings();return;}
+      const group=inbox.find(x=>x.conversation_id===groupId)||{id:groupId,conversation_id:groupId,is_group:true,title:title,peer:{id:groupId,username:title,display_name:title}};
       activePeer=group;activeConversation=groupId;thread=[];replyTo=null;
       c.go({name:'conversation',id:groupId,peerId:groupId},true);
       subscribeConversation(groupId);await loadThread(groupId,groupId);
+      if(postCreateNotice)showError(postCreateNotice);
     }catch(err){
       paintGroupPicker();const e=$('#vq-msg-group-error');
       if(e)e.textContent=window.vantoqeExplainError?window.vantoqeExplainError(err,'The group could not be created. Please try again.'):'The group could not be created. Please try again.';
@@ -763,17 +770,18 @@
 
   async function loadGroupDetails(){
     const c=api(),gid=activeConversation;
-    const [g,m,r,e,media,me,blocks]=await Promise.all([
+    const [g,m,r,inv,e,media,me,blocks]=await Promise.all([
       c.sb.from('conversations').select('id,title,description,photo_path,rules,allow_member_messages,allow_member_add_people,allow_member_edit_details,invite_link_enabled,invite_link_token,invite_link_admin_approval,group_calls_enabled,is_ended,ended_at').eq('id',gid).single(),
       c.sb.from('conversation_members').select('conversation_id,user_id,joined_at,role,notifications,read_receipts_enabled,muted_until,removed_at').eq('conversation_id',gid).is('removed_at',null).order('joined_at'),
       c.sb.from('group_invite_requests').select('id,requester_id,created_at,status').eq('conversation_id',gid).eq('status','pending').order('created_at'),
+      c.sb.from('group_invites').select('id,invitee_id,inviter_id,created_at,status').eq('conversation_id',gid).eq('status','pending').order('created_at',{ascending:false}),
       c.sb.from('group_events').select('id,actor_id,event_type,target_user_id,details,created_at').eq('conversation_id',gid).order('created_at',{ascending:false}).limit(40),
       c.sb.from('messages').select('id,body,message_type,attachment_path,created_at,sender_id').eq('conversation_id',gid).not('attachment_path','is',null).order('created_at',{ascending:false}).limit(60),
       c.sb.from('conversation_members').select('notifications,read_receipts_enabled,muted_until,role').eq('conversation_id',gid).eq('user_id',c.cloudUser.id).maybeSingle(),
       c.sb.from('user_blocks').select('blocker_id,blocked_id').or('blocker_id.eq.'+c.cloudUser.id+',blocked_id.eq.'+c.cloudUser.id)
     ]);
-    for(const x of [g,m,r,e,media,me,blocks])if(x.error)throw x.error;
-    const ids=[...new Set([...(m.data||[]).map(x=>x.user_id),...(r.data||[]).map(x=>x.requester_id),...(e.data||[]).map(x=>x.actor_id).filter(Boolean),...(e.data||[]).map(x=>x.target_user_id).filter(Boolean)])];
+    for(const x of [g,m,r,inv,e,media,me,blocks])if(x.error)throw x.error;
+    const ids=[...new Set([...(m.data||[]).map(x=>x.user_id),...(r.data||[]).map(x=>x.requester_id),...(inv.data||[]).flatMap(x=>[x.invitee_id,x.inviter_id]),...(e.data||[]).map(x=>x.actor_id).filter(Boolean),...(e.data||[]).map(x=>x.target_user_id).filter(Boolean)])];
     const p=ids.length?await c.sb.from('profiles').select('id,username,display_name,avatar_path').in('id',ids):{data:[],error:null};
     if(p.error)throw p.error;
     if(g.data.photo_path){const photo=await c.sb.storage.from('vantoqe-group-media').createSignedUrl(g.data.photo_path,3600);if(!photo.error&&photo.data&&photo.data.signedUrl){g.data.photo_url=photo.data.signedUrl;if(activePeer)activePeer.avatar_url=photo.data.signedUrl;}}
@@ -781,6 +789,7 @@
     groupDetails=Object.assign({},g.data,{my_membership:me.data||{},my_role:(me.data&&me.data.role)||'member'});
     groupDetailMembers=(m.data||[]).map(x=>Object.assign({},x,{profile:profiles.get(x.user_id)||{username:'creator'}}));
     groupDetailRequests=(r.data||[]).map(x=>Object.assign({},x,{profile:profiles.get(x.requester_id)||{username:'creator'}}));
+    groupDetailInvites=(inv.data||[]).map(x=>Object.assign({},x,{profile:profiles.get(x.invitee_id)||{username:'creator'}}));
     groupDetailEvents=(e.data||[]).map(x=>Object.assign({},x,{actor:profiles.get(x.actor_id),target:profiles.get(x.target_user_id)}));
     const mediaPaths=[...new Set((media.data||[]).map(x=>x.attachment_path).filter(Boolean))];const signedShared=mediaPaths.length?await c.sb.storage.from('vantoqe-messages').createSignedUrls(mediaPaths,3600):{data:[],error:null};const sharedUrls=new Map((signedShared.data||[]).map(x=>[x.path,x.signedUrl]));groupSharedMedia=(media.data||[]).map(x=>Object.assign({},x,{signed_url:sharedUrls.get(x.attachment_path)}));const blockIds=new Set((blocks.data||[]).flatMap(x=>[x.blocker_id,x.blocked_id]));groupBlockedPeers=groupDetailMembers.filter(x=>blockIds.has(x.user_id)&&x.user_id!==c.cloudUser.id);
   }
@@ -800,7 +809,7 @@
       '<section class="vq-msg-settings-card">'+(g.photo_url?'<img src="'+esc(g.photo_url)+'" alt="Group photo" style="width:76px;height:76px;object-fit:cover;border-radius:50%">':'')+'<h2>'+esc(g.title||'Group')+'</h2><p>'+esc(g.description||'No description yet')+'</p><p>'+groupDetailMembers.length+' members · '+(g.is_ended?'Ended':'Active')+'</p></section>'+
       '<section class="vq-msg-settings-card"><h2>Group information</h2><div class="vq-msg-group-person">'+(g.photo_path?'<span>Group photo is set</span>':'<span>No group photo</span>')+'<button type="button" data-vqmsg="group-photo" '+(!admin||g.is_ended?'disabled':'')+'>Change photo</button><input id="vq-group-photo-file" type="file" accept="image/png,image/jpeg,image/webp" hidden></div><label class="vq-msg-choice"><span>Group name</span><input id="vq-g-title" maxlength="60" value="'+esc(g.title||'')+'" '+(!admin&&!g.allow_member_edit_details?'disabled':'')+'></label><label class="vq-msg-choice"><span>Description</span><textarea id="vq-g-description" maxlength="1000" '+(!admin&&!g.allow_member_edit_details?'disabled':'')+'>'+esc(g.description||'')+'</textarea></label><label class="vq-msg-choice"><span>Rules</span><textarea id="vq-g-rules" maxlength="3000" '+(!admin&&!g.allow_member_edit_details?'disabled':'')+'>'+esc(g.rules||'')+'</textarea></label><button class="vq-msg-settings-primary" data-vqmsg="save-group-details" '+(g.is_ended||(!admin&&!g.allow_member_edit_details)?'disabled':'')+'>Save details</button></section>'+
       '<section class="vq-msg-settings-card"><h2>Members</h2>'+(g.is_ended?'':'<button type="button" class="vq-msg-settings-primary" data-vqmsg="add-group-people" '+(!admin&&!g.allow_member_add_people?'disabled':'')+'>Add people</button>')+groupDetailMembers.map(x=>'<div class="vq-msg-group-person">'+avatar(x.profile,40)+'<span><b>'+esc(x.profile.display_name||x.profile.username)+'</b><small>@'+esc(x.profile.username)+' · '+esc(x.role)+'</small></span>'+(owner&&x.user_id!==ctx().cloudUser.id?'<button data-vqmsg="member-role" data-peer="'+x.user_id+'" data-role="'+(x.role==='admin'?'member':'admin')+'">'+(x.role==='admin'?'Remove admin':'Make admin')+'</button>':'')+(admin&&x.user_id!==ctx().cloudUser.id&&x.role!=='owner'?'<button data-vqmsg="remove-member" data-peer="'+x.user_id+'">Remove</button>':'')+(owner&&x.user_id!==ctx().cloudUser.id?'<button data-vqmsg="transfer-owner" data-peer="'+x.user_id+'">Transfer owner</button>':'')+'</div>').join('')+'</section>'+
-      (admin?'<section class="vq-msg-settings-card"><h2>Pending join requests</h2>'+(groupDetailRequests.length?groupDetailRequests.map(x=>'<div class="vq-msg-group-person">'+avatar(x.profile,40)+'<span><b>@'+esc(x.profile.username)+'</b></span><button data-vqmsg="review-group-request" data-id="'+x.id+'" data-accept="true">Approve</button><button data-vqmsg="review-group-request" data-id="'+x.id+'" data-accept="false">Decline</button></div>').join(''):'<p>No pending requests.</p>')+'</section>':'')+
+      (admin?'<section class="vq-msg-settings-card"><h2>Pending invitations</h2>'+(groupDetailInvites.length?groupDetailInvites.map(x=>'<div class="vq-msg-group-person">'+avatar(x.profile,40)+'<span><b>@'+esc(x.profile.username)+'</b><small>Invited '+esc(time(x.created_at))+'</small></span></div>').join(''):'<p>No pending invitations.</p>')+'</section><section class="vq-msg-settings-card"><h2>Pending join requests</h2>'+(groupDetailRequests.length?groupDetailRequests.map(x=>'<div class="vq-msg-group-person">'+avatar(x.profile,40)+'<span><b>@'+esc(x.profile.username)+'</b></span><button data-vqmsg="review-group-request" data-id="'+x.id+'" data-accept="true">Approve</button><button data-vqmsg="review-group-request" data-id="'+x.id+'" data-accept="false">Decline</button></div>').join(''):'<p>No pending requests.</p>')+'</section>':'')+
       (groupBlockedPeers.length?'<section class="vq-msg-settings-card"><h2>Shared group safety</h2><p>You have an account block involving '+groupBlockedPeers.length+' member(s) in this shared group. Blocking does not remove either person from the group. You can leave the group if you do not want to remain in this shared space.</p></section>':'')+
       '<section class="vq-msg-settings-card"><h2>Group permissions</h2><p>Only owners and admins can change these controls.</p>'+options('allow_member_messages',g.allow_member_messages,'Members can send messages','Turn off to make the chat admin-only',!admin||g.is_ended)+options('allow_member_add_people',g.allow_member_add_people,'Members can add people','Admins can still invite members',!admin||g.is_ended)+options('allow_member_edit_details',g.allow_member_edit_details,'Members can edit group details','Admins always retain control',!admin||g.is_ended)+options('invite_link_enabled',g.invite_link_enabled,'Invite link enabled','Turn off to disable the current link',!admin||g.is_ended)+options('invite_link_admin_approval',g.invite_link_admin_approval,'Approve link join requests','Require an admin to approve new members',!admin||g.is_ended)+options('group_calls_enabled',g.group_calls_enabled,'Group calls enabled','Allow members to start group calls',!admin||g.is_ended)+'<button class="vq-msg-settings-primary" data-vqmsg="save-group-permissions" '+(!admin||g.is_ended?'disabled':'')+'>Save permissions</button>'+
       (g.invite_link_enabled?'<p>Invite link token: <code>'+esc(g.invite_link_token||'Not generated')+'</code></p><button class="vq-msg-settings-primary" data-vqmsg="copy-group-link" '+(!g.invite_link_token?'disabled':'')+'>Copy invite link</button><button class="vq-msg-settings-primary" data-vqmsg="reset-group-link" '+(!admin||g.is_ended?'disabled':'')+'>Reset invite link</button>':'')+'</section>'+
