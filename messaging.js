@@ -9,6 +9,7 @@
   let inboxFilter='All', conversationSettings=new Map(), messageSearchIds=new Set(), draftByConversation=new Map(), messageRequests=[];
   let messagePrivacy='Everyone',groupRestriction='require_approval',groupPeople=[],groupSelected=new Set(),groupSearch='',groupInvites=[];
   let storyGroups=[], storyUrls=new Map(), storiesLoadedFor=null, storyViewerNode=null;
+  let groupDetails=null, groupDetailMembers=[], groupDetailRequests=[], groupDetailEvents=[], groupSharedMedia=[];
   let remotePresenceStatus='idle', remotePresenceTimer=null, typingTimer=null, lastActiveAt=null, presenceRefreshTimer=null, presenceHeartbeatTimer=null;
 
   const ctx = () => window.vantoqeMessagingContext ? window.vantoqeMessagingContext() : null;
@@ -499,7 +500,7 @@
     root.innerHTML =
       '<section class="vq-msg-conversation">'+
         '<header class="vq-msg-chat-head"><button type="button" class="vq-msg-back" data-vqmsg="back" aria-label="Back to inbox">←</button>'+
-          (activePeer.is_group?'<div class="vq-msg-peer">'+avatar(activePeer,42)+'<span><b>'+esc(activePeer.display_name||'Group chat')+'</b><small id="vq-msg-peer-status" class="vq-msg-peer-status">Group conversation</small></span></div>':'<button type="button" class="vq-msg-peer" data-vqmsg="profile">'+avatar(activePeer,42)+'<span><b>'+esc(activePeer.display_name||activePeer.username)+'</b><small id="vq-msg-peer-status" class="vq-msg-peer-status">'+(peerOnline?'<i class="vq-msg-online-dot"></i> Active now':'@'+esc(activePeer.username))+'</small></span></button>')+
+          (activePeer.is_group?'<button type="button" class="vq-msg-peer" data-vqmsg="group-details">'+avatar(activePeer,42)+'<span><b>'+esc(activePeer.display_name||'Group chat')+'</b><small id="vq-msg-peer-status" class="vq-msg-peer-status">Group conversation · View details</small></span></button>':'<button type="button" class="vq-msg-peer" data-vqmsg="profile">'+avatar(activePeer,42)+'<span><b>'+esc(activePeer.display_name||activePeer.username)+'</b><small id="vq-msg-peer-status" class="vq-msg-peer-status">'+(peerOnline?'<i class="vq-msg-online-dot"></i> Active now':'@'+esc(activePeer.username))+'</small></span></button>')+
           '<button type="button" class="vq-msg-icon-button" data-vqmsg="chat-header-actions" aria-label="Conversation options">'+msgIcon('more')+'</button></header>'+ 
         '<div id="vq-msg-error" class="vq-msg-error" role="alert"></div>'+
         '<div class="vq-msg-thread" id="vq-msg-thread">'+
@@ -729,6 +730,48 @@
     subscribeConversation(q.data);await loadThread(q.data,q.data);
   }
 
+
+  async function loadGroupDetails(){
+    const c=api(),gid=activeConversation;
+    const [g,m,r,e,media,me]=await Promise.all([
+      c.sb.from('conversations').select('id,title,description,photo_path,rules,allow_member_messages,allow_member_add_people,allow_member_edit_details,invite_link_enabled,invite_link_token,invite_link_admin_approval,group_calls_enabled,is_ended,ended_at').eq('id',gid).single(),
+      c.sb.from('conversation_members').select('conversation_id,user_id,joined_at,role,notifications,read_receipts_enabled,muted_until,removed_at').eq('conversation_id',gid).is('removed_at',null).order('joined_at'),
+      c.sb.from('group_invite_requests').select('id,requester_id,created_at,status').eq('conversation_id',gid).eq('status','pending').order('created_at'),
+      c.sb.from('group_events').select('id,actor_id,event_type,target_user_id,details,created_at').eq('conversation_id',gid).order('created_at',{ascending:false}).limit(40),
+      c.sb.from('messages').select('id,body,message_type,attachment_path,created_at,sender_id').eq('conversation_id',gid).not('attachment_path','is',null).order('created_at',{ascending:false}).limit(60),
+      c.sb.from('conversation_members').select('notifications,read_receipts_enabled,muted_until,role').eq('conversation_id',gid).eq('user_id',c.cloudUser.id).maybeSingle()
+    ]);
+    for(const x of [g,m,r,e,media,me])if(x.error)throw x.error;
+    const ids=[...new Set([...(m.data||[]).map(x=>x.user_id),...(r.data||[]).map(x=>x.requester_id),...(e.data||[]).map(x=>x.actor_id).filter(Boolean),...(e.data||[]).map(x=>x.target_user_id).filter(Boolean)])];
+    const p=ids.length?await c.sb.from('profiles').select('id,username,display_name,avatar_path').in('id',ids):{data:[],error:null};
+    if(p.error)throw p.error;
+    const profiles=new Map((p.data||[]).map(x=>[x.id,mapProfile(x)]));
+    groupDetails=Object.assign({},g.data,{my_membership:me.data||{},my_role:(me.data&&me.data.role)||'member'});
+    groupDetailMembers=(m.data||[]).map(x=>Object.assign({},x,{profile:profiles.get(x.user_id)||{username:'creator'}}));
+    groupDetailRequests=(r.data||[]).map(x=>Object.assign({},x,{profile:profiles.get(x.requester_id)||{username:'creator'}}));
+    groupDetailEvents=(e.data||[]).map(x=>Object.assign({},x,{actor:profiles.get(x.actor_id),target:profiles.get(x.target_user_id)}));
+    groupSharedMedia=media.data||[];
+  }
+  function paintGroupDetails(){
+    const root=$('#vq-message-root');if(!root||!groupDetails)return;
+    const g=groupDetails,admin=['owner','admin'].includes(g.my_role),owner=g.my_role==='owner';
+    const options=(name,val,yes,no)=>'<label class="vq-msg-choice"><input type="checkbox" data-vqmsg="group-setting" data-key="'+name+'" '+(val?'checked':'')+'><span>'+yes+'<small>'+no+'</small></span></label>';
+    root.innerHTML='<section class="vq-msg-settings-page"><header class="vq-msg-settings-head"><button class="vq-msg-settings-back" type="button" data-vqmsg="group-details-back">←</button><h1>Group details</h1></header>'+
+      '<section class="vq-msg-settings-card"><h2>'+esc(g.title||'Group')+'</h2><p>'+esc(g.description||'No description yet')+'</p><p>'+groupDetailMembers.length+' members · '+(g.is_ended?'Ended':'Active')+'</p></section>'+
+      '<section class="vq-msg-settings-card"><h2>Group information</h2><label class="vq-msg-choice"><span>Group name</span><input id="vq-g-title" maxlength="60" value="'+esc(g.title||'')+'" '+(!admin&&!g.allow_member_edit_details?'disabled':'')+'></label><label class="vq-msg-choice"><span>Description</span><textarea id="vq-g-description" maxlength="1000" '+(!admin&&!g.allow_member_edit_details?'disabled':'')+'>'+esc(g.description||'')+'</textarea></label><label class="vq-msg-choice"><span>Rules</span><textarea id="vq-g-rules" maxlength="3000" '+(!admin&&!g.allow_member_edit_details?'disabled':'')+'>'+esc(g.rules||'')+'</textarea></label><button class="vq-msg-settings-primary" data-vqmsg="save-group-details" '+(g.is_ended||(!admin&&!g.allow_member_edit_details)?'disabled':'')+'>Save details</button></section>'+
+      '<section class="vq-msg-settings-card"><h2>Members</h2>'+groupDetailMembers.map(x=>'<div class="vq-msg-group-person">'+avatar(x.profile,40)+'<span><b>'+esc(x.profile.display_name||x.profile.username)+'</b><small>@'+esc(x.profile.username)+' · '+esc(x.role)+'</small></span>'+(owner&&x.user_id!==ctx().cloudUser.id?'<button data-vqmsg="member-role" data-peer="'+x.user_id+'" data-role="'+(x.role==='admin'?'member':'admin')+'">'+(x.role==='admin'?'Remove admin':'Make admin')+'</button>':'')+(admin&&x.user_id!==ctx().cloudUser.id&&x.role!=='owner'?'<button data-vqmsg="remove-member" data-peer="'+x.user_id+'">Remove</button>':'')+(owner&&x.user_id!==ctx().cloudUser.id?'<button data-vqmsg="transfer-owner" data-peer="'+x.user_id+'">Transfer owner</button>':'')+'</div>').join('')+'</section>'+
+      (admin?'<section class="vq-msg-settings-card"><h2>Pending join requests</h2>'+(groupDetailRequests.length?groupDetailRequests.map(x=>'<div class="vq-msg-group-person">'+avatar(x.profile,40)+'<span><b>@'+esc(x.profile.username)+'</b></span><button data-vqmsg="review-group-request" data-id="'+x.id+'" data-accept="true">Approve</button><button data-vqmsg="review-group-request" data-id="'+x.id+'" data-accept="false">Decline</button></div>').join(''):'<p>No pending requests.</p>')+'</section>':'')+
+      '<section class="vq-msg-settings-card"><h2>Group permissions</h2><p>Only owners and admins can change these controls.</p>'+options('allow_member_messages',g.allow_member_messages,'Members can send messages','Turn off to make the chat admin-only')+options('allow_member_add_people',g.allow_member_add_people,'Members can add people','Admins can still invite members')+options('allow_member_edit_details',g.allow_member_edit_details,'Members can edit group details','Admins always retain control')+options('invite_link_enabled',g.invite_link_enabled,'Invite link enabled','Turn off to disable the current link')+options('invite_link_admin_approval',g.invite_link_admin_approval,'Approve link join requests','Require an admin to approve new members')+options('group_calls_enabled',g.group_calls_enabled,'Group calls enabled','Allow members to start group calls')+'<button class="vq-msg-settings-primary" data-vqmsg="save-group-permissions" '+(!admin||g.is_ended?'disabled':'')+'>Save permissions</button>'+
+      (g.invite_link_enabled?'<p>Invite link token: <code>'+esc(g.invite_link_token||'Not generated')+'</code></p><button class="vq-msg-settings-primary" data-vqmsg="copy-group-link" '+(!g.invite_link_token?'disabled':'')+'>Copy invite link</button><button class="vq-msg-settings-primary" data-vqmsg="reset-group-link" '+(!admin||g.is_ended?'disabled':'')+'>Reset invite link</button>':'')+'</section>'+
+      '<section class="vq-msg-settings-card"><h2>Your group preferences</h2><label class="vq-msg-choice"><span>Notifications</span><select id="vq-g-notifications"><option value="all" '+((g.my_membership.notifications||'all')==='all'?'selected':'')+'>All messages</option><option value="mentions" '+(g.my_membership.notifications==='mentions'?'selected':'')+'>Mentions only</option><option value="none" '+(g.my_membership.notifications==='none'?'selected':'')+'>None</option></select></label>'+options('read_receipts_enabled',g.my_membership.read_receipts_enabled!==false,'Read receipts','Let other members know when you have read messages')+'<button class="vq-msg-settings-primary" data-vqmsg="save-my-group-settings">Save my preferences</button><button class="vq-msg-settings-primary" data-vqmsg="report-group">Report group</button><button class="vq-msg-settings-primary" data-vqmsg="leave-group" '+(owner||g.is_ended?'disabled':'')+'>Leave group</button>'+(owner&&!g.is_ended?'<button class="vq-msg-settings-primary" data-vqmsg="end-group">End group</button>':'')+'</section>'+
+      '<section class="vq-msg-settings-card"><h2>Shared media</h2>'+(groupSharedMedia.length?groupSharedMedia.map(x=>'<p>'+esc(x.message_type)+' · '+esc(time(x.created_at))+'</p>').join(''):'<p>No shared media yet.</p>')+'</section>'+
+      '<section class="vq-msg-settings-card"><h2>Group activity</h2>'+(groupDetailEvents.length?groupDetailEvents.map(x=>'<p>'+esc(x.actor&&x.actor.username?'@'+x.actor.username:'A member')+' · '+esc(x.event_type.replace(/_/g,' '))+(x.target&&x.target.username?' · @'+esc(x.target.username):'')+' · '+esc(time(x.created_at))+'</p>').join(''):'<p>No activity yet.</p>')+'</section>'+
+      (g.is_ended?'<section class="vq-msg-settings-card"><p>This group has ended. Messages and calls are disabled. Its history remains available.</p></section>':'')+
+      '<div id="vq-group-detail-error" class="vq-msg-settings-error" role="alert"></div></section>';
+  }
+  async function openGroupDetails(){try{await loadGroupDetails();paintGroupDetails();}catch(err){showError('Group details could not be loaded. Please try again.');}}
+  async function groupPatch(patch){const c=api(),q=await c.sb.rpc('group_update_settings',{p_group:activeConversation,p_patch:patch});if(q.error)throw q.error;await openGroupDetails();}
+
   function mount(route) {
     if(!route)return;
     document.body.classList.toggle('vq-msg-chat-open',route.name==='conversation');
@@ -752,6 +795,7 @@
     }
   }
 
+  function rootGroupSettings(patch){document.querySelectorAll('[data-vqmsg="group-setting"]').forEach(x=>{patch[x.dataset.key]=!!x.checked;});}
   document.addEventListener('click', async e => {
     const b=e.target.closest('[data-vqmsg]');if(!b)return;
     const action=b.dataset.vqmsg,id=b.dataset.id;
@@ -774,6 +818,21 @@
     if(action==='group-back'){e.preventDefault();paintMessageSettings();return;}
     if(action==='group-toggle'){e.preventDefault();const uid=b.dataset.peer;if(groupSelected.has(uid))groupSelected.delete(uid);else groupSelected.add(uid);paintGroupPicker();return;}
     if(action==='create-group'){e.preventDefault();await createMessageGroup();return;}
+    if(action==='group-details'){e.preventDefault();await openGroupDetails();return;}
+    if(action==='group-details-back'){e.preventDefault();paintThread();return;}
+    if(action==='save-group-details'){e.preventDefault();try{await groupPatch({title:$('#vq-g-title').value.trim(),description:$('#vq-g-description').value,rules:$('#vq-g-rules').value});}catch(err){showError('Could not save group details.');}return;}
+    if(action==='group-setting'){e.preventDefault();return;}
+    if(action==='save-group-permissions'){e.preventDefault();const patch={};rootGroupSettings(patch);try{await groupPatch(patch);}catch(err){showError('Could not save group permissions.');}return;}
+    if(action==='copy-group-link'){e.preventDefault();if(groupDetails&&groupDetails.invite_link_token){const url=location.origin+'/group/join/'+groupDetails.invite_link_token;try{await navigator.clipboard.writeText(url);showError('Invite link copied.');}catch(_){showError('Could not copy the invite link.');}}return;}
+    if(action==='reset-group-link'){e.preventDefault();try{await groupPatch({reset_invite_link:true,invite_link_enabled:true});}catch(err){showError('Could not reset the invite link.');}return;}
+    if(action==='member-role'){e.preventDefault();const c=api();try{const q=await c.sb.rpc('group_set_role',{p_group:activeConversation,p_user:b.dataset.peer,p_role:b.dataset.role});if(q.error)throw q.error;await openGroupDetails();}catch(err){showError('Could not update this member role.');}return;}
+    if(action==='remove-member'){e.preventDefault();if(!confirm('Remove this member from the group?'))return;try{const q=await api().sb.rpc('group_remove_member',{p_group:activeConversation,p_user:b.dataset.peer});if(q.error)throw q.error;await openGroupDetails();}catch(err){showError('Could not remove this member.');}return;}
+    if(action==='transfer-owner'){e.preventDefault();if(!confirm('Transfer group ownership to this member?'))return;try{const q=await api().sb.rpc('group_transfer_ownership',{p_group:activeConversation,p_user:b.dataset.peer});if(q.error)throw q.error;await openGroupDetails();}catch(err){showError('Could not transfer ownership.');}return;}
+    if(action==='review-group-request'){e.preventDefault();try{const q=await api().sb.rpc('group_respond_request',{p_request_id:id,p_accept:b.dataset.accept==='true'});if(q.error)throw q.error;await openGroupDetails();}catch(err){showError('Could not review this join request.');}return;}
+    if(action==='save-my-group-settings'){e.preventDefault();try{const c=api(),notification=$('#vq-g-notifications').value,receipt=document.querySelector('[data-vqmsg="group-setting"][data-key="read_receipts_enabled"]').checked;const q=await c.sb.from('conversation_members').update({notifications:notification,read_receipts_enabled:receipt}).eq('conversation_id',activeConversation).eq('user_id',c.cloudUser.id);if(q.error)throw q.error;showError('Saved');await openGroupDetails();}catch(err){showError('Could not save your group preferences.');}return;}
+    if(action==='leave-group'){e.preventDefault();if(!confirm('Leave this group? You will lose access until invited again.'))return;try{const q=await api().sb.rpc('group_leave',{p_group:activeConversation});if(q.error)throw q.error;stopSubscription();inboxLoadedFor=null;await loadInbox(true);const c=ctx();if(c)c.go({name:'messages'},false);}catch(err){showError('Could not leave this group.');}return;}
+    if(action==='end-group'){e.preventDefault();if(!confirm('End this group for everyone? The chat becomes read-only and invite links stop working.'))return;try{const q=await api().sb.rpc('group_end',{p_group:activeConversation});if(q.error)throw q.error;await openGroupDetails();}catch(err){showError('Could not end this group.');}return;}
+    if(action==='report-group'){e.preventDefault();const reason=prompt('Why are you reporting this group?');if(!reason)return;try{const q=await api().sb.from('group_reports').insert({conversation_id:activeConversation,reporter_id:api().cloudUser.id,reason:reason.slice(0,1000)});if(q.error)throw q.error;showError('Report submitted.');}catch(err){showError('Could not submit the report.');}return;}
     if(action==='chat-actions'){e.preventDefault();await chatActions(b.dataset.peer,false);return;}
     if(action==='chat-header-actions'){e.preventDefault();await chatActions(activePeer&&activePeer.id,true);return;}
 
