@@ -8,7 +8,7 @@
   let signedMedia = new Map(), signedMediaExpiry = new Map(), signedMediaUserId = null, messageReadRows = [], reactionRows = [];
   let inboxFilter='All', conversationSettings=new Map(), messageSearchIds=new Set(), draftByConversation=new Map(), messageRequests=[];
   let messagePrivacy='Everyone',groupRestriction='require_approval',groupPeople=[],groupSelected=new Set(),groupSearch='',groupInvites=[];
-  let storyGroups=[], storyUrls=new Map(), storiesLoadedFor=null, storyViewerNode=null;
+  let storyGroups=[], storyUrls=new Map(), storiesLoadedFor=null, storyViewerNode=null, storyRefreshTimer=null;
   let groupDetails=null, groupDetailMembers=[], groupDetailRequests=[], groupDetailInvites=[], groupDetailEvents=[], groupSharedMedia=[], groupAddMode=false, groupBlockedPeers=[], groupDraftTitle='', groupDraftDescription='', groupDraftRules='', groupDraftPhoto=null, groupDraftPhotoUrl=null, groupCreateStep=1;
   let remotePresenceStatus='idle', remotePresenceTimer=null, typingTimer=null, lastActiveAt=null, presenceRefreshTimer=null, presenceHeartbeatTimer=null;
 
@@ -885,7 +885,7 @@
     }
     document.body.classList.toggle('vq-msg-chat-open',route.name==='conversation');\n    document.body.classList.toggle('vq-msg-inbox-open',route.name==='messages');
     if(route.name!=='message-settings')document.body.classList.remove('vq-msg-group-create-open');
-    if(!['messages','conversation','message-settings'].includes(route.name))return;
+    if(route.name!=='messages'&&storyRefreshTimer){clearInterval(storyRefreshTimer);storyRefreshTimer=null;}\n    if(!['messages','conversation','message-settings'].includes(route.name))return;
     if(route.name==='message-settings'){stopSubscription();loadMessagePrivacy().then(paintMessageSettings).catch(()=>{paintMessageSettings();const e=$('#vq-msg-settings-error');if(e)e.textContent='Your message setting could not be loaded.';});return;}
     if(route.name==='messages'){
       stopSubscription();activePeer=null;
