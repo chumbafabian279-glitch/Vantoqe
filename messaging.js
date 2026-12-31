@@ -275,13 +275,13 @@
     }catch(err){console.warn('Vantoqe story upload failed',err&&err.message);showError(err&&err.message&&err.message.includes('50 MB')?'Choose a story smaller than 50 MB.':'Your story could not be uploaded. Please try again.');}
   }
   function closeStoryViewer(){if(storyViewerNode){storyViewerNode.remove();storyViewerNode=null;}}
-  function showStoryGroup(userId,index=0){
+  async function showStoryGroup(userId,index=0){
     const group=storyGroups.find(g=>g.user.id===userId);if(!group||!group.stories.length)return;
     closeStoryViewer();
     let at=Math.max(0,Math.min(index,group.stories.length-1));
     const viewer=document.createElement('div');viewer.className='vq-msg-story-viewer';storyViewerNode=viewer;
     const render=()=>{
-      const story=group.stories[at],url=storyUrls.get(story.media_path);
+      const story=group.stories[at],url=storyUrls.get(story.media_path),c=ctx();\n      let myReaction=null,reactionCount=0;\n      if(c&&c.sb&&c.cloudUser){const rr=await c.sb.from('story_reactions').select('user_id,reaction').eq('story_id',story.id);if(!rr.error){reactionCount=(rr.data||[]).length;myReaction=(rr.data||[]).find(x=>x.user_id===c.cloudUser.id)?.reaction||null;}}
       viewer.innerHTML='<div class="vq-msg-story-viewer-head">'+avatar(group.user,38)+'<span><b>'+esc(group.user.display_name||group.user.username)+'</b><br><small>'+esc(relative(story.created_at))+'</small></span><button type="button" class="vq-msg-story-viewer-close" data-vqmsg="close-story" aria-label="Close story">×</button></div>'+
         (story.media_type==='video'?'<video src="'+esc(url)+'" controls autoplay playsinline></video>':'<img src="'+esc(url)+'" alt="Story">')+
         (story.caption?'<div class="vq-msg-story-caption">'+esc(story.caption)+'</div>':'')+
@@ -922,13 +922,13 @@
       }catch(err){showError('Could not update the group photo.');}
     }
   });
-  document.addEventListener('click', async e => {
+  document.addEventListener('submit',async e=>{const form=e.target.closest('form[data-vqmsg-form="story-reply"]');if(!form)return;e.preventDefault();const c=api(),sid=form.dataset.story,body=String(new FormData(form).get('body')||'').trim();if(!body)return;const button=form.querySelector('button');if(button)button.disabled=true;const q=await c.sb.from('story_replies').insert({story_id:sid,user_id:c.cloudUser.id,body});if(q.error){if(button)button.disabled=false;showError('Your story reply could not be sent. Please try again.');return;}form.reset();showError('Story reply sent privately to the creator.');});\n  document.addEventListener('click', async e => {
     const jump=e.target.closest('a[href^="#vq-group-"]');if(jump){const target=document.querySelector(jump.getAttribute('href'));if(target){e.preventDefault();if(target.tagName==='DETAILS')target.open=true;target.scrollIntoView({behavior:'smooth',block:'start'});}return;}
     const b=e.target.closest('[data-vqmsg]');if(!b)return;
     const action=b.dataset.vqmsg,id=b.dataset.id;
     if(action==='open'){e.preventDefault();await openConversation(b.dataset.peer);return;}
-    if(action==='my-story'){e.preventDefault();const mine=storyGroups.find(g=>g.user.id===(ctx()&&ctx().cloudUser&&ctx().cloudUser.id));if(mine)showStoryGroup(mine.user.id);else chooseStoryFile();return;}
-    if(action==='story'){e.preventDefault();showStoryGroup(b.dataset.peer);return;}
+    if(action==='my-story'){e.preventDefault();await loadStories();const mine=storyGroups.find(g=>g.user.id===(ctx()&&ctx().cloudUser&&ctx().cloudUser.id));if(mine)showStoryGroup(mine.user.id);else chooseStoryFile();return;}
+    if(action==='story'){e.preventDefault();await loadStories();showStoryGroup(b.dataset.peer);return;}\n    if(action==='story-react'){e.preventDefault();const c=api(),sid=b.dataset.story;const old=await c.sb.from('story_reactions').select('user_id').eq('story_id',sid).eq('user_id',c.cloudUser.id).maybeSingle();if(old.error){showError('Could not update your story reaction.');return;}const q=old.data?await c.sb.from('story_reactions').delete().eq('story_id',sid).eq('user_id',c.cloudUser.id):await c.sb.from('story_reactions').upsert({story_id:sid,user_id:c.cloudUser.id,reaction:'❤️'},{onConflict:'story_id,user_id'});if(q.error){showError('Could not update your story reaction.');return;}const g=storyGroups.find(x=>x.stories.some(st=>st.id===sid));if(g)showStoryGroup(g.user.id,g.stories.findIndex(st=>st.id===sid));return;}
     if(action==='close-story'){e.preventDefault();closeStoryViewer();return;}
     if(action==='filter'){e.preventDefault();inboxFilter=b.dataset.filter||'All';paintInbox();return;}
     if(action==='accept-group-invite'||action==='decline-group-invite'){e.preventDefault();const c=api();const r=await c.sb.rpc('respond_to_group_invite',{p_invite_id:id,p_accept:action==='accept-group-invite'});if(r.error){showError('Could not update this group invitation.');return;}groupInvites=groupInvites.filter(x=>x.id!==id);inboxLoadedFor=null;await loadInbox(true);return;}
