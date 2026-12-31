@@ -719,7 +719,7 @@
     const c=api(),ids=[...groupSelected];if(!ids.length)return;const title=$('#vq-msg-group-title')&&$('#vq-msg-group-title').value.trim();if(!title){const e=$('#vq-msg-group-error');if(e)e.textContent='Enter a group name to continue.';return;}
     const button=$('[data-vqmsg="create-group"]');if(button){button.disabled=true;button.textContent='Inviting…';}
     const titleInput=$('#vq-msg-group-title');
-    const q=await c.sb.rpc('create_message_group',{p_member_ids:ids,p_title:title});
+    const description=$('#vq-msg-group-description')&&$('#vq-msg-group-description').value.trim();const q=await c.sb.rpc('create_message_group',{p_member_ids:ids,p_title:title,p_description:description||null});
     if(q.error){paintGroupPicker();const e=$('#vq-msg-group-error');if(e)e.textContent=window.vantoqeExplainError?window.vantoqeExplainError(q.error,'The group could not be created. Please try again.'):'The group could not be created. Please try again.';return;}
     inboxLoadedFor=null;await loadInbox(true);
     const group=inbox.find(x=>x.conversation_id===q.data);
