@@ -1660,7 +1660,7 @@ function relayCard(r){
   return `<div class="card ch community-card"><button class="community-open" data-act="openRelay" data-id="${r.id}" data-lp="piece" data-k="relay" data-copy="${esc(r.title)}"${isOwner('relay',r)?' data-lp-own="1"':''}><span class="cv">${prev}</span><span><span class="row wrap" style="gap:6px">${relayPill(r)}</span><h3>${esc(r.title)}</h3><span class="sub">${r.turns.length} of ${r.max} turns · ${authors(r).slice(0,3).map(x=>'@'+x).join(', ')}</span></span></button>${communityBar('relay',r.id,r.title)}</div>`;
 }
 function vRelays(){
-  return `<button class="btn ghost block" data-act="startShared">${ic('image',20)}Start a Shared Post</button><button class="btn ghost block mt" type="button">Pass the Piece</button>${sharedSections()}`;
+  return `<button class="btn block lift" type="button" style="background:#E1503A;color:#fff;border-color:#E1503A"><span style="display:inline-flex;align-items:center;gap:9px">${ic('plus',20)}Pass the Piece</span></button><button class="btn ghost block mt" data-act="startShared">${ic('image',20)}Start a Shared Post</button>${sharedSections()}`;
 }
 /* shared posts: one post that everyone adds to */
 const SH_COLORS=['#FFFFFF','#2A2142','#E1503A','#F5CB5C','#3E7FD0','#6CC4A1'];
