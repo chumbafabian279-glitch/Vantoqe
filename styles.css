@@ -612,3 +612,9 @@ body.messaging-active{overflow:hidden!important;background:#090811}
 /* Keep Activity's selected bottom-navigation state identical to the other tabs. */
 #nav .tab[data-id="activity"][aria-current="page"]{color:var(--coral)!important;background:var(--coral-soft)!important;box-shadow:0 0 14px rgba(225,80,58,.18)!important}
 #nav .tab[data-id="activity"][aria-current="page"] svg{color:var(--coral)!important;fill:none}
+
+/* Shared contribution button: orange circle with a dark plus. */
+.sstage{position:relative}
+.sh-join-btn{position:absolute;z-index:12;top:12px;left:12px;width:46px;height:46px;min-width:46px;min-height:46px;border:0;border-radius:50%;background:#E9A15D;color:#24170E;display:grid;place-items:center;box-shadow:0 3px 14px rgba(0,0,0,.28);cursor:pointer}
+.sh-join-btn span{font:700 30px/1 system-ui,sans-serif;color:#24170E;transform:translateY(-1px)}
+.sh-join-btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
