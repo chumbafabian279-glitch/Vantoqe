@@ -221,7 +221,19 @@ function chrome(){
   const T=[['home','Home','home'],['explore','Explore','compass'],['shorts'],['fab'],['activity','Activity','bell'],['messages','Messages','mail'],['profile','Profile','user']];
   $('#nav').innerHTML=T.map(t=>navItem(t,cur,u)).join('');
 }
-function render(){renderInner();scheduleSave();hideVantoqeLoader();if(S.activeId&&S.route.name==='home')refreshLiveHome(false)}
+function render(){
+  try{
+    renderInner();
+    scheduleSave();
+    hideVantoqeLoader();
+    if(S.activeId&&S.route.name==='home')refreshLiveHome(false);
+  }catch(error){
+    console.error('Vantoqe render failed:',error);
+    const view=$('#view');
+    if(view)view.innerHTML='<section style="min-height:70vh;display:grid;place-content:center;text-align:center;padding:28px;color:#2A2142"><h2>Vantoqe could not finish loading</h2><p>Please refresh the page. If this continues, contact support.</p><button onclick="location.reload()" style="padding:12px 20px;border:0;border-radius:12px;background:#2A2142;color:white">Refresh Vantoqe</button></section>';
+    hideVantoqeLoader();
+  }
+}
 function renderInner(){
   if(S.auth){$('#top').style.display='none';$('#nav').style.display='none';$('#view').innerHTML=vAuth();return}
   $('#top').style.display='';$('#nav').style.display='';
