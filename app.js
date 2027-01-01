@@ -999,6 +999,8 @@ function vProfile(p){
 
 /* modals */
 function openModal(html){
+  /* Keep only one transient editor/dialog layer open at a time. */
+  document.querySelectorAll('.vq-msg-action-veil,.vq-msg-story-audience-dialog,.vq-msg-story-viewers').forEach(node=>node.remove());
   const m=$('#modal');m.innerHTML=`<div class="scrim" data-act="closeModal"></div><div class="sheet" role="dialog" aria-modal="true"><button class="ibtn x" data-act="closeModal" aria-label="Close">${ic('x',22)}</button>${html}</div>`;
   m.classList.add('on');document.body.style.overflow='hidden';
   const f=$('#modal input:not([type=file]):not(#live-comment-input),#modal textarea,#modal select');if(f)f.focus({preventScroll:true});
