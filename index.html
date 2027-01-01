@@ -1660,12 +1660,7 @@ function relayCard(r){
   return `<div class="card ch community-card"><button class="community-open" data-act="openRelay" data-id="${r.id}" data-lp="piece" data-k="relay" data-copy="${esc(r.title)}"${isOwner('relay',r)?' data-lp-own="1"':''}><span class="cv">${prev}</span><span><span class="row wrap" style="gap:6px">${relayPill(r)}</span><h3>${esc(r.title)}</h3><span class="sub">${r.turns.length} of ${r.max} turns · ${authors(r).slice(0,3).map(x=>'@'+x).join(', ')}</span></span></button>${communityBar('relay',r.id,r.title)}</div>`;
 }
 function vRelays(){
-  const vis=S.relays.filter(r=>pVisible('relay',r)),mine=vis.filter(r=>!r.done&&!r.cancelled&&r.passTo===ME.h),open=vis.filter(r=>!r.done&&!r.cancelled&&!mine.includes(r)),fin=vis.filter(r=>r.done&&!r.cancelled),cx=vis.filter(r=>r.cancelled);
-  return `<button class="btn lift block" data-act="startRelay">${ic('plus',20)}Pass the Piece</button><button class="btn ghost block mt" data-act="startShared">${ic('image',20)}Start a Shared Post</button>${sharedSections()}${projectSections()}
-  ${mine.length?`<h2 class="sec mt2">Passed to you</h2>${mine.map(relayCard).join('')}`:''}
-  ${open.length?`<h2 class="sec mt2">Waiting for a turn</h2>${open.map(relayCard).join('')}`:''}
-  ${fin.length?`<h2 class="sec mt2">Finished pieces</h2>${fin.map(relayCard).join('')}`:''}
-  ${cx.length?`<h2 class="sec mt2">Cancelled</h2>${cx.map(relayCard).join('')}`:''}`;
+  return '';
 }
 /* shared posts: one post that everyone adds to */
 const SH_COLORS=['#FFFFFF','#2A2142','#E1503A','#F5CB5C','#3E7FD0','#6CC4A1'];
@@ -3565,8 +3560,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   document.querySelectorAll('#modal [data-act=relayColor]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===d.id)));
  },
  startRelay(){
-  S.file=null;S.fileUrl=null;
-  openModal('<h2>Pass the Piece</h2>');
+  return;
  },
 async acceptRelay(d){const q=await sb.rpc('respond_to_relay',{p_relay_id:d.id,p_response:'accepted'});if(q.error)return toast(q.error.message);await loadCloudRelays();toast('Invitation accepted');render()},
 async declineRelay(d){if(!confirm('Decline this invitation?'))return;const r=RL(d.id),q=await sb.rpc('respond_to_relay',{p_relay_id:d.id,p_response:'declined'});if(q.error)return toast(q.error.message);if(r?.creatorId)await createRelayNotification(r.creatorId,`${ME.n} declined the invitation to continue “${r.title}”.`,r.id,'relay_declined');await loadCloudRelays();toast('Invitation declined');render()},
