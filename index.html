@@ -830,6 +830,52 @@ body.vq-msg-fullscreen #vq-message-root{height:100%;min-height:0;width:100%;}
 .sp-user{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #444}
 .sp-user small{color:#bbb}
 @media(min-width:700px){#modal.shared-camera-mode .sheet{max-width:none}}
+/* Keep Pass the Piece dialogs and Shared Post screens aligned to the viewport. */
+#modal:has(.piece-create-modal) .sheet{
+  box-sizing:border-box!important;
+  left:50%!important;
+  right:auto!important;
+  width:min(calc(100% - 24px),500px)!important;
+  max-width:500px!important;
+  margin-left:0!important;
+  transform:translateX(-50%)!important;
+  translate:none!important;
+}
+#modal.shared-camera-mode{
+  position:fixed!important;
+  inset:0!important;
+  width:100%!important;
+  max-width:100%!important;
+  margin:0!important;
+  padding:0!important;
+  transform:none!important;
+}
+#modal.shared-camera-mode .sheet{
+  position:fixed!important;
+  inset:0!important;
+  left:0!important;
+  right:0!important;
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  margin:0!important;
+  box-sizing:border-box!important;
+  transform:none!important;
+  translate:none!important;
+}
+#modal.shared-camera-mode .sp-screen{
+  position:relative!important;
+  left:0!important;
+  right:0!important;
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  margin:0!important;
+  box-sizing:border-box!important;
+  transform:none!important;
+  translate:none!important;
+}
+
 
 </style>
 
