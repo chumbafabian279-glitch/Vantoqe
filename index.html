@@ -3657,15 +3657,16 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   openModal(`<div class="piece-create-modal">
    <span class="mono sub">PASS THE PIECE</span>
    <div class="gap" style="gap:12px">
-    <button class="btn block ghost" data-act="passPieceType" data-id="post" style="min-height:64px;justify-content:flex-start">${ic('image',21)}<span>Shared Post</span></button>
-    <button class="btn block ghost" data-act="passPieceType" data-id="video" style="min-height:64px;justify-content:flex-start">${ic('play',21)}<span>Shared Video</span></button>
+    <button class="btn block lift" data-act="passPieceType" data-id="post" style="min-height:64px;justify-content:flex-start;background:var(--coral);color:#fff;border-color:var(--coral)">${ic('image',21)}<span>Shared Post</span></button>
+    <button class="btn block lift" data-act="passPieceType" data-id="video" style="min-height:64px;justify-content:flex-start;background:var(--coral);color:#fff;border-color:var(--coral)">${ic('play',21)}<span>Shared Video</span></button>
    </div>
   </div>`);
  },
  passPieceType(d){
-  S.passPieceChoice=d.id==='video'?'video':'post';
-  if(S.passPieceChoice==='post'){ACT.sharedPostCamera();return}
-  if(S.passPieceChoice==='video'){startSharedVideoCamera();return}
+  const choice=d.id==='video'?'video':'post';
+  S.passPieceChoice=choice;
+  closeModal();
+  if(choice==='video'){startSharedVideoCamera();return}
   ACT.sharedPostCamera();
  },
  startShared(){
