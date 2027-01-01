@@ -1795,7 +1795,7 @@ const ACT={
  },
  pieceTypeSelect(d){
   ACT.pieceNew(d);
- },,
+ },
  startRelay(){closeModal();ACT.pieceNew()}, 
   async set(v){
     if(window.storage){try{const r=await window.storage.set(STATE_KEY,v,false);if(r){this.mode='storage';return true}}catch(e){}}
