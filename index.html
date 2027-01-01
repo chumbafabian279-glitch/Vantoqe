@@ -948,13 +948,44 @@ body.vq-msg-fullscreen #vq-message-root{height:100%;min-height:0;width:100%;}
 .vq-msg-music audio{display:none}
 </style>
 <style id="profile-swipe-rails">
-/* Profile content rails: swipe horizontally; no carousel arrows or controls. */
-.profile-swipe-rail{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:14px!important;width:100%!important;max-width:100%!important;overflow-x:auto!important;overflow-y:hidden!important;padding:4px 20px 12px!important;margin-left:-20px!important;margin-right:-20px!important;scrollbar-width:none!important;-webkit-overflow-scrolling:touch!important;scroll-snap-type:x proximity!important;overscroll-behavior-x:contain!important;touch-action:pan-x pan-y!important}
-.profile-swipe-rail::-webkit-scrollbar{display:none!important}
-.profile-swipe-card{box-sizing:border-box!important;flex:0 0 min(78vw,310px)!important;width:min(78vw,310px)!important;min-width:min(78vw,310px)!important;max-width:min(78vw,310px)!important;scroll-snap-align:start!important;min-height:1px!important}
-.profile-swipe-card>.card,.profile-swipe-card>.work{width:100%!important;max-width:100%!important}
+/* All profile collections are touch-swiped horizontally; no arrows or buttons. */
+.profile-swipe-rail{
+  display:grid!important;
+  grid-auto-flow:column!important;
+  grid-auto-columns:min(78vw,310px)!important;
+  grid-template-rows:minmax(0,1fr)!important;
+  align-items:stretch!important;
+  gap:14px!important;
+  width:calc(100% + 40px)!important;
+  max-width:none!important;
+  overflow-x:scroll!important;
+  overflow-y:hidden!important;
+  padding:4px 20px 12px!important;
+  margin-left:-20px!important;
+  margin-right:-20px!important;
+  scrollbar-width:none!important;
+  -webkit-overflow-scrolling:touch!important;
+  scroll-snap-type:x mandatory!important;
+  overscroll-behavior-x:contain!important;
+  overscroll-behavior-y:auto!important;
+  touch-action:pan-x!important;
+  direction:ltr!important;
+}
+.profile-swipe-rail::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
+.profile-swipe-rail>.profile-swipe-card{
+  box-sizing:border-box!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:none!important;
+  min-height:1px!important;
+  scroll-snap-align:start!important;
+}
+.profile-swipe-card>.card,.profile-swipe-card>.work,
+.profile-swipe-card>button.work{width:100%!important;max-width:100%!important}
 .profile-swipe-card .work .wmd{aspect-ratio:4/5!important}
-@media(min-width:700px){.profile-swipe-card{flex-basis:280px!important;width:280px!important;min-width:280px!important;max-width:280px!important}}
+@media(min-width:700px){
+  .profile-swipe-rail{grid-auto-columns:280px!important}
+}
 </style>
 </head>
 <body>
