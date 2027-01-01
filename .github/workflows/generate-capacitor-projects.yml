@@ -11,8 +11,12 @@ on:
       - 'scripts/**'
       - 'index.html'
       - 'styles.css'
+      - 'desktop.css'
       - 'app.js'
       - 'media.js'
+      - 'messaging.js'
+      - 'site.webmanifest'
+      - 'favicon.svg'
       - 'assets/**'
   workflow_dispatch:
 
@@ -34,7 +38,10 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Check JavaScript syntax
-        run: node --check app.js
+        run: |
+          node --check app.js
+          node --check media.js
+          node --check messaging.js
       - name: Prepare web assets
         run: npm run mobile:prepare
       - name: Generate Android project
