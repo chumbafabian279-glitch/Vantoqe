@@ -548,6 +548,7 @@ const SH_EMOJI=['🌅','✨','❤️','🔥','🌿','🥁','🎶','📷','🖌�
 const SH_FILTERS={Warm:'sepia(.35) saturate(1.3) hue-rotate(-10deg)',Cool:'saturate(1.1) hue-rotate(15deg) brightness(1.03)',Mono:'grayscale(1) contrast(1.1)',Vivid:'saturate(1.6) contrast(1.08)',Fade:'contrast(.85) brightness(1.1) saturate(.8)',Soft:'blur(.6px) brightness(1.05)'};
 const SHD=id=>S.shared.find(x=>x.id===id);
 const shPeople=x=>[...new Set([x.by,...x.layers.map(l=>l.by)])];
+const shCanContribute=x=>{if(!x||!S.activeId||!ME.h||isBlocked(x))return false;if(x.by===ME.h)return true;const mode=String(x.invitation||x.inviteMode||'public').toLowerCase();if(mode!=='private')return true;const invited=Array.isArray(x.invited)?x.invited:[];return invited.includes(ME.h)||invited.includes(String(ME.h).replace(/^@/,''));};
 const shFilter=x=>x.layers.filter(l=>l.type==='filter').map(l=>SH_FILTERS[l.name]).filter(Boolean).join(' ');
 const shPt=(st,e)=>{const r=st.getBoundingClientRect();return [Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100)),Math.max(0,Math.min(125,(e.clientY-r.top)/r.height*125))]};
 function shMedia(m){
@@ -608,7 +609,7 @@ function vShared(id){
   <h1 class="h1" style="margin-top:12px" data-lp="shared" data-id="${x.id}" data-copy="${esc(x.title)}"${own?' data-lp-own="1" data-lp-edit="1"':''}${x.done?' data-lp-done="1"':''}>${esc(x.title)}</h1>
   ${x.note?`<p style="font-size:18px;margin-bottom:12px">${esc(x.note)}</p>`:''}
   <div class="row wrap" style="gap:8px"><span class="mono sub">Started by</span>${uChip(x.by)}</div>
-  <div class="sstage${edit?' editing':''}" data-id="${x.id}"><div class="shbase" style="${shFilter(x)?`filter:${shFilter(x)}`:''}">${shMedia(x.media)}</div><svg class="sov" viewBox="0 0 100 125" preserveAspectRatio="none" aria-hidden="true">${x.layers.map(shLayerSVG).join('')}<g id="shpend"></g></svg></div>
+  <div class="sstage${edit?' editing':''}" data-id="${x.id}">${shCanContribute(x)?`<button class="sh-join-btn" data-act="shMode" data-id="${x.id}" data-m="filter" aria-label="Add your contribution" title="Add your contribution"><span>＋</span></button>`:''}<div class="shbase" style="${shFilter(x)?`filter:${shFilter(x)}`:''}">${shMedia(x.media)}</div><svg class="sov" viewBox="0 0 100 125" preserveAspectRatio="none" aria-hidden="true">${x.layers.map(shLayerSVG).join('')}<g id="shpend"></g></svg></div>
   ${x.media.type==='video'?`<button class="btn ghost sm mt" data-act="shPlay">${ic('play',16)}Play or pause</button>`:''}
   ${x.done?'':isBlocked(x)?`<div class="banner mt">${ic('x',20)}The person who started this post has restricted you from adding.</div>`:`<div class="seg mt" role="group" aria-label="Add to this post">${tools.map(t=>`<button data-act="shMode" data-id="${x.id}" data-m="${t[0]}" aria-pressed="${!!sh&&sh.mode===t[0]}">${t[1]}</button>`).join('')}</div>`}
   ${shPanel(x,sh)}
@@ -1677,7 +1678,7 @@ const ACT={
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(()=>toast('Link copied'),()=>toast('Link: '+url));else toast('Link: '+url);
  },
  shMode(d){
-  const x=SHD(d.id);if(!x||x.done)return;if(isBlocked(x))return toast('You’ve been restricted from adding to this post.');
+  const x=SHD(d.id);if(!x||x.done)return;if(!shCanContribute(x))return toast('Only invited participants can add to this post.');
   if(S.sh&&S.sh.id===x.id&&S.sh.mode===d.m){S.sh=null}
   else S.sh={id:x.id,mode:d.m,color:'#FFFFFF',size:7,w:1.6,text:'',emoji:'🌅',strokes:[],cur:null,pos:null,filter:'Warm'};
   render();if(S.sh&&S.sh.mode==='text'){const i=$('#sh-text');if(i)i.focus()}
@@ -1690,7 +1691,7 @@ const ACT={
  shUndo(){if(S.sh&&S.sh.strokes.length){S.sh.strokes.pop();shPending();render()}},
  shCancel(){S.sh=null;render()},
  shCommit(){
-  const sh=S.sh,x=sh&&SHD(sh.id);if(!x||x.done||!S.activeId)return;if(isBlocked(x)){S.sh=null;toast('You’ve been restricted from adding to this post.');render();return}
+  const sh=S.sh,x=sh&&SHD(sh.id);if(!x||x.done||!S.activeId)return;if(!shCanContribute(x)){S.sh=null;toast('Only invited participants can add to this post.');render();return}
   let l={id:'ly'+Date.now(),by:ME.h,at:fmt(new Date())};
   if(sh.mode==='draw'){if(!sh.strokes.length)return toast('Draw something first.');l.type='draw';l.strokes=sh.strokes.map(s=>({color:s.color,w:s.w,pts:s.pts.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}))}
   else if(sh.mode==='text'){const t=sh.text.trim();if(!t)return toast('Type your words first.');const q=sh.pos||[50,62];Object.assign(l,{type:'text',text:t,x:+q[0].toFixed(1),y:+q[1].toFixed(1),size:sh.size,color:sh.color})}
@@ -1725,6 +1726,8 @@ const ACT={
   <label class="drop" for="shfile"><div id="shprev" style="width:100%;display:grid;justify-items:center;gap:6px"><div class="ico">${ic('image',30)}</div><b>Choose a photo or video</b></div><input id="shfile" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"></label>
   <div class="field"><label for="sh-title">Title</label><input id="sh-title" maxlength="50"></div>
   <div class="field"><label for="sh-note">What should others add? (optional)</label><input id="sh-note" maxlength="120"></div>
+  <div class="field"><label for="sh-invitation">Who can contribute?</label><select id="sh-invitation"><option value="public">Public invitation — anyone can join</option><option value="private">Private invitation — invited people only</option></select></div>
+  <div class="field"><label for="sh-invited">Invite usernames (comma-separated)</label><input id="sh-invited" maxlength="300" placeholder="@creator1, @creator2"></div>
   <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="createShared">Start the post</button></div>`);
  },
  createShared(){
@@ -1732,7 +1735,8 @@ const ACT={
   if(!S.shUrl){e.textContent='Choose a photo or video first.';return}
   if(title.length<3){e.textContent='Give the post a title.';return}
   const m=S.shType==='video'?{type:'video',src:S.shUrl,vtype:S.shVType}:{type:'image',img:S.shUrl};
-  const x={id:'sh'+Date.now(),title,note,by:ME.h,media:m,layers:[],done:false};
+  const invitation=$('#sh-invitation')?.value||'public',invited=($('#sh-invited')?.value||'').split(',').map(q=>q.trim().replace(/^@/,'').toLowerCase()).filter(Boolean);
+  const x={id:'sh'+Date.now(),title,note,by:ME.h,media:m,layers:[],done:false,invitation,invited};
   S.shared.unshift(x);S.shUrl=null;closeModal();S.callsTab='relays';toast('Post started');go({name:'shared',id:x.id},true);
  },
  actFilter(d){S.actF=d.id;render()},
