@@ -1791,6 +1791,34 @@ const ACT={
     try{localStorage.removeItem(STATE_KEY)}catch(e){}
   }
 };
+/* Startup and local-state persistence guards. */
+let BOOTED=false;
+let LATE=false;
+let SAVE_T=null;
+let WARNED=false;
+const STATE_KEY='vantoqe-state';
+const DB={
+  mode:'',
+  async get(){
+    if(window.storage){
+      try{
+        const r=await window.storage.get(STATE_KEY,false);
+        if(r!==undefined&&r!==null)return typeof r==='string'?r:(r.value??null);
+      }catch(e){}
+    }
+    try{return localStorage.getItem(STATE_KEY)}catch(e){return null}
+  },
+  async set(value){
+    if(window.storage){
+      try{const r=await window.storage.set(STATE_KEY,value,false);if(r){this.mode='storage';return true}}catch(e){}
+    }
+    try{localStorage.setItem(STATE_KEY,value);this.mode='local';return true}catch(e){return false}
+  },
+  async del(){
+    if(window.storage){try{await window.storage.delete(STATE_KEY,false)}catch(e){}}
+    try{localStorage.removeItem(STATE_KEY)}catch(e){}
+  }
+};
 const SEED_SIG=[SESSION_KEYS.join(),S.posts.map(x=>x.id).join(),S.shorts.map(x=>x.id).join(),S.relays.map(x=>x.id).join(),S.projects.map(x=>x.id).join(),S.ents.map(x=>x.id).join(),S.chs.map(x=>x.id).join(),S.opps.map(x=>x.id).join(),S.shared.map(x=>x.id).join()].join('|');
 const jsonRep=function(k,v){const raw=this[k];if(raw instanceof Date)return {$date:raw.getTime()};if(raw instanceof Set)return {$set:[...raw]};return v};
 const jsonRev=(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?(Array.isArray(v.$set)?new Set(v.$set):('$date' in v?new Date(v.$date):v)):v;
