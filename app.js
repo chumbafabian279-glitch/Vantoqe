@@ -776,6 +776,8 @@ function shortSlide(s){
  return '<section class="sv" id="sv-'+s.id+'" data-id="'+s.id+'" data-lp="short" data-copy="'+esc(s.cap)+'"'+(own?' data-lp-own="1"':'')+'><video class="svv filter-'+esc(s.filter||'none')+'" loop muted playsinline preload="metadata"'+(posterOf(s)?' poster="'+posterOf(s)+'"':'')+'>'+srcOf(s)+'</video>'+text+sticker+(s.glitter?'<div class="sv-published-glitter">✦ · ✧ · ✦</div>':'')+(s.cap?'<div class="sv-published-caption">'+esc(s.cap)+'</div>':'')+'<button class="svtap" data-act="svToggle" aria-label="Play or pause"></button><div class="svgrad"></div><div class="svinfo"><div class="row" style="gap:10px"><button class="uchip" data-act="svCreator" data-id="'+esc(c.h)+'">'+avatar(c,28)+'<span><span class="at">@</span>'+esc(c.h)+'</span></button>'+(own?'':'<button class="svfol" data-act="svFollow" data-id="'+esc(c.h)+'">'+(fol?'Following':'Follow')+'</button>')+'</div><p class="svtags">'+s.tags.map(t=>'#'+esc(t)).join('  ')+'</p></div><div class="svacts">'+shortActs(s)+'</div><div class="svbar"><i></i></div></section>';
 }
 function openShorts(startId){
+  const sharedVideos=S.shared.filter(x=>x.media&&x.media.type==='video').map(x=>({id:'shared-'+x.id,sharedId:x.id,sharedSource:true,by:x.by,url:x.media.src,cap:x.title||x.note||'',tags:[],likes:0,cm:(x.cm=x.cm||[]),filter:'none'}));
+  S.shorts=[...S.shorts.filter(x=>!x.sharedSource),...sharedVideos];
   if(!S.shorts.length)return;
   const el=$('#shorts');el.hidden=false;SV.on=true;document.body.style.overflow='hidden';
   el.innerHTML=`<div class="svtop"><button class="ibtn svbtn" data-act="closeShorts" aria-label="Close">${ic('x',24)}</button><b>Shots</b></div><div class="svfeed" id="svfeed">${S.shorts.map(shortSlide).join('')}</div>`;
