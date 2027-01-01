@@ -1861,12 +1861,6 @@ function projectSections(){
   return `${act.length?`<h2 class="sec mt2">Collab projects</h2>${act.map(projectCard).join('')}`:''}${fin.length?`<h2 class="sec mt2">Finished projects</h2>${fin.map(projectCard).join('')}`:''}${cx.length?`<h2 class="sec mt2">Cancelled projects</h2>${cx.map(projectCard).join('')}`:''}`;
 }
 function profileProjects(q){const l=S.projects.filter(x=>(x.by===q.h||x.roles.some(r=>r.by===q.h))&&pVisible('project',x));return l.length?'<h2 class="sec mt2">Collab projects</h2><div class="mt">'+l.map(projectCard).join('')+'</div>':''}
-function profileReposts(q){
- if(!q.me||!cloudUser)return '';
- const ids=[...new Set(communityRows.filter(r=>r.content_type==='project'&&r.action_type==='repost'&&r.user_id===cloudUser.id).map(r=>String(r.content_id)))];
- const items=ids.map(id=>S.projects.find(x=>String(x.id)===id)).filter(x=>x&&pjDone(x)&&!x.cancelled&&pVisible('project',x));
- return items.length?'<h2 class="sec mt2">Reposts</h2><div class="mt">'+items.map(x=>'<p class="sub" style="margin:12px 0 6px">Reposted project</p>'+projectCard(x)).join('')+'</div>':'';
-}
 function vProject(id){
   const x=PJ(id);if(!x)return '';
   const done=pjDone(x),n=pjFilled(x),mine=pjMine(x),isO=isOwner('project',x);
@@ -1989,9 +1983,9 @@ async function loadCommunityInteractions(){
 }
 function communityBar(type,id,title){
  const rows=communityRows.filter(x=>x.content_type===type&&x.content_id===String(id));
- const likes=rows.filter(x=>x.action_type==='like'),comments=rows.filter(x=>x.action_type==='comment'),reposts=rows.filter(x=>x.action_type==='repost');
- const liked=!!cloudUser&&likes.some(x=>x.user_id===cloudUser.id),reposted=!!cloudUser&&reposts.some(x=>x.user_id===cloudUser.id);
- return '<div class="community-actions"><button class="act" data-act="communityLike" data-type="'+type+'" data-id="'+esc(id)+'" aria-pressed="'+liked+'">'+ic('heart',17)+' '+likes.length+'</button><button class="act" data-act="communityComment" data-type="'+type+'" data-id="'+esc(id)+'">'+ic('comment',17)+' '+comments.length+'</button><button class="act" data-act="communityShare" data-title="'+esc(title)+'">'+ic('share',17)+' Share</button><button class="act" data-act="communityRepost" data-type="'+type+'" data-id="'+esc(id)+'" aria-pressed="'+reposted+'">'+ic('repeat',17)+' '+reposts.length+' Repost</button></div><div class="comment-replies">'+commentRepliesHtml(type,String(id))+'</div></div>';
+ const likes=rows.filter(x=>x.action_type==='like'),comments=rows.filter(x=>x.action_type==='comment');
+ const liked=!!cloudUser&&likes.some(x=>x.user_id===cloudUser.id);
+ return '<div class="community-actions"><button class="act" data-act="communityLike" data-type="'+type+'" data-id="'+esc(id)+'" aria-pressed="'+liked+'">'+ic('heart',17)+' '+likes.length+'</button><button class="act" data-act="communityComment" data-type="'+type+'" data-id="'+esc(id)+'">'+ic('comment',17)+' '+comments.length+'</button><button class="act" data-act="communityShare" data-title="'+esc(title)+'">'+ic('share',17)+' Share</button></div><div class="comment-replies">'+commentRepliesHtml(type,String(id))+'</div></div>';
 }
 async function communityToggle(type,id,action){
  if(!cloudUser||!sb){toast('Sign in to react to this.');return}
@@ -2447,7 +2441,7 @@ function vProfile(p){
   <div class="mt">${shown.length?`<div class="grid2">${shown.map(w=>`<button class="work" data-act="viewWork" data-id="${w.id}" data-lp="work" data-copy="${esc((w.title||'')+(w.cap?'. '+w.cap:''))}"${S.activeId&&w.by===ME.h?' data-lp-own="1"':''}><span class="wmd">${media(w)}</span><span>${w.feat?'★ ':''}${esc(w.title||'Untitled')}</span></button>`).join('')}</div>`:`<div class="empty"><div class="ico">${ic('image',30)}</div><h3>${p.me?'Your portfolio starts with one piece.':'Nothing here yet.'}</h3><p>${p.me?'Post your first photograph, painting, or piece of writing. You can feature the best ones.':'Check back soon.'}</p>${p.me?'<button class="btn" data-act="compose">Post your work</button>':''}</div>`}</div>
   ${profileShorts(p)}
   ${profileProjects(p)}
-  ${profileReposts(p)}
+  
   ${profileShared(p)}
   ${profileRelays(p)}
   ${p.me?`<h2 class="sec mt2">Saved</h2><div class="mt">${savedGrid()}</div>
@@ -3180,7 +3174,6 @@ const ACT={
  },
  async like(d){await toggleCloudReaction('post',d.id)},
 async communityLike(d){await communityToggle(d.type,d.id,'like')},
-async communityRepost(d){await communityToggle(d.type,d.id,'repost')},
 communityComment(d){showCommunityComments(d.type,d.id)},
 editCommunityComment(d){
  const row=communityRows.find(x=>String(x.id)===String(d.id)&&x.user_id===cloudUser?.id);if(!row)return;
