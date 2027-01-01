@@ -3526,7 +3526,42 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
  },
  shToggleDone(d){const x=SHD(d.id);if(!x||x.by!==ME.h)return;x.done=!x.done;S.sh=null;toast(x.done?'Marked as finished':'Reopened for edits');render()},
  shDelPost(d){openModal(`<h2>Delete this post?</h2><p class="sub" style="margin-bottom:18px">It disappears for everyone who added to it. This can’t be undone.</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="shDoDelPost" data-id="${esc(d.id)}">Delete</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`)},
- shDoDelPost(d){const x=SHD(d.id);if(x&&x.by===ME.h){S.shared=S.shared.filter(q=>q.id!==d.id);closeModal();toast('Post deleted');S.callsTab='relays';go({name:'calls'})}else closeModal()},
+ async shDoDelPost(d){
+  const x=SHD(d.id);
+  if(!x||x.by!==ME.h){closeModal();toast('Only the creator can delete this shared post.');return}
+  if(x.cloud){
+   if(!cloudUser||!sb){toast('Sign in again to delete this shared post.');return}
+   const button=$('#modal [data-act="shDoDelPost"]');
+   if(button){button.disabled=true;button.textContent='Deleting…'}
+   try{
+    const row=await sb.from('shared_posts').select('id,creator_id,media_path').eq('id',d.id).eq('creator_id',cloudUser.id).maybeSingle();
+    if(row.error)throw row.error;
+    if(!row.data)throw new Error('The shared post was not found or you no longer own it.');
+    const deleted=await sb.from('shared_posts').delete().eq('id',d.id).eq('creator_id',cloudUser.id).select('id').maybeSingle();
+    if(deleted.error)throw deleted.error;
+    if(!deleted.data)throw new Error('The shared post could not be deleted. Check your account permissions and try again.');
+    S.shared=S.shared.filter(q=>String(q.id)!==String(d.id));
+    cloudSharedVideoShorts=cloudSharedVideoShorts.filter(q=>String(q.sharedPostId)!==String(d.id));
+    if(row.data.media_path){
+     const removed=await sb.storage.from('vantoqe-posts').remove([row.data.media_path]);
+     if(removed.error)console.warn('Shared post media cleanup failed',removed.error.message);
+    }
+    closeModal();
+    await loadCloudSharedPosts();
+    if(S.route?.id===d.id){S.stack=[];S.callsTab='relays';S.route={name:'calls'}}
+    render();
+    toast('Shared post deleted');
+   }catch(err){
+    console.error('Shared post deletion failed',err);
+    const button=$('#modal [data-act="shDoDelPost"]');
+    if(button){button.disabled=false;button.textContent='Delete'}
+    toast('Could not delete shared post: '+vantoqeExplainError(err,'Please try again.'));
+   }
+   return;
+  }
+  S.shared=S.shared.filter(q=>q.id!==d.id);
+  closeModal();toast('Shared post deleted');S.callsTab='relays';go({name:'calls'});
+ },
  sharedPostCamera(){
   if(!S.activeId||!cloudUser||!sb){promptJoin('create a shared post');return}
   S.sharedDraft={photo:null,filter:'',flip:false,caption:'',text:[],emojis:[],stream:null,editingId:null};
