@@ -1781,6 +1781,34 @@ const ACT={
   $('#r-kind').value=d.id;$('#blk-words').style.display=d.id==='words'?'':'none';$('#blk-image').style.display=d.id==='image'?'':'none';
   document.querySelectorAll('#modal [data-act=relayKind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===d.id)));
  },
+ pieceNew(){
+  if(!S.activeId||!VANTOQE_SESSION?.user?.id){promptJoin('create a Pass the Piece project');return}
+  openModal(`
+   <div class="piece-create-modal">
+    <span class="mono sub">VANTOQE CREATIVE STUDIO</span>
+    <h2 class="h1">Create a piece</h2>
+    <p class="sub" style="margin-bottom:18px">Start a collaborative work. You can invite contributors and add more formats as the piece develops.</p>
+    <label class="field-label" for="piece-title">Piece title</label>
+    <input id="piece-title" class="field" maxlength="100" placeholder="Give your piece a name">
+    <label class="field-label" for="piece-description">Description</label>
+    <textarea id="piece-description" class="field" rows="3" maxlength="1000" placeholder="What are you creating together?"></textarea>
+    <div class="field-label">Creative formats</div>
+    <div class="row wrap" style="gap:8px;margin:10px 0 16px">
+     <label class="chip"><input type="checkbox" name="piece-format" value="photo" checked> Photography</label>
+     <label class="chip"><input type="checkbox" name="piece-format" value="video"> Video</label>
+     <label class="chip"><input type="checkbox" name="piece-format" value="short"> Shorts</label>
+     <label class="chip"><input type="checkbox" name="piece-format" value="writing"> Writing</label>
+     <label class="chip"><input type="checkbox" name="piece-format" value="illustration"> Illustration</label>
+     <label class="chip"><input type="checkbox" name="piece-format" value="audio"> Audio</label>
+    </div>
+    <label class="field-label" for="piece-new-vis">Who can see this piece?</label>
+    <select id="piece-new-vis" class="field"><option value="private">Private — invited contributors</option><option value="unlisted">Unlisted — people with the link</option><option value="public">Public — everyone</option></select>
+    <label class="field-label" for="piece-new-mode">Contribution mode</label>
+    <select id="piece-new-mode" class="field"><option value="both">Continue or Remix</option><option value="continue">Continue only</option><option value="remix">Remix only</option></select>
+    <p id="piece-create-error" class="sub" style="color:#ff8b8b;min-height:18px"></p>
+    <button class="btn lift block" data-act="pieceCreate">Create Pass the Piece</button>
+   </div>`);
+ },
  startRelay(){ACT.pieceNew()}, 
   async set(v){
     if(window.storage){try{const r=await window.storage.set(STATE_KEY,v,false);if(r){this.mode='storage';return true}}catch(e){}}
