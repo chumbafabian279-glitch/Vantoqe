@@ -1660,7 +1660,7 @@ function relayCard(r){
   return `<div class="card ch community-card"><button class="community-open" data-act="openRelay" data-id="${r.id}" data-lp="piece" data-k="relay" data-copy="${esc(r.title)}"${isOwner('relay',r)?' data-lp-own="1"':''}><span class="cv">${prev}</span><span><span class="row wrap" style="gap:6px">${relayPill(r)}</span><h3>${esc(r.title)}</h3><span class="sub">${r.turns.length} of ${r.max} turns · ${authors(r).slice(0,3).map(x=>'@'+x).join(', ')}</span></span></button>${communityBar('relay',r.id,r.title)}</div>`;
 }
 function vRelays(){
-  return `<button class="btn block lift" type="button" style="background:#E1503A;color:#fff;border-color:#E1503A"><span style="display:inline-flex;align-items:center;gap:9px">${ic('plus',20)}Pass the Piece</span></button><button class="btn ghost block mt" data-act="startShared">${ic('image',20)}Start a Shared Post</button>${sharedSections()}`;
+  return `<button class="btn block lift" data-act="passPieceChoose" style="background:#E9A15D;color:#24170E;border-color:#E9A15D"><span style="display:inline-flex;align-items:center;gap:9px">${ic('plus',20)}Pass the Piece</span></button><button class="btn ghost block mt" data-act="startShared">${ic('image',20)}Start a Shared Post</button>${sharedSections()}`;
 }
 /* shared posts: one post that everyone adds to */
 const SH_COLORS=['#FFFFFF','#2A2142','#E1503A','#F5CB5C','#3E7FD0','#6CC4A1'];
@@ -3337,6 +3337,32 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
  shToggleDone(d){const x=SHD(d.id);if(!x||x.by!==ME.h)return;x.done=!x.done;S.sh=null;toast(x.done?'Marked as finished':'Reopened for edits');render()},
  shDelPost(d){openModal(`<h2>Delete this post?</h2><p class="sub" style="margin-bottom:18px">It disappears for everyone who added to it. This can’t be undone.</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="shDoDelPost" data-id="${esc(d.id)}">Delete</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`)},
  shDoDelPost(d){const x=SHD(d.id);if(x&&x.by===ME.h){S.shared=S.shared.filter(q=>q.id!==d.id);closeModal();toast('Post deleted');S.callsTab='relays';go({name:'calls'})}else closeModal()},
+ passPieceChoose(){
+  S.passPieceChoice=null;
+  openModal(`<div class="piece-create-modal">
+   <span class="mono sub">PASS THE PIECE</span>
+   <h2 class="h1">What would you like to create?</h2>
+   <p class="sub" style="margin-bottom:18px">Choose the type of collaboration you want to start.</p>
+   <div class="gap" style="gap:12px">
+    <button class="btn block ghost" data-act="passPieceType" data-id="post" style="min-height:64px;justify-content:flex-start">${ic('image',21)}<span>Shared Post</span></button>
+    <button class="btn block ghost" data-act="passPieceType" data-id="video" style="min-height:64px;justify-content:flex-start">${ic('play',21)}<span>Shared Video</span></button>
+   </div>
+  </div>`);
+ },
+ passPieceType(d){
+  S.passPieceChoice=d.id==='video'?'video':'post';
+  const video=S.passPieceChoice==='video';
+  openModal(`<div class="piece-create-modal">
+   <span class="mono sub">PASS THE PIECE</span>
+   <h2 class="h1">What would you like to create?</h2>
+   <p class="sub" style="margin-bottom:18px">Choose the type of collaboration you want to start.</p>
+   <div class="gap" style="gap:12px">
+    <button class="btn block ${video?'ghost':'lift'}" data-act="passPieceType" data-id="post" aria-pressed="${!video}" style="min-height:64px;justify-content:flex-start">${ic('image',21)}<span>Shared Post</span></button>
+    <button class="btn block ${video?'lift':'ghost'}" data-act="passPieceType" data-id="video" aria-pressed="${video}" style="min-height:64px;justify-content:flex-start">${ic('play',21)}<span>Shared Video</span></button>
+   </div>
+   <p class="sub mt" style="font-size:13px">${video?'Shared Video includes regular videos and Shorts.':'A post that multiple creators can build together.'}</p>
+  </div>`);
+ },
  startShared(){
   S.shUrl=null;S.shType='';S.shVType='';
   openModal(`<h2>Start a shared post</h2><div class="gap mt">
