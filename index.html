@@ -3341,8 +3341,6 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   S.passPieceChoice=null;
   openModal(`<div class="piece-create-modal">
    <span class="mono sub">PASS THE PIECE</span>
-   <h2 class="h1">What would you like to create?</h2>
-   <p class="sub" style="margin-bottom:18px">Choose the type of collaboration you want to start.</p>
    <div class="gap" style="gap:12px">
     <button class="btn block ghost" data-act="passPieceType" data-id="post" style="min-height:64px;justify-content:flex-start">${ic('image',21)}<span>Shared Post</span></button>
     <button class="btn block ghost" data-act="passPieceType" data-id="video" style="min-height:64px;justify-content:flex-start">${ic('play',21)}<span>Shared Video</span></button>
@@ -3354,13 +3352,10 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   const video=S.passPieceChoice==='video';
   openModal(`<div class="piece-create-modal">
    <span class="mono sub">PASS THE PIECE</span>
-   <h2 class="h1">What would you like to create?</h2>
-   <p class="sub" style="margin-bottom:18px">Choose the type of collaboration you want to start.</p>
    <div class="gap" style="gap:12px">
     <button class="btn block ${video?'ghost':'lift'}" data-act="passPieceType" data-id="post" aria-pressed="${!video}" style="min-height:64px;justify-content:flex-start">${ic('image',21)}<span>Shared Post</span></button>
     <button class="btn block ${video?'lift':'ghost'}" data-act="passPieceType" data-id="video" aria-pressed="${video}" style="min-height:64px;justify-content:flex-start">${ic('play',21)}<span>Shared Video</span></button>
    </div>
-   <p class="sub mt" style="font-size:13px">${video?'Shared Video includes regular videos and Shorts.':'A post that multiple creators can build together.'}</p>
   </div>`);
  },
  startShared(){
