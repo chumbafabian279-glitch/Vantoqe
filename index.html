@@ -947,6 +947,15 @@ body.vq-msg-fullscreen #vq-message-root{height:100%;min-height:0;width:100%;}
 .vq-msg-music-info small{font-size:10px;color:#7a7090;grid-column:2;grid-row:1}
 .vq-msg-music audio{display:none}
 </style>
+<style id="profile-swipe-rails">
+/* Profile content rails: swipe horizontally; no carousel arrows or controls. */
+.profile-swipe-rail{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:14px!important;width:100%!important;max-width:100%!important;overflow-x:auto!important;overflow-y:hidden!important;padding:4px 20px 12px!important;margin-left:-20px!important;margin-right:-20px!important;scrollbar-width:none!important;-webkit-overflow-scrolling:touch!important;scroll-snap-type:x proximity!important;overscroll-behavior-x:contain!important;touch-action:pan-x pan-y!important}
+.profile-swipe-rail::-webkit-scrollbar{display:none!important}
+.profile-swipe-card{box-sizing:border-box!important;flex:0 0 min(78vw,310px)!important;width:min(78vw,310px)!important;min-width:min(78vw,310px)!important;max-width:min(78vw,310px)!important;scroll-snap-align:start!important;min-height:1px!important}
+.profile-swipe-card>.card,.profile-swipe-card>.work{width:100%!important;max-width:100%!important}
+.profile-swipe-card .work .wmd{aspect-ratio:4/5!important}
+@media(min-width:700px){.profile-swipe-card{flex-basis:280px!important;width:280px!important;min-width:280px!important;max-width:280px!important}}
+</style>
 </head>
 <body>
 <div id="app-loader" role="status" aria-label="Loading Vantoqe"><div class="loader-mark"><img id="app-loader-icon" alt="Vantoqe"><span class="loader-orbit" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
@@ -1798,7 +1807,7 @@ function sharedSections(){
   const v=S.shared.filter(x=>pVisible('shared',x)),a=v.filter(x=>!x.done&&!x.cancelled),f=v.filter(x=>x.done&&!x.cancelled),c=v.filter(x=>x.cancelled);
   return `${a.length?`<h2 class="sec mt2">Shared posts</h2>${a.map(sharedCard).join('')}`:''}${f.length?`<h2 class="sec mt2">Finished shared posts</h2>${f.map(sharedCard).join('')}`:''}${c.length?`<h2 class="sec mt2">Cancelled shared posts</h2>${c.map(sharedCard).join('')}`:''}`;
 }
-function profileShared(q){const l=S.shared.filter(x=>shPeople(x).includes(q.h)&&pVisible('shared',x));return l.length?`<h2 class="sec mt2">Shared posts</h2><div class="mt">${l.map(sharedCard).join('')}</div>`:''}
+function profileShared(q){const l=S.shared.filter(x=>shPeople(x).includes(q.h)&&pVisible('shared',x));return l.length?`<h2 class="sec mt2">Shared posts</h2><div class="profile-swipe-rail mt">${l.map(x=>`<div class="profile-swipe-card">${sharedCard(x)}</div>`).join('')}</div>`:''}
 function layerLabel(l){return l.type==='text'?`Text: “${l.text}”`:l.type==='sticker'?`Sticker ${l.emoji}`:l.type==='draw'?'Drawing':`Look: ${l.name}`}
 function shPanel(x,sh){
   if(!sh||!sh.mode)return '';
@@ -1860,7 +1869,7 @@ function projectSections(){
   const v=S.projects.filter(x=>pVisible('project',x)),act=v.filter(x=>!pjDone(x)&&!x.cancelled),fin=v.filter(x=>pjDone(x)&&!x.cancelled),cx=v.filter(x=>x.cancelled);
   return `${act.length?`<h2 class="sec mt2">Collab projects</h2>${act.map(projectCard).join('')}`:''}${fin.length?`<h2 class="sec mt2">Finished projects</h2>${fin.map(projectCard).join('')}`:''}${cx.length?`<h2 class="sec mt2">Cancelled projects</h2>${cx.map(projectCard).join('')}`:''}`;
 }
-function profileProjects(q){const l=S.projects.filter(x=>(x.by===q.h||x.roles.some(r=>r.by===q.h))&&pVisible('project',x));return l.length?'<h2 class="sec mt2">Collab projects</h2><div class="mt">'+l.map(projectCard).join('')+'</div>':''}
+function profileProjects(q){const l=S.projects.filter(x=>(x.by===q.h||x.roles.some(r=>r.by===q.h))&&pVisible('project',x));return l.length?'<h2 class="sec mt2">Collab projects</h2><div class="profile-swipe-rail mt">'+l.map(x=>'<div class="profile-swipe-card">'+projectCard(x)+'</div>').join('')+'</div>':''}
 function vProject(id){
   const x=PJ(id);if(!x)return '';
   const done=pjDone(x),n=pjFilled(x),mine=pjMine(x),isO=isOwner('project',x);
@@ -2438,7 +2447,7 @@ async function stopCloudPresence(){
 }
 
 /* profile / portfolio */
-function savedGrid(){const l=S.posts.filter(x=>S.saved.has(x.id));return l.length?`<div class="grid2">${l.map(w=>`<button class="work" data-act="viewWork" data-id="${w.id}" data-lp="work" data-copy="${esc((w.title||'')+(w.cap?'. '+w.cap:''))}"${S.activeId&&w.by===ME.h?' data-lp-own="1"':''}><span class="wmd">${media(w)}</span><span>${esc(w.title||'Untitled')}</span></button>`).join('')}</div>`:'<p class="sub">Tap the bookmark on any post to keep it here.</p>'}
+function savedGrid(){const l=S.posts.filter(x=>S.saved.has(x.id));return l.length?`<div class="profile-swipe-rail">${l.map(w=>`<div class="profile-swipe-card"><button class="work" data-act="viewWork" data-id="${w.id}" data-lp="work" data-copy="${esc((w.title||'')+(w.cap?'. '+w.cap:''))}"${S.activeId&&w.by===ME.h?' data-lp-own="1"':''}><span class="wmd">${media(w)}</span><span>${esc(w.title||'Untitled')}</span></button></div>`).join('')}</div>`:'<p class="sub">Tap the bookmark on any post to keep it here.</p>'}
 function vProfile(p){
   const works=S.posts.filter(x=>x.by===p.h),cats=[...new Set(works.map(w=>w.cat))];
   const specialtyLabel=(p.sp||[]).filter(Boolean).join(', ');
@@ -2455,14 +2464,14 @@ function vProfile(p){
     :`<button class="btn ${f?'following':''}" data-act="follow" data-id="${p.h}">${f?'Following':(S.followRequestsOut?.has(p.h)?'Requested':'Follow')}</button>${S.invites.some(i=>i.to===p.h)?'<button class="btn ghost" disabled>Request sent</button>':`<button class="btn ghost" data-act="invite" data-id="${p.h}">Collaborate</button>`}<button class="btn ghost" data-act="share" data-id="${p.h}" aria-label="Share portfolio">${ic('share',18)}</button><button class="ibtn profile-more" data-act="profileMenu" data-id="${p.h}" aria-label="More account options" title="More options">${ic('more-vertical',22)}</button>`}</div></div>
   <p class="mono mt2" style="color:var(--coral)">Selected work</p><h2 class="h1" style="margin:4px 0 8px;font-size:40px">Portfolio</h2>
   ${cats.length>1?`<div class="chips mt">${['All',...cats].map(c=>`<button class="chip" data-act="pfCat" data-id="${esc(c)}" aria-pressed="${S.pfCat===c}">${esc(c)}</button>`).join('')}</div>`:''}
-  <div class="mt">${shown.length?`<div class="grid2">${shown.map(w=>`<button class="work" data-act="viewWork" data-id="${w.id}" data-lp="work" data-copy="${esc((w.title||'')+(w.cap?'. '+w.cap:''))}"${S.activeId&&w.by===ME.h?' data-lp-own="1"':''}><span class="wmd">${media(w)}</span><span>${w.feat?'★ ':''}${esc(w.title||'Untitled')}</span></button>`).join('')}</div>`:`<div class="empty"><div class="ico">${ic('image',30)}</div><h3>${p.me?'Your portfolio starts with one piece.':'Nothing here yet.'}</h3><p>${p.me?'Post your first photograph, painting, or piece of writing. You can feature the best ones.':'Check back soon.'}</p>${p.me?'<button class="btn" data-act="compose">Post your work</button>':''}</div>`}</div>
+  <div class="mt">${shown.length?`<div class="profile-swipe-rail">${shown.map(w=>`<div class="profile-swipe-card"><button class="work" data-act="viewWork" data-id="${w.id}" data-lp="work" data-copy="${esc((w.title||'')+(w.cap?'. '+w.cap:''))}"${S.activeId&&w.by===ME.h?' data-lp-own="1"':''}><span class="wmd">${media(w)}</span><span>${w.feat?'★ ':''}${esc(w.title||'Untitled')}</span></button></div>`).join('')}</div>`:`<div class="empty"><div class="ico">${ic('image',30)}</div><h3>${p.me?'Your portfolio starts with one piece.':'Nothing here yet.'}</h3><p>${p.me?'Post your first photograph, painting, or piece of writing. You can feature the best ones.':'Check back soon.'}</p>${p.me?'<button class="btn" data-act="compose">Post your work</button>':''}</div>`}</div>
   ${profileShorts(p)}
   ${profileProjects(p)}
   
   ${profileShared(p)}
   ${profileRelays(p)}
   ${p.me?`<h2 class="sec mt2">Saved</h2><div class="mt">${savedGrid()}</div>
-   <h2 class="sec mt2">Collaborations</h2><div class="mt">${S.collabs.length?S.collabs.map(c=>{const o=person(c.h);return `<div class="card th" style="cursor:default" data-lp="collab" data-id="${c.id||''}" data-lp-del="1"><button class="who" data-act="creator" data-id="${o.h}">${avatar(o,44)}<span class="wt"><b>${esc(o.n)}</b><span class="hd">${esc(c.t)}</span></span></button></div>`}).join(''):'<p class="sub">Accepted collaborations will show here.</p>'}</div>
+   <h2 class="sec mt2">Collaborations</h2><div class="profile-swipe-rail mt">${S.collabs.length?S.collabs.map(c=>{const o=person(c.h);return `<div class="profile-swipe-card"><div class="card th" style="cursor:default" data-lp="collab" data-id="${c.id||''}" data-lp-del="1"><button class="who" data-act="creator" data-id="${o.h}">${avatar(o,44)}<span class="wt"><b>${esc(o.n)}</b><span class="hd">${esc(c.t)}</span></span></button></div></div>`}).join(''):'<p class="sub">Accepted collaborations will show here.</p>'}</div>
    `:''}`;
 }
 
