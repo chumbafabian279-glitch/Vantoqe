@@ -461,15 +461,10 @@ function relayCard(r){
   return `<button class="card ch" data-act="openRelay" data-id="${r.id}"><span class="cv">${prev}</span><span><span class="row wrap" style="gap:6px">${relayPill(r)}</span><h3>${esc(r.title)}</h3><span class="sub">${r.turns.length} of ${r.max} turns · ${authors(r).slice(0,3).map(x=>'@'+x).join(', ')}</span></span></button>`;
 }
 function vRelays(){
- const list=S.pieceProjects||[];
- const cards=list.filter(p=>!p._invited).map(p=>'<article class="card pcard"><span class="pill lav">'+esc((p.formats||[]).join(' · ')||'Creative project')+'</span><h3 class="sec mt">'+esc(p.title)+'</h3><p class="sub">'+esc(p.description||'Collaborative creative work')+'</p><p class="sub">'+esc(p.visibility)+' · '+(p._branches||[]).length+' branches</p><button class="btn sm block mt" data-act="pieceOpen" data-id="'+p.id+'">Open studio</button></article>').join('');
- const invites=list.filter(p=>p._invited).map(p=>'<article class="card pcard"><h3>'+esc(p.title)+'</h3><p class="sub">You have been invited to collaborate.</p><button class="btn sm" data-act="pieceAccept" data-id="'+p._inviteId+'">Accept invitation</button></article>').join('');
- return '<section><div class="card pcard" style="padding:22px;background:linear-gradient(135deg,#17131e,#241832)"><span class="mono sub">VANTOQE CREATIVE STUDIO</span><h2 class="h1">Pass the Piece</h2><p class="sub">Create a shared work with photography, video, Shorts, writing, illustration and audio. Continue the same sequence or branch into a Remix without overwriting the original.</p><button class="btn lift block" data-act="pieceNew">'+ic('plus',18)+'Create a piece</button><button class="btn ghost block mt" data-act="startShared">'+ic('image',18)+'Start a Shared Post</button></div>'+sharedSections()+
- (invites?'<h2 class="sec mt2">Invitations</h2>'+invites:'')+
- (cards?'<h2 class="sec mt2">Your creative projects</h2>'+cards:'')+
- (S.pieceLoading?'<p class="sub mt">Loading your studio…</p>':'')+
- (S.activeId&&!list.length&&!S.pieceLoading?'<div class="empty"><h3>Your studio is ready</h3><p>Start with a creative idea and add formats as the work grows.</p></div>':'')+
- (!S.activeId?'<div class="empty"><h3>Sign in to create and join pieces</h3></div>':'')+'</section>';
+ return '<section class="gap" style="display:flex;flex-direction:column;gap:14px">'+
+  '<button class="btn lift block" data-act="pieceNew" style="min-height:64px;justify-content:flex-start;background:#e9a15d;color:#24170e;border:1px solid #e9a15d;font-size:18px">'+ic('plus',20)+'Pass the Piece</button>'+
+  '<button class="btn ghost block" data-act="startShared" style="min-height:58px;justify-content:flex-start">'+ic('image',18)+'Start a Shared Post</button>'+
+ '</section>';
 }
 /* Pass the Piece v2.0 — Supabase-backed collaborative studio */
 S.pieceProjects=[];S.pieceLoading=false;S.pieceCurrent=null;S.pieceBranch=null;S.pieceVersions=[];
@@ -1782,34 +1777,25 @@ const ACT={
   $('#r-kind').value=d.id;$('#blk-words').style.display=d.id==='words'?'':'none';$('#blk-image').style.display=d.id==='image'?'':'none';
   document.querySelectorAll('#modal [data-act=relayKind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===d.id)));
  },
- pieceNew(){
-  if(!S.activeId||!VANTOQE_SESSION?.user?.id){promptJoin('create a Pass the Piece project');return}
+ pieceNew(d){
+  if(!S.activeId||!VANTOQE_SESSION?.user?.id){promptJoin('start Pass the Piece');return}
+  S.pieceSelectedType=d?.id||null;
+  const selected=S.pieceSelectedType;
   openModal(`
    <div class="piece-create-modal">
     <span class="mono sub">VANTOQE CREATIVE STUDIO</span>
-    <h2 class="h1">Create a piece</h2>
-    <p class="sub" style="margin-bottom:18px">Start a collaborative work. You can invite contributors and add more formats as the piece develops.</p>
-    <label class="field-label" for="piece-title">Piece title</label>
-    <input id="piece-title" class="field" maxlength="100" placeholder="Give your piece a name">
-    <label class="field-label" for="piece-description">Description</label>
-    <textarea id="piece-description" class="field" rows="3" maxlength="1000" placeholder="What are you creating together?"></textarea>
-    <div class="field-label">Creative formats</div>
-    <div class="row wrap" style="gap:8px;margin:10px 0 16px">
-     <label class="chip"><input type="checkbox" name="piece-format" value="photo" checked> Photography</label>
-     <label class="chip"><input type="checkbox" name="piece-format" value="video"> Video</label>
-     <label class="chip"><input type="checkbox" name="piece-format" value="short"> Shorts</label>
-     <label class="chip"><input type="checkbox" name="piece-format" value="writing"> Writing</label>
-     <label class="chip"><input type="checkbox" name="piece-format" value="illustration"> Illustration</label>
-     <label class="chip"><input type="checkbox" name="piece-format" value="audio"> Audio</label>
+    <h2 class="h1">Pass the Piece</h2>
+    <p class="sub" style="margin-bottom:18px">What would you like to create together?</p>
+    <div style="display:flex;flex-direction:column;gap:12px">
+     <button class="btn block ${selected==='post'?'lift':'ghost'}" data-act="pieceTypeSelect" data-id="post" aria-pressed="${selected==='post'}" style="min-height:62px;justify-content:flex-start">${ic('image',20)}<span>Shared Post</span>${selected==='post'?'<span class="mono" style="margin-left:auto">Selected</span>':''}</button>
+     <button class="btn block ${selected==='video'?'lift':'ghost'}" data-act="pieceTypeSelect" data-id="video" aria-pressed="${selected==='video'}" style="min-height:62px;justify-content:flex-start">${ic('play',20)}<span>Shared Video</span>${selected==='video'?'<span class="mono" style="margin-left:auto">Selected</span>':''}</button>
     </div>
-    <label class="field-label" for="piece-new-vis">Who can see this piece?</label>
-    <select id="piece-new-vis" class="field"><option value="private">Private — invited contributors</option><option value="unlisted">Unlisted — people with the link</option><option value="public">Public — everyone</option></select>
-    <label class="field-label" for="piece-new-mode">Contribution mode</label>
-    <select id="piece-new-mode" class="field"><option value="both">Continue or Remix</option><option value="continue">Continue only</option><option value="remix">Remix only</option></select>
-    <p id="piece-create-error" class="sub" style="color:#ff8b8b;min-height:18px"></p>
-    <button class="btn lift block" data-act="pieceCreate">Create Pass the Piece</button>
+    <p class="sub mt" style="font-size:13px">${selected==='video'?'Shared Video supports regular videos and Shorts.':selected==='post'?'A shared post created together by multiple contributors.':'Choose one to continue.'}</p>
    </div>`);
  },
+ pieceTypeSelect(d){
+  ACT.pieceNew(d);
+ },,
  startRelay(){closeModal();ACT.pieceNew()}, 
   async set(v){
     if(window.storage){try{const r=await window.storage.set(STATE_KEY,v,false);if(r){this.mode='storage';return true}}catch(e){}}
