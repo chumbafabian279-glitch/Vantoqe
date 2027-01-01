@@ -50,6 +50,11 @@
     '.vq-msg-action-options{display:flex;flex-direction:column}'+
     '.vq-msg-action-option{min-height:50px;text-align:left;border:0;border-bottom:1px solid #eee8e1;background:transparent;color:#2b2045;font:500 15px sans-serif;padding:12px 8px;cursor:pointer}'+
     '.vq-msg-action-option:active{background:#fce5de}'+
+    '.vq-msg-action-sheet{box-sizing:border-box;max-height:calc(82dvh - env(safe-area-inset-bottom,0));padding-bottom:max(18px,env(safe-area-inset-bottom,0));overscroll-behavior:contain}'+
+    '.vq-msg-action-sheet button{min-width:0;max-width:100%;color:#2b2045}'+
+    '.vq-msg-action-sheet [data-sheet-close]{background:#eee8e1!important;color:#2b2045!important;border:1px solid #c9c0d0!important;border-radius:50%}'+
+    '.vq-msg-action-option{background:transparent;color:#2b2045!important;line-height:1.35;white-space:normal}'+
+    '.vq-msg-story-audience-dialog header button,.vq-msg-story-viewers header button{background:#eee8e1!important;color:#2b2045!important;border:1px solid #c9c0d0!important;border-radius:50%;width:42px;height:42px}'+
     '.vq-msg-action-reactions{display:flex;justify-content:space-around;gap:8px;padding:14px 2px 4px}'+
     '.vq-msg-action-reactions button{width:42px;height:42px;border:0;border-radius:50%;background:#f5eee8;font-size:22px}'+
     '.vq-msg-fullscreen{position:fixed;inset:0;z-index:100001;background:#08070b;display:grid;place-items:center}'+
@@ -337,6 +342,8 @@
   }
   async function showStoryGroup(userId,index=0){
     const group=storyGroups.find(g=>g.user.id===userId);if(!group||!group.stories.length)return;
+    closeActionSheet();
+    document.querySelectorAll('.vq-msg-story-audience-dialog,.vq-msg-story-viewers').forEach(node=>node.remove());
     closeStoryViewer();
     let at=Math.max(0,Math.min(index,group.stories.length-1));
     const viewer=document.createElement('div');viewer.className='vq-msg-story-viewer';storyViewerNode=viewer;
@@ -408,6 +415,7 @@
   function closeActionSheet(){if(activeActionSheet){activeActionSheet.remove();activeActionSheet=null;}}
   function openActionSheet(title,items,footerHtml){
     closeActionSheet();
+    document.querySelectorAll('.vq-msg-story-audience-dialog,.vq-msg-story-viewers').forEach(node=>node.remove());
     const veil=document.createElement('div');veil.className='vq-msg-action-veil';
     veil.innerHTML='<section class="vq-msg-action-sheet" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><header><b>'+esc(title)+'</b><button type="button" data-sheet-close aria-label="Close">×</button></header><div class="vq-msg-action-options">'+items.map((it,i)=>'<button type="button" class="vq-msg-action-option" data-sheet-index="'+i+'">'+esc(it.label)+'</button>').join('')+'</div>'+(footerHtml||'')+'</section>';
     veil.addEventListener('click',e=>{if(e.target===veil||e.target.closest('[data-sheet-close]'))closeActionSheet();});
