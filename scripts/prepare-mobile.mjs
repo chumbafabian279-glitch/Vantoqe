@@ -4,17 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const webDir = path.join(root, 'www');
-const required = [
-  'index.html',
-  'styles.css',
-  'desktop.css',
-  'app.js',
-  'media.js',
-  'messaging.js',
-  'site.webmanifest',
-  'favicon.svg',
-  'assets'
-];
+const required = ['index.html', 'styles.css', 'app.js', 'media.js', 'assets'];
 
 for (const item of required) {
   try {
@@ -31,4 +21,4 @@ for (const item of required) {
   await cp(path.join(root, item), path.join(webDir, item), { recursive: true });
 }
 
-console.log('Current Vantoqe web app copied into www/ for Capacitor.');
+console.log('Vantoqe web files copied into www/ for Capacitor.');

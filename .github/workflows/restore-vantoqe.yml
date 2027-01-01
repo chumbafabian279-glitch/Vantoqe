@@ -1,0 +1,71 @@
+
+name: Restore Vantoqe source files
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract source archive
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import shutil
+
+          candidates = [
+              "vantoqe-missing-files-for-github.zip",
+              "vantoqe-required-missing-files.zip",
+              "vantoqe-prototype-source (1).zip",
+              "vantoqe-prototype-source.zip",
+              "vantoqe_complete_source.zip"
+          ]
+
+          archive = next(
+              (Path(p) for p in candidates if Path(p).is_file()),
+              None
+          )
+
+          if archive is None:
+              raise SystemExit("Source ZIP not found.")
+
+          with ZipFile(archive) as z:
+              for name in z.namelist():
+                  if name.endswith("/"):
+                      continue
+
+                  parts = Path(name).parts
+                  if not parts or ".." in parts:
+                      raise SystemExit("Unsafe archive path.")
+
+                  target = Path(*parts)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+
+                  with z.open(name) as src:
+                      with target.open("wb") as dst:
+                          shutil.copyfileobj(src, dst)
+
+          if not Path("media.js").is_file():
+              raise SystemExit("media.js is missing.")
+
+          if not Path("assets").is_dir():
+              raise SystemExit("assets folder is missing.")
+          PY
+
+      - name: Commit restored source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || (
+            git commit -m "Restore Vantoqe source files"
+            git push
+          )
