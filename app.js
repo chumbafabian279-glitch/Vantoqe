@@ -611,7 +611,7 @@ function vShared(id){
   <div class="row wrap" style="gap:8px"><span class="mono sub">Started by</span>${uChip(x.by)}</div>
   <div class="sstage${edit?' editing':''}" data-id="${x.id}">${shCanContribute(x)?`<button class="sh-join-btn" data-act="shMode" data-id="${x.id}" data-m="filter" aria-label="Add your contribution" title="Add your contribution"><span>＋</span></button>`:''}<div class="shbase" style="${shFilter(x)?`filter:${shFilter(x)}`:''}">${shMedia(x.media)}</div><svg class="sov" viewBox="0 0 100 125" preserveAspectRatio="none" aria-hidden="true">${x.layers.map(shLayerSVG).join('')}<g id="shpend"></g></svg></div>
   ${x.media.type==='video'?`<button class="btn ghost sm mt" data-act="shPlay">${ic('play',16)}Play or pause</button>`:''}
-  ${x.done?'':isBlocked(x)?`<div class="banner mt">${ic('x',20)}The person who started this post has restricted you from adding.</div>`:`<div class="seg mt" role="group" aria-label="Add to this post">${tools.map(t=>`<button data-act="shMode" data-id="${x.id}" data-m="${t[0]}" aria-pressed="${!!sh&&sh.mode===t[0]}">${t[1]}</button>`).join('')}</div>`}
+  ${!x.done&&S.activeId&&!shCanContribute(x)?`<div class="banner mt">You can like, react, comment and share, but only invited participants can add to this post.</div>`:x.done?'':`<div class="seg mt" role="group" aria-label="Add to this post">${tools.map(t=>`<button data-act="shMode" data-id="${x.id}" data-m="${t[0]}" aria-pressed="${!!sh&&sh.mode===t[0]}">${t[1]}</button>`).join('')}</div>`}
   ${shPanel(x,sh)}
   <h2 class="sec mt2">Additions</h2>
   <div class="mt">${layers||'<p class="sub">Nothing added yet.</p>'}</div>
