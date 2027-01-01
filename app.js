@@ -586,7 +586,7 @@ function sharedSections(){
   const a=S.shared.filter(x=>!x.done),f=S.shared.filter(x=>x.done);
   return `${a.length?`<h2 class="sec mt2">Shared posts</h2>${a.map(sharedCard).join('')}`:''}${f.length?`<h2 class="sec mt2">Finished shared posts</h2>${f.map(sharedCard).join('')}`:''}`;
 }
-function profileShared(q){const l=S.shared.filter(x=>shPeople(x).includes(q.h));return l.length?`<h2 class="sec mt2">Shared posts</h2><div class="mt">${l.map(sharedCard).join('')}</div>`:''}
+function profileShared(q){const l=S.shared.filter(x=>shPeople(x).includes(q.h));return l.length?'<h2 class="sec mt2">Shared posts</h2><div class="mt" style="display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;padding:2px 2px 10px;scrollbar-width:none;touch-action:pan-x">'+l.map(x=>'<div style="flex:0 0 78%;width:78%;min-width:0;scroll-snap-align:start"><div style="width:100%">'+sharedCard(x)+'</div></div>').join('')+'</div>':''}
 function layerLabel(l){return l.type==='text'?`Text: “${l.text}”`:l.type==='sticker'?`Sticker ${l.emoji}`:l.type==='draw'?'Drawing':`Look: ${l.name}`}
 function shPanel(x,sh){
   if(!sh||!sh.mode)return '';
