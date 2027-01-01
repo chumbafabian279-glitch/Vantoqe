@@ -618,7 +618,7 @@ function vShared(id){
   <h2 class="sec mt2">Credits</h2>
   <div class="row wrap mt" style="gap:8px">${shPeople(x).map(q=>uChip(q)).join('')}</div>
   ${modPanel('shared',x)}
-  <button class="btn ghost block mt" data-act="shShare" data-id="${x.id}">${ic('share',18)}Share this post</button>`;
+  <div class="row wrap mt" style="gap:10px"><button class="btn ghost" data-act="sharedComments" data-id="${x.id}">${ic('comment',18)}Comment${x.cm?.length?` · ${x.cm.length}`:''}</button><button class="btn ghost" data-act="shShare" data-id="${x.id}">${ic('share',18)}Share</button></div>`;
 }
 /* collab projects */
 const ROLES={Photographer:{type:'image',icon:'camera',credit:'Photography',hint:'Add a photograph that fits the idea.'},Illustrator:{type:'image',icon:'pencil',credit:'Illustration',hint:'Add an illustration or drawing.'},Writer:{type:'text',icon:'book',credit:'Words',hint:'Write a short piece to go with it.'},Musician:{type:'audio',icon:'music',credit:'Music',hint:'Add an original soundtrack.'},Designer:{type:'image',icon:'shapes',credit:'Design',hint:'Add a design: a poster, pattern or lettering.'}};
@@ -823,6 +823,13 @@ function shortCommentsModal(id){
   openModal(`<div class="comment-head"><h2>Comments</h2><span class="mono sub">${s.cm.length}</span></div>
   <div class="comment-list" id="comment-list">${commentsMarkup(s.cm,id,'short')}</div>
   <div class="comment-compose">${S.activeId?`<div class="inline"><input id="sc-text" data-enter="addShortComment" data-id="${id}" placeholder="Add a comment…" aria-label="Add a comment" maxlength="240"><button class="btn sm" data-act="addShortComment" data-id="${id}">Post</button></div>`:'<button class="btn ghost block" data-act="addShortComment">Sign in to comment</button>'}</div>`);
+  $('#modal').classList.add('comments-mode');
+}
+function sharedCommentsModal(id){
+  const x=SHD(id);if(!x)return;x.cm=x.cm||[];
+  openModal(`<div class="comment-head"><h2>Comments</h2><span class="mono sub">${x.cm.length}</span></div>
+  <div class="comment-list" id="comment-list">${commentsMarkup(x.cm,id,'post')}</div>
+  <div class="comment-compose">${S.activeId?`<div class="inline"><input id="shc-text" data-enter="addSharedComment" data-id="${id}" placeholder="Add a comment…" aria-label="Add a comment" maxlength="240"><button class="btn sm" data-act="addSharedComment" data-id="${id}">Post</button></div>`:'<button class="btn ghost block" data-act="addSharedComment">Sign in to comment</button>'}</div>`);
   $('#modal').classList.add('comments-mode');
 }
 function relayTeaser(){
@@ -1672,6 +1679,8 @@ const ACT={
  doReset(){BOOTED=false;DB.del().finally(()=>location.reload())},
  openShared(d){go({name:'shared',id:d.id},true)},
  shPlay(){const v=$('.sstage video');if(v){if(v.paused){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}else v.pause()}},
+ sharedComments(d){sharedCommentsModal(d.id)},
+ addSharedComment(d){const i=$('#shc-text'),t=i?i.value.trim():'';if(!t)return toast('Write a comment first.');const x=SHD(d.id);if(!x)return;x.cm=x.cm||[];x.cm.push({id:'shc'+Date.now()+Math.random().toString(36).slice(2,5),h:ME.h,t});if(x.by!==ME.h)notifyAcct(x.by,`${ME.n} commented on “${x.title}”.`);sharedCommentsModal(d.id);const list=$('#comment-list');if(list)list.scrollTop=list.scrollHeight;},
  shShare(d){
   const url='https://vantoqe.app/shared/'+d.id;
   if(navigator.share){navigator.share({title:'Vantoqe',url}).catch(()=>{});return}
