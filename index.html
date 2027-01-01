@@ -948,30 +948,45 @@ body.vq-msg-fullscreen #vq-message-root{height:100%;min-height:0;width:100%;}
 .vq-msg-music audio{display:none}
 </style>
 <style id="profile-swipe-rails">
-/* Native horizontal rails for portfolio, saved, shared and collaboration cards. */
+/* Native two-axis touch scrolling: horizontal within each profile collection, vertical on the page. */
 .profile-swipe-rail{
-  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
-  align-items:stretch!important;justify-content:flex-start!important;
-  gap:14px!important;width:calc(100% + 40px)!important;max-width:none!important;
-  overflow-x:auto!important;overflow-y:hidden!important;
-  padding:4px 20px 14px!important;margin-left:-20px!important;margin-right:-20px!important;
-  scrollbar-width:none!important;-webkit-overflow-scrolling:touch!important;
-  scroll-snap-type:x mandatory!important;overscroll-behavior-x:contain!important;
-  touch-action:pan-y!important;direction:ltr!important;position:relative!important;
+  display:flex!important;
+  flex-direction:row!important;
+  flex-wrap:nowrap!important;
+  align-items:stretch!important;
+  justify-content:flex-start!important;
+  gap:14px!important;
+  width:calc(100% + 40px)!important;
+  max-width:none!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  padding:4px 20px 14px!important;
+  margin-left:-20px!important;
+  margin-right:-20px!important;
+  scrollbar-width:none!important;
+  -webkit-overflow-scrolling:touch!important;
+  scroll-snap-type:x mandatory!important;
+  overscroll-behavior-x:contain!important;
+  touch-action:pan-x pan-y!important;
+  direction:ltr!important;
+  position:relative!important;
 }
 .profile-swipe-rail::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
 .profile-swipe-rail>.profile-swipe-card{
-  box-sizing:border-box!important;display:block!important;
-  flex:0 0 min(78vw,310px)!important;width:min(78vw,310px)!important;
-  min-width:min(78vw,310px)!important;max-width:min(78vw,310px)!important;
-  min-height:1px!important;scroll-snap-align:start!important;
+  box-sizing:border-box!important;
+  display:block!important;
+  flex:0 0 min(78vw,310px)!important;
+  width:min(78vw,310px)!important;
+  min-width:min(78vw,310px)!important;
+  max-width:min(78vw,310px)!important;
+  min-height:1px!important;
+  scroll-snap-align:start!important;
 }
-.profile-swipe-card>.card,.profile-swipe-card>.work,.profile-swipe-card>button.work{
-  width:100%!important;max-width:100%!important
-}
+.profile-swipe-card>.card,.profile-swipe-card>.work,.profile-swipe-card>button.work{width:100%!important;max-width:100%!important}
 .profile-swipe-card .work .wmd{aspect-ratio:4/5!important}
-.profile-swipe-rail.is-dragging{scroll-snap-type:none!important;cursor:grabbing!important;user-select:none!important}
-@media(min-width:700px){.profile-swipe-rail>.profile-swipe-card{flex-basis:280px!important;width:280px!important;min-width:280px!important;max-width:280px!important}}
+@media(min-width:700px){
+  .profile-swipe-rail>.profile-swipe-card{flex-basis:280px!important;width:280px!important;min-width:280px!important;max-width:280px!important}
+}
 </style>
 </head>
 <body>
@@ -2492,38 +2507,7 @@ function vProfile(p){
    `:''}`;
 }
 
-/* Reliable horizontal swipe handling for profile collection rails.
-   Horizontal finger movement scrolls the rail; vertical movement remains page scroll. */
-(function installProfileRailSwipe(){
- if(window.__vantoqeProfileRailSwipeInstalled)return;
- window.__vantoqeProfileRailSwipeInstalled=true;
- let gesture=null;
- const getRail=e=>e.target?.closest?.('.profile-swipe-rail');
- document.addEventListener('touchstart',e=>{
-   const rail=getRail(e);if(!rail||e.touches.length!==1)return;
-   const t=e.touches[0];
-   gesture={rail,x:t.clientX,y:t.clientY,left:rail.scrollLeft,axis:null};
- },{passive:true,capture:true});
- document.addEventListener('touchmove',e=>{
-   if(!gesture||e.touches.length!==1)return;
-   const t=e.touches[0],dx=t.clientX-gesture.x,dy=t.clientY-gesture.y;
-   if(!gesture.axis){
-     if(Math.abs(dx)<7&&Math.abs(dy)<7)return;
-     gesture.axis=Math.abs(dx)>Math.abs(dy)*1.12?'x':'y';
-     if(gesture.axis==='x')gesture.rail.classList.add('is-dragging');
-   }
-   if(gesture.axis==='x'){
-     e.preventDefault();
-     gesture.rail.scrollLeft=gesture.left-dx;
-   }
- },{passive:false,capture:true});
- const finish=()=>{
-   if(gesture?.rail)gesture.rail.classList.remove('is-dragging');
-   gesture=null;
- };
- document.addEventListener('touchend',finish,{passive:true,capture:true});
- document.addEventListener('touchcancel',finish,{passive:true,capture:true});
-})();
+/* Profile rails use native horizontal touch scrolling. */
 /* modals */
 const commentLikeState=window.__vantoqeCommentLikes||(window.__vantoqeCommentLikes={});
 const commentReplyCache=window.__vantoqeCommentReplies||(window.__vantoqeCommentReplies={});
