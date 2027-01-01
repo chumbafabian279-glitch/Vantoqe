@@ -804,6 +804,33 @@ body.vq-msg-fullscreen #vq-message-root{height:100%;min-height:0;width:100%;}
 
 .vq-live-join-notice{position:absolute;left:14px;bottom:14px;z-index:5;max-width:min(72vw,280px);padding:9px 13px;border:1px solid rgba(255,255,255,.16);border-radius:22px;background:rgba(20,20,20,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;font-size:12px;font-weight:650;line-height:1.2;box-shadow:0 3px 14px rgba(0,0,0,.28);pointer-events:none;animation:vqLiveJoinFloat 3.4s ease-out forwards;will-change:transform,opacity}
 @keyframes vqLiveJoinFloat{0%{opacity:0;transform:translateY(13px)}12%{opacity:1;transform:translateY(0)}68%{opacity:1;transform:translateY(-7px)}100%{opacity:0;transform:translateY(-34px)}}
+
+/* Pass the Piece — Shared Post creation */
+#modal.shared-camera-mode{position:fixed;inset:0;z-index:1000;background:#080808}
+#modal.shared-camera-mode .scrim{display:none}
+#modal.shared-camera-mode .sheet{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border-radius:0;padding:0;background:#080808;color:#fff;overflow:auto}
+#modal.shared-camera-mode .ibtn.x{z-index:20;top:calc(env(safe-area-inset-top) + 12px);right:16px;color:#fff;background:#222}
+.sp-screen{min-height:100dvh;background:#080808;color:#fff;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 18px);gap:16px}
+.sp-top{display:flex;align-items:center;justify-content:space-between;min-height:42px}
+.sp-stage{position:relative;flex:1;min-height:300px;display:grid;place-items:center;overflow:hidden;border-radius:20px;background:#171717}
+.sp-stage video,.sp-stage img{width:100%;height:100%;max-height:70dvh;object-fit:contain}
+.sp-controls{display:flex;align-items:center;justify-content:space-around;gap:12px}
+.sp-round{width:52px;height:52px;border:1px solid #777;border-radius:50%;display:grid;place-items:center;background:#242424;color:#fff}
+.sp-shutter{width:76px;height:76px;border:5px solid #fff;border-radius:50%;display:grid;place-items:center}
+.sp-shutter:after{content:"";width:58px;height:58px;border-radius:50%;background:#fff}
+.sp-action{padding:12px 16px;border-radius:999px;background:#262626;color:#fff;border:1px solid #555}
+.sp-primary{background:#E9A15D;color:#24170E;border:0;font-weight:700}
+.sp-editor-stage{position:relative;flex:1;min-height:260px;display:grid;place-items:center;overflow:hidden}
+.sp-editor-stage img{max-width:100%;max-height:58dvh;object-fit:contain;transition:filter .15s}
+.sp-editor-tools{display:flex;gap:8px;overflow:auto;padding:6px 0}
+.sp-chip{white-space:nowrap;border:1px solid #666;border-radius:999px;padding:9px 13px;color:#fff}
+.sp-chip[aria-pressed=true]{background:#E9A15D;color:#24170E;border-color:#E9A15D}
+.sp-field{width:100%;background:#202020;color:white;border:1px solid #555;border-radius:12px;padding:13px}
+.sp-emoji{font-size:25px;padding:5px}
+.sp-user{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #444}
+.sp-user small{color:#bbb}
+@media(min-width:700px){#modal.shared-camera-mode .sheet{max-width:none}}
+
 </style>
 
 
@@ -2940,6 +2967,27 @@ async function vantoqeAuthErrorMessage(invokeError,data,action){
  if(message&&message.length<100&&!/\\b(?:http|error code|status code|2xx|4xx|5xx)\\b/i.test(message))return message;
  return action==='signup'?'Account creation could not be completed. Please try again.':'Login could not be completed. Please try again.';
 }
+let sharedPostCameraStream=null,sharedPostSearchTimer=null,sharedPostSelectedCreators=[];
+async function startSharedPostCamera(facing='environment'){
+ stopSharedPostCamera();const v=$('#sp-camera'),err=$('#sp-camera-error');if(!v)return;
+ try{sharedPostCameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080}},audio:false});v.srcObject=sharedPostCameraStream;S.sharedDraft.facing=facing;if(err)err.textContent=''}
+ catch(e){if(err)err.textContent='Camera access is unavailable. You can still upload a photo below.'}
+}
+function stopSharedPostCamera(){if(sharedPostCameraStream){sharedPostCameraStream.getTracks().forEach(t=>t.stop());sharedPostCameraStream=null}const v=$('#sp-camera');if(v)v.srcObject=null}
+function sharedPostEditor(){const d=S.sharedDraft;if(!d?.photo)return;openModal('<div class="sp-screen"><div class="sp-top"><b>EDIT PHOTO</b><button class="sp-action" data-act="sharedPostClose">Close</button></div><div class="sp-editor-stage"><img id="sp-edit-image" src="'+d.photo+'" style="filter:'+(SH_FILTERS[d.filter]||'none')+';transform:'+(d.flip?'scaleX(-1)':'none')+'"><div id="sp-edit-layers" style="position:absolute;inset:auto 8px 24px;text-align:center;font-size:25px;color:white;text-shadow:0 2px 6px #000">'+d.text.map(esc).join(' ')+' '+d.emojis.join(' ')+'</div></div><div><small>FILTERS</small><div class="sp-editor-tools">'+Object.keys(SH_FILTERS).map(k=>'<button class="sp-chip" data-act="sharedPostFilter" data-id="'+k+'" aria-pressed="'+(d.filter===k)+'">'+k+'</button>').join('')+'</div></div><div class="sp-editor-tools"><button class="sp-chip" data-act="sharedPostFlipPhoto">⇋ Flip photo</button></div><div style="display:flex;gap:8px"><input id="sp-overlay-text" class="sp-field" maxlength="70" placeholder="Add text to photo"><button class="sp-action" data-act="sharedPostAddText">Add</button></div><div class="sp-editor-tools">'+['✨','❤️','🔥','🌿','⭐','👏','🌍','🎨'].map(e=>'<button class="sp-emoji" data-act="sharedPostAddEmoji" data-id="'+e+'">'+e+'</button>').join('')+'</div><button class="sp-action sp-primary" style="width:100%" data-act="sharedPostContinue">Continue</button></div>');$('#modal').classList.add('shared-camera-mode')}
+function renderSharedPostEditorLayers(){const el=$('#sp-edit-layers');if(el)el.textContent=[...S.sharedDraft.text,...S.sharedDraft.emojis].join(' ')}
+function sharedPostCaptionScreen(){const d=S.sharedDraft;openModal('<div class="sp-screen"><div class="sp-top"><b>SHARED POST</b><button class="sp-action" data-act="sharedPostClose">Close</button></div><div class="sp-editor-stage"><img src="'+d.photo+'" style="max-width:100%;max-height:55dvh;object-fit:contain"></div><label for="sp-caption">Caption</label><textarea id="sp-caption" class="sp-field" rows="4" maxlength="2000" placeholder="Write a caption for your shared post..."></textarea><button class="sp-action sp-primary" style="width:100%" data-act="sharedPostPublish">Continue to invite creators</button></div>');$('#modal').classList.add('shared-camera-mode')}
+async function publishSharedPostAndInvite(){
+ if(!cloudUser||!sb)return promptJoin('publish a shared post');const d=S.sharedDraft,caption=$('#sp-caption')?.value.trim()||'',b=$('#modal [data-act="sharedPostPublish"]');if(!d?.photo)return toast('Choose a photo first.');if(b){b.disabled=true;b.textContent='Uploading photo…'}
+ try{const media=await uploadDataUrlToBucket('vantoqe-posts',d.photo,'jpg','image/jpeg');const title=caption.slice(0,50)||'Shared photo';const ins=await sb.from('shared_posts').insert({creator_id:cloudUser.id,title,note:'',caption,media_type:'image',media_path:media.path,visibility:'public'}).select('id').single();if(ins.error)throw ins.error;d.postId=ins.data.id;d.caption=caption;await sharedPostInviteScreen()}
+ catch(e){if(b){b.disabled=false;b.textContent='Continue to invite creators'}const er=$('#sp-publish-error');if(er)er.textContent=vantoqeExplainError(e,'Could not create the shared post.');else toast(vantoqeExplainError(e,'Could not create the shared post.'))}
+}
+async function sharedPostInviteScreen(){const d=S.sharedDraft;sharedPostSelectedCreators=[];openModal('<div class="sp-screen"><div class="sp-top"><b>INVITE COLLABORATORS</b><button class="sp-action" data-act="sharedPostClose">Close</button></div><p style="color:#ccc">Search for Vantoqe creators and select everyone you want to invite.</p><input id="sp-creator-search" class="sp-field" placeholder="Search usernames or names"><div id="sp-creator-results" style="overflow:auto;max-height:48dvh"></div><p id="sp-invite-error" style="color:#ffb3a8"></p><button class="sp-action sp-primary" style="width:100%" data-act="sharedPostSendInvites">Send invitations</button><button class="sp-action" style="width:100%" data-act="sharedPostFinish">Finish without inviting</button></div>');$('#modal').classList.add('shared-camera-mode');$('#sp-creator-search').addEventListener('input',()=>{clearTimeout(sharedPostSearchTimer);sharedPostSearchTimer=setTimeout(searchSharedPostCreators,220)})}
+async function searchSharedPostCreators(){const q=$('#sp-creator-search')?.value.trim()||'',el=$('#sp-creator-results');if(!el)return;if(q.length<2){el.innerHTML='<p style="color:#aaa;padding:14px">Type at least two characters to search.</p>';return}const r=await sb.from('profiles').select('id,username,display_name').or('username.ilike.%'+q+'%,display_name.ilike.%'+q+'%').limit(20);if(r.error){el.textContent='Could not search creators right now.';return}el.innerHTML=(r.data||[]).filter(p=>p.id!==cloudUser.id).map(p=>'<label class="sp-user"><span><b>@'+esc(p.username)+'</b><br><small>'+esc(p.display_name||'Vantoqe creator')+'</small></span><input type="checkbox" data-sp-user="'+p.id+'" '+(sharedPostSelectedCreators.includes(p.id)?'checked':'')+'></label>').join('')||'<p style="padding:14px;color:#aaa">No creators found.</p>';el.querySelectorAll('[data-sp-user]').forEach(x=>x.addEventListener('change',()=>{toggleSharedPostInvite(x.dataset.spUser);x.checked=sharedPostSelectedCreators.includes(x.dataset.spUser)}))}
+function toggleSharedPostInvite(id){if(sharedPostSelectedCreators.includes(id))sharedPostSelectedCreators=sharedPostSelectedCreators.filter(x=>x!==id);else sharedPostSelectedCreators.push(id)}
+async function sendSharedPostInvites(){const id=S.sharedDraft?.postId;if(!id)return;const err=$('#sp-invite-error');if(!sharedPostSelectedCreators.length){if(err)err.textContent='Select at least one creator, or finish without inviting.';return}const rows=sharedPostSelectedCreators.map(user_id=>({shared_post_id:id,user_id,invited_by:cloudUser.id}));const r=await sb.from('shared_post_collaborators').insert(rows);if(r.error){if(err)err.textContent=vantoqeExplainError(r.error,'Could not send invitations.');return}toast('Invitations sent');finishSharedPost()}
+async function respondSharedPostInvite(id,status){if(!['accepted','declined'].includes(status))return;const r=await sb.from('shared_post_collaborators').update({status,responded_at:new Date().toISOString()}).eq('id',id).eq('user_id',cloudUser.id);if(r.error)toast(vantoqeExplainError(r.error,'Could not update invitation.'));else toast(status==='accepted'?'Invitation accepted':'Invitation declined')}
+async function finishSharedPost(){const id=S.sharedDraft?.postId;stopSharedPostCamera();closeModal();S.sharedDraft=null;if(id){const r=await sb.from('shared_posts').select('id,title,caption,media_path,creator_id,created_at').eq('id',id).maybeSingle();if(r.data){const url=sb.storage.from('vantoqe-posts').getPublicUrl(r.data.media_path).data.publicUrl;S.shared.unshift({id:r.data.id,title:r.data.title,by:ME.h,note:r.data.caption||'',media:{type:'image',img:url},layers:[],done:false,cloud:true})}}toast('Shared post created');render()}
 const ACT={
  messageSettingsOpen(){go({name:'message-settings'},true)},
  profileMenu(d){
@@ -3337,6 +3385,28 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
  shToggleDone(d){const x=SHD(d.id);if(!x||x.by!==ME.h)return;x.done=!x.done;S.sh=null;toast(x.done?'Marked as finished':'Reopened for edits');render()},
  shDelPost(d){openModal(`<h2>Delete this post?</h2><p class="sub" style="margin-bottom:18px">It disappears for everyone who added to it. This can’t be undone.</p><div class="gap" style="gap:10px"><button class="btn block lift" data-act="shDoDelPost" data-id="${esc(d.id)}">Delete</button><button class="btn ghost block" data-act="closeModal">Cancel</button></div>`)},
  shDoDelPost(d){const x=SHD(d.id);if(x&&x.by===ME.h){S.shared=S.shared.filter(q=>q.id!==d.id);closeModal();toast('Post deleted');S.callsTab='relays';go({name:'calls'})}else closeModal()},
+ sharedPostCamera(){
+  if(!S.activeId||!cloudUser||!sb){promptJoin('create a shared post');return}
+  S.sharedDraft={photo:null,filter:'',flip:false,caption:'',text:[],emojis:[],stream:null,editingId:null};
+  openModal('<div class="sp-screen"><div class="sp-top"><b>SHARED POST · CAMERA</b><button class="sp-action" data-act="sharedPostClose">Close</button></div><div class="sp-stage"><video id="sp-camera" autoplay playsinline muted></video><div id="sp-camera-error" style="position:absolute;padding:20px;text-align:center;color:#ddd"></div></div><div class="sp-controls"><label class="sp-action" for="sp-upload">↥ Upload photo<input id="sp-upload" type="file" accept="image/jpeg,image/png,image/webp" hidden></label><button class="sp-round" data-act="sharedPostFlip" aria-label="Switch camera">↻</button><button class="sp-shutter" data-act="sharedPostCapture" aria-label="Take photo"></button></div><p style="text-align:center;color:#bbb;font-size:13px">Photo only · Switch between front and rear camera</p></div>');
+  $('#modal').classList.add('shared-camera-mode');startSharedPostCamera('environment');
+ },
+ sharedPostClose(){stopSharedPostCamera();closeModal();},
+ sharedPostFlip(){const d=S.sharedDraft;if(!d)return;d.facing=d.facing==='user'?'environment':'user';startSharedPostCamera(d.facing);},
+ sharedPostCapture(){const v=$('#sp-camera'),d=S.sharedDraft;if(!v||!d||!v.videoWidth)return toast('Camera is not ready yet.');const cv=document.createElement('canvas');cv.width=v.videoWidth;cv.height=v.videoHeight;cv.getContext('2d').drawImage(v,0,0);d.photo=cv.toDataURL('image/jpeg',.9);stopSharedPostCamera();sharedPostEditor();},
+ sharedPostEditorOpen(){sharedPostEditor()},
+ sharedPostFilter(d){if(!S.sharedDraft)return;S.sharedDraft.filter=d.id;document.querySelectorAll('[data-act="sharedPostFilter"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===d.id)));const im=$('#sp-edit-image');if(im)im.style.filter=SH_FILTERS[d.id]||'none'},
+ sharedPostFlipPhoto(){if(!S.sharedDraft)return;S.sharedDraft.flip=!S.sharedDraft.flip;const im=$('#sp-edit-image');if(im)im.style.transform=S.sharedDraft.flip?'scaleX(-1)':'none';},
+ sharedPostAddText(){const t=$('#sp-overlay-text')?.value.trim();if(!t)return toast('Enter text first.');S.sharedDraft.text.push(t);$('#sp-overlay-text').value='';renderSharedPostEditorLayers();},
+ sharedPostAddEmoji(d){S.sharedDraft.emojis.push(d.id);renderSharedPostEditorLayers();},
+ sharedPostContinue(){if(!S.sharedDraft?.photo)return toast('Choose a photo first.');const d=S.sharedDraft;const canvas=document.createElement('canvas'),im=new Image();im.onload=()=>{canvas.width=im.naturalWidth;canvas.height=im.naturalHeight;const x=canvas.getContext('2d');if(d.flip){x.translate(canvas.width,0);x.scale(-1,1)}x.filter=SH_FILTERS[d.filter]||'none';x.drawImage(im,0,0,canvas.width,canvas.height);x.filter='none';let y=canvas.height*.78;d.text.forEach(t=>{x.font='bold '+Math.max(24,canvas.width*.055)+'px sans-serif';x.textAlign='center';x.lineWidth=4;x.strokeStyle='rgba(0,0,0,.55)';x.fillStyle='white';x.strokeText(t,canvas.width/2,y);x.fillText(t,canvas.width/2,y);y-=Math.max(35,canvas.height*.07)});d.emojis.forEach(e=>{x.font=Math.max(35,canvas.width*.09)+'px sans-serif';x.textAlign='center';x.fillText(e,canvas.width/2,y);y-=canvas.height*.08});d.photo=canvas.toDataURL('image/jpeg',.9);sharedPostCaptionScreen()};im.onerror=()=>toast('Could not process this photo.');im.src=d.photo;},
+ sharedPostPublish(){publishSharedPostAndInvite()},
+ sharedPostSearch(){searchSharedPostCreators()},
+ sharedPostInvite(d){toggleSharedPostInvite(d.id)},
+ sharedPostSendInvites(){sendSharedPostInvites()},
+ sharedPostFinish(){finishSharedPost()},
+ sharedPostRespond(d){respondSharedPostInvite(d.id,d.status)}
+ },
  passPieceChoose(){
   S.passPieceChoice=null;
   openModal(`<div class="piece-create-modal">
@@ -3349,6 +3419,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
  },
  passPieceType(d){
   S.passPieceChoice=d.id==='video'?'video':'post';
+  if(S.passPieceChoice==='post'){ACT.sharedPostCamera();return}
   const video=S.passPieceChoice==='video';
   openModal(`<div class="piece-create-modal">
    <span class="mono sub">PASS THE PIECE</span>
@@ -4205,6 +4276,8 @@ document.addEventListener('pointermove',e=>{
 }));
 document.addEventListener('input',e=>{if(e.target.id==='sh-text'&&S.sh){S.sh.text=e.target.value;shPending()}});
 document.addEventListener('change',e=>{
+  if(e.target.id==='sp-upload'){const f=e.target.files?.[0];if(!f)return;if(!['image/jpeg','image/png','image/webp'].includes(f.type)){toast('Choose a JPG, PNG or WebP photo.');e.target.value='';return}if(f.size>15*1024*1024){toast('Choose a photo under 15 MB.');e.target.value='';return}const rd=new FileReader();rd.onload=()=>{S.sharedDraft.photo=rd.result;stopSharedPostCamera();sharedPostEditor()};rd.onerror=()=>toast('Could not read that photo.');rd.readAsDataURL(f);return}
+
   if(e.target.id==='shfile'){
     const f=e.target.files[0],er=$('#err');if(!f)return;
     if(/^image\//.test(f.type)){
