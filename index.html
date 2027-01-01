@@ -2577,6 +2577,8 @@ async function showCommunityComments(type,id){
  if(sb)loadCommentReplies(rows,'community','community:'+type+':'+id);
 }
 function openModal(html){
+  /* Keep only one transient editor/dialog layer open at a time. */
+  document.querySelectorAll('.vq-msg-action-veil,.vq-msg-story-audience-dialog,.vq-msg-story-viewers').forEach(node=>node.remove());
   const m=$('#modal');m.innerHTML=`<div class="scrim" data-act="closeModal"></div><div class="sheet" role="dialog" aria-modal="true"><button class="ibtn x" data-act="closeModal" aria-label="Close">${ic('x',22)}</button>${html}</div>`;
   m.classList.add('on');document.body.style.overflow='hidden';
   const f=$('#modal input:not([type=file]),#modal textarea,#modal select');if(f)f.focus({preventScroll:true});
@@ -5753,6 +5755,21 @@ window.addEventListener('pagehide',()=>{if(shortRecorder&&shortRecorder.state!==
 #modal.shared-camera-mode .sp-editor-bottom [data-act=sharedPostContinue]{background:#E9A15D!important;color:#24170E!important;border:0!important;font-weight:800!important}
 @media(min-width:700px){#modal.shared-camera-mode .sp-editor-photo img{object-fit:contain!important}}
 </style>
-<style id="vantoqe-story-viewers-styles">.story-viewer-list{display:grid;gap:10px;max-height:55vh;overflow:auto}.story-viewer-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line,#e8e0d8)}.story-viewer-row img,.story-viewer-row .story-avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;flex:none}.story-viewer-row>span:last-child{display:grid;gap:2px}.story-viewer-row small{color:var(--mut,#766d7e);font-size:12px}</style>
+<style id="vantoqe-story-viewers-styles">.story-viewer-list{display:grid;gap:10px;max-height:55vh;overflow:auto}.story-viewer-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line,#e8e0d8)}.story-viewer-row img,.story-viewer-row .story-avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;flex:none}.story-viewer-row>span:last-child{display:grid;gap:2px}.story-viewer-row small{color:var(--mut,#766d7e);font-size:12px}
+/* Consistent dialog spacing, contrast and non-overlapping action controls */
+#modal{z-index:100010}
+#modal .sheet{box-sizing:border-box;max-height:calc(100dvh - 28px);padding-bottom:max(24px,env(safe-area-inset-bottom));overscroll-behavior:contain}
+#modal .sheet .btn{min-width:0;max-width:100%;white-space:normal;line-height:1.25}
+#modal .sheet .btn.ghost,
+#modal .sheet button.btn.ghost,
+#modal .sheet [data-act*="Cancel"],
+#modal .sheet [data-act*="cancel"]{background:#EFE8E1!important;color:#2A2142!important;border:1px solid #B7AFC0!important}
+#modal .sheet .ibtn.x{background:#EFE8E1!important;color:#2A2142!important;border:1px solid #B7AFC0!important}
+#modal .sheet input,#modal .sheet textarea,#modal .sheet select{box-sizing:border-box;max-width:100%;background:#fff;color:#2A2142;border:1px solid #B7AFC0}
+#modal .sheet button:focus-visible,
+.vq-msg-action-sheet button:focus-visible,
+.vq-msg-story-audience-dialog button:focus-visible{outline:3px solid #7651B5;outline-offset:2px}
+
+</style>
 </body>
 </html>
