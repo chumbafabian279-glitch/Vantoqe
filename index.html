@@ -1391,7 +1391,7 @@ function renderInner(){
   else if(r.name==='shared')h=vShared(r.id);
   else if(r.name==='studio')h=vStudio();
   if(r.name!=='shared')S.sh=null;
-  $('#view').innerHTML=h;chrome();if(r.name==='home')ACT.refreshHomeLive();if(r.name==='messages'||r.name==='conversation'){document.body.classList.add('vq-msg-fullscreen');$('#top').style.display='none';$('#nav').style.display=''}else document.body.classList.remove('vq-msg-fullscreen');if((r.name==='messages'||r.name==='conversation'||r.name==='message-settings')&&window.vantoqeMessaging)window.vantoqeMessaging.mount(r);if(r.name==='shared')shPending();
+  $('#view').innerHTML=h;chrome();if(r.name==='home')ACT.refreshHomeLive();if(r.name==='messages'||r.name==='conversation'){document.body.classList.add('vq-msg-fullscreen');$('#top').style.display='none';$('#nav').style.display=''}else document.body.classList.remove('vq-msg-fullscreen');if(window.vantoqeMessaging)window.vantoqeMessaging.mount(r);if(r.name==='shared')shPending();
 }
 function returnHomeAndShuffle(){
   feedOrderCache.clear();
@@ -2030,12 +2030,29 @@ async function publishCloudStory(){
  closeModal();await loadCloudStories();render();toast('Story shared.');
 }
 let storyViewing=[],storyViewingIndex=0;
+async function recordCloudStoryView(story){
+ if(!cloudUser||!story||story.user_id===cloudUser.id)return;
+ const q=await sb.from('story_views').insert({story_id:story.id,viewer_id:cloudUser.id,creator_id:story.user_id});
+ if(q.error&&q.error.code!=='23505')console.warn('Story view could not be recorded',q.error.message);
+}
+async function showCloudStoryViewers(id){
+ const story=cloudStories.find(x=>x.id===id);if(!story||story.user_id!==cloudUser?.id)return;
+ const q=await sb.from('story_views').select('viewer_id,viewed_at').eq('story_id',id).order('viewed_at',{ascending:false});
+ if(q.error){toast('Could not load story viewers.');return;}
+ const ids=[...new Set((q.data||[]).map(x=>x.viewer_id))];
+ const profiles=ids.length?await sb.from('profiles').select('id,username,display_name,avatar_path').in('id',ids):{data:[],error:null};
+ if(profiles.error){toast('Could not load story viewers.');return;}
+ const byId=new Map((profiles.data||[]).map(p=>[p.id,p]));
+ const rows=ids.map(id=>{const p=byId.get(id)||{username:'creator',display_name:'Creator'};const url=p.avatar_path?sb.storage.from('vantoqe-avatars').getPublicUrl(p.avatar_path).data.publicUrl:null;return '<div class="story-viewer-row">'+(url?'<img src="'+esc(url)+'" alt="">':'<span class="story-avatar story-avatar-fallback">'+ic('user',18)+'</span>')+'<span><b>'+esc(p.display_name||p.username)+'</b><small>@'+esc(p.username||'creator')+'</small></span></div>';}).join('');
+ openModal('<h2>Story viewers · '+ids.length+'</h2><div class="story-viewer-list">'+(rows||'<p class="sub">No views yet.</p>')+'</div><button class="btn ghost block mt" data-act="closeModal">Close</button>');
+}
 function renderCloudStory(){
  const story=storyViewing[storyViewingIndex];if(!story)return closeModal();
  const own=story.user_id===cloudUser?.id;
+ if(!own)recordCloudStoryView(story).catch(()=>{});
  const media=story.media_type==='video'?'<video class="story-media" src="'+story.url+'" autoplay controls playsinline preload="auto"></video>':'<img class="story-media" src="'+story.url+'" alt="Story by '+esc(story.display_name)+'" decoding="async">';
  const creatorAvatar=story.avatar_url?'<img class="story-avatar" src="'+esc(story.avatar_url)+'" alt="">':'<span class="story-avatar story-avatar-fallback">'+ic('user',19)+'</span>';
- const m=$('#modal');m.classList.add('story-mode');m.innerHTML='<div class="story-stage">'+media+'<div class="story-loading" aria-label="Loading story"><span></span><span></span><span></span></div><div class="story-shade"></div><div class="story-progress">'+storyViewing.map((x,i)=>'<span><i style="width:'+(i<storyViewingIndex?'100%':i===storyViewingIndex?'100%':'0%')+'"></i></span>').join('')+'</div><div class="story-head"><div class="story-creator-row">'+creatorAvatar+'<div class="story-creator">'+esc(story.display_name)+'<small>@'+esc(story.username)+'</small></div></div><button class="story-float-btn" data-act="closeModal" aria-label="Close story">×</button></div><div class="story-side"><button class="story-float-btn" data-act="storyPrev" '+(storyViewingIndex===0?'disabled':'')+' aria-label="Previous story">‹</button><button class="story-float-btn" data-act="storyNext" aria-label="Next story">›</button></div><div class="story-bottom">'+(story.caption?'<p>'+esc(story.caption)+'</p>':'')+'<small>'+Math.max(0,Math.ceil((new Date(story.expires_at)-Date.now())/3600000))+' hours remaining · '+(storyViewingIndex+1)+'/'+storyViewing.length+'</small>'+(own?'<div class="story-tools"><button class="story-float-btn" data-act="storyEdit" data-id="'+story.id+'">Edit</button><button class="story-float-btn" data-act="storyAudience" data-id="'+story.id+'">Audience</button><button class="story-float-btn" data-act="storyDelete" data-id="'+story.id+'">Delete</button></div>':'<div class="story-tools"><button class="story-float-btn" data-act="vantoqeReportContent" data-type="story" data-id="'+story.id+'" data-owner="'+story.user_id+'">Report</button><button class="story-float-btn" data-act="vantoqeBlockPrompt" data-id="'+esc(story.username)+'">Block @'+esc(story.username)+'</button></div>')+'</div></div>';m.classList.add('on');document.body.style.overflow='hidden';
+ const m=$('#modal');m.classList.add('story-mode');m.innerHTML='<div class="story-stage">'+media+'<div class="story-loading" aria-label="Loading story"><span></span><span></span><span></span></div><div class="story-shade"></div><div class="story-progress">'+storyViewing.map((x,i)=>'<span><i style="width:'+(i<storyViewingIndex?'100%':i===storyViewingIndex?'100%':'0%')+'"></i></span>').join('')+'</div><div class="story-head"><div class="story-creator-row">'+creatorAvatar+'<div class="story-creator">'+esc(story.display_name)+'<small>@'+esc(story.username)+'</small></div></div><button class="story-float-btn" data-act="closeModal" aria-label="Close story">×</button></div><div class="story-side"><button class="story-float-btn" data-act="storyPrev" '+(storyViewingIndex===0?'disabled':'')+' aria-label="Previous story">‹</button><button class="story-float-btn" data-act="storyNext" aria-label="Next story">›</button></div><div class="story-bottom">'+(story.caption?'<p>'+esc(story.caption)+'</p>':'')+'<small>'+Math.max(0,Math.ceil((new Date(story.expires_at)-Date.now())/3600000))+' hours remaining · '+(storyViewingIndex+1)+'/'+storyViewing.length+'</small>'+(own?'<div class="story-tools"><button class="story-float-btn" data-act="storyViewers" data-id="'+story.id+'">Viewers</button><button class="story-float-btn" data-act="storyEdit" data-id="'+story.id+'">Edit</button><button class="story-float-btn" data-act="storyAudience" data-id="'+story.id+'">Audience</button><button class="story-float-btn" data-act="storyDelete" data-id="'+story.id+'">Delete</button></div>':'<div class="story-tools"><button class="story-float-btn" data-act="vantoqeReportContent" data-type="story" data-id="'+story.id+'" data-owner="'+story.user_id+'">Report</button><button class="story-float-btn" data-act="vantoqeBlockPrompt" data-id="'+esc(story.username)+'">Block @'+esc(story.username)+'</button></div>')+'</div></div>';m.classList.add('on');document.body.style.overflow='hidden';
  const stage=m.querySelector('.story-stage'),mediaEl=stage.querySelector('.story-media'),loading=stage.querySelector('.story-loading');
  const ready=()=>{mediaEl?.classList.add('is-ready');loading?.classList.add('is-gone')};
  if(mediaEl){mediaEl.addEventListener(story.media_type==='video'?'loadeddata':'load',ready,{once:true});if(story.media_type==='video'&&mediaEl.readyState>=2)ready();else if(story.media_type!=='video'&&mediaEl.complete&&mediaEl.naturalWidth>0)ready();}
@@ -3225,6 +3242,7 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
  storyEditSave(d){saveStoryEdit(d.id)},
  storyAudience(d){storyAudienceModal(d.id)},
  storyAudienceSave(d){saveStoryAudience(d.id)},
+ storyViewers(d){showCloudStoryViewers(d.id)},
  storyDelete(d){deleteCloudStory(d.id)},
  async publish(){
   const t=$('#p-title').value.trim(),cap=$('#p-cap').value.trim(),cat=$('#p-cat').value,e=$('#err');
@@ -5735,5 +5753,6 @@ window.addEventListener('pagehide',()=>{if(shortRecorder&&shortRecorder.state!==
 #modal.shared-camera-mode .sp-editor-bottom [data-act=sharedPostContinue]{background:#E9A15D!important;color:#24170E!important;border:0!important;font-weight:800!important}
 @media(min-width:700px){#modal.shared-camera-mode .sp-editor-photo img{object-fit:contain!important}}
 </style>
+<style id="vantoqe-story-viewers-styles">.story-viewer-list{display:grid;gap:10px;max-height:55vh;overflow:auto}.story-viewer-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line,#e8e0d8)}.story-viewer-row img,.story-viewer-row .story-avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;flex:none}.story-viewer-row>span:last-child{display:grid;gap:2px}.story-viewer-row small{color:var(--mut,#766d7e);font-size:12px}</style>
 </body>
 </html>
