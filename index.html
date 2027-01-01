@@ -3565,34 +3565,9 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
   document.querySelectorAll('#modal [data-act=relayColor]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===d.id)));
  },
  startRelay(){
- S.file=null;S.fileUrl=null;
- openModal(`<h2>Start a piece</h2><p class="sub">Start something that grows as it travels between creators.</p><div class="gap mt">
- <div class="field"><label for="r-title">Piece title</label><input id="r-title" maxlength="60" placeholder="Name your creation"></div>
- <div class="field"><label for="r-format">Creative space</label><select id="r-format"><option value="pages">Pages</option><option value="canvas">Canvas</option><option value="hybrid" selected>Hybrid — pages, canvas and mixed media</option></select></div>
- <div class="field"><label for="r-kind">Opening contribution type</label><select id="r-kind"><option value="words">Words</option><option value="image">Images</option></select></div>
- <div class="field"><label for="r-direction">Creative direction (optional)</label><textarea id="r-direction" maxlength="500" placeholder="What should the next creator explore?"></textarea></div>
- <div class="field"><label for="r-text">Your opening contribution</label><textarea id="r-text" maxlength="3000" style="min-height:120px" placeholder="Begin the piece…"></textarea></div>
- <div class="field"><label>Optional image or artwork</label>${drop()}</div>
- <div class="field"><label for="r-max">Number of creators</label><select id="r-max">${[3,4,5,6,7,8].map(n=>`<option ${n===5?'selected':''}>${n}</option>`).join('')}</select></div>
- <div class="field"><label for="r-pass">First handoff</label><select id="r-pass"><option value="">Anyone can continue</option>${PPL.filter(q=>q.h!==ME.h).map(q=>`<option value="${q.h}">${esc(q.n)} (@${esc(q.h)})</option>`).join('')}</select></div>
- <p class="err" id="err" role="alert"></p><button class="btn block lift" data-act="createRelay">Start the piece</button></div>`);
-},
-async createRelay(){
- const e=$('#err'),title=$('#r-title')?.value.trim(),kind=$('#r-kind')?.value||'words',body=$('#r-text')?.value.trim()||'',max=+$('#r-max')?.value,handle=$('#r-pass')?.value||'',format=$('#r-format')?.value||'hybrid',direction=$('#r-direction')?.value.trim()||'';
- if(!cloudUser||!sb){e.textContent='Sign in to start and share a piece with other creators.';return}
- if(!title||title.length<3){e.textContent='Give the piece a title.';return}
- if(kind==='words'&&body.length<3){e.textContent='Write your opening contribution.';return}
- if(kind==='image'&&!S.fileUrl){e.textContent='Choose an image to start the piece.';return}
- const btn=$('#modal [data-act="createRelay"]');if(btn){btn.disabled=true;btn.textContent='Starting…'}
- try{
-  const next=handle?await relayUserId(handle):null,media=await relayMediaPath(),id=crypto.randomUUID();
-  const r=await sb.from('relays').insert({id,creator_id:cloudUser.id,title,kind,max_turns:max,passed_to:next,is_complete:false,visibility:'public',piece_format:format,creative_direction:direction,invitation_status:handle?'pending':'accepted'}).select().single();if(r.error)throw r.error;
-  const t=await sb.from('relay_turns').insert({relay_id:id,creator_id:cloudUser.id,body:kind==='words'?body:null,media_path:media,note:'',contribution_format:kind==='image'?'canvas':'page',content:{format,kind}}).select().single();
-  if(t.error){await sb.from('relays').delete().eq('id',id);throw t.error}
-  if(next)await createRelayNotification(next,`${ME.n} invited you to continue “${title}”.`,id,'relay_invitation');
-  S.fileUrl=null;closeModal();await loadCloudRelays();S.callsTab='relays';toast('Piece started');go({name:'relay',id},true);
- }catch(err){if(e)e.textContent=vantoqeExplainError(err,"Could not start the piece.");if(btn){btn.disabled=false;btn.textContent='Start the piece'}}
-},
+  S.file=null;S.fileUrl=null;
+  openModal('<h2>Pass the Piece</h2>');
+ },
 async acceptRelay(d){const q=await sb.rpc('respond_to_relay',{p_relay_id:d.id,p_response:'accepted'});if(q.error)return toast(q.error.message);await loadCloudRelays();toast('Invitation accepted');render()},
 async declineRelay(d){if(!confirm('Decline this invitation?'))return;const r=RL(d.id),q=await sb.rpc('respond_to_relay',{p_relay_id:d.id,p_response:'declined'});if(q.error)return toast(q.error.message);if(r?.creatorId)await createRelayNotification(r.creatorId,`${ME.n} declined the invitation to continue “${r.title}”.`,r.id,'relay_declined');await loadCloudRelays();toast('Invitation declined');render()},
 reassignRelay(d){
