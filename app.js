@@ -1836,8 +1836,15 @@ function fileToData(f,limit=1200*1024){
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(SAVE_T);saveNow()}});
 window.addEventListener('pagehide',()=>{clearTimeout(SAVE_T);saveNow()});
 (async()=>{
-  const t=new Promise(r=>setTimeout(()=>{LATE=true;r(false)},1800));
-  try{await Promise.race([restore(),t])}catch(e){}
-  BOOTED=true;render();paintNote();loadCloudShorts();
+  // Render the app shell immediately. Local persistence must never keep the
+  // whole app behind the loading screen while storage is slow or unavailable.
+  BOOTED=true;
+  try{render();paintNote()}catch(e){console.error('Vantoqe initial render failed:',e);hideVantoqeLoader()}
+  const restoreDeadline=new Promise(resolve=>setTimeout(()=>{LATE=true;resolve(false)},1800));
+  try{
+    const restored=await Promise.race([restore(),restoreDeadline]);
+    if(restored){render();paintNote()}
+  }catch(e){console.warn('Vantoqe local restore skipped:',e)}
+  loadCloudShorts();
 })();
 })();
