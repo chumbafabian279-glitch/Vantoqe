@@ -32,6 +32,7 @@
     '.vq-msg-story-ring .vq-msg-avatar{width:56px!important;height:56px!important;border:0!important}'+
     '.vq-msg-story-add{position:absolute;right:-1px;bottom:0;width:21px;height:21px;border-radius:50%;background:#e0503a;color:#fff;border:2px solid #fdfbf9;font-size:15px;line-height:17px}'+
     '.vq-msg-story-name{max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+    '.vq-msg-story-audience-dialog,.vq-msg-story-viewers{position:fixed;inset:0;z-index:100004;background:rgba(12,8,20,.62);display:grid;place-items:center;padding:18px}.vq-msg-story-audience-dialog section,.vq-msg-story-viewers section{width:min(100%,440px);max-height:82dvh;overflow:auto;background:#fdfbf9;color:#2b2045;border-radius:20px;padding:18px;box-shadow:0 16px 50px #0004}.vq-msg-story-audience-dialog header,.vq-msg-story-viewers header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;font-size:18px}.vq-msg-story-audience-dialog header button,.vq-msg-story-viewers header button{border:0;background:transparent;color:#2b2045;font-size:26px}.vq-msg-story-audience-dialog label{display:grid;gap:7px;margin:14px 0;font-size:13px;font-weight:700}.vq-msg-story-audience-dialog select,.vq-msg-story-audience-dialog input{width:100%;min-height:44px;border:1px solid #e6dfd6;border-radius:12px;padding:8px 11px;background:#fff;color:#2b2045}.vq-msg-story-audience-dialog p{font-size:13px;color:#766d7e}.vq-msg-story-choose-file{width:100%;min-height:46px;border:0;border-radius:13px;background:#7657ae;color:#fff;font-weight:700}.vq-msg-story-viewers-button{position:absolute;z-index:4;right:14px;bottom:calc(18px + env(safe-area-inset-bottom));border:1px solid #fff8;border-radius:22px;background:#2b2045dd;color:#fff;padding:10px 14px;font-weight:700}.vq-msg-story-viewers-list{display:grid;gap:12px}.vq-msg-story-viewer-row{display:flex;align-items:center;gap:11px;padding:8px 0;border-bottom:1px solid #eee8e1}.vq-msg-story-viewer-row span{display:grid;gap:2px}.vq-msg-story-viewer-row small,.vq-msg-story-viewers-empty{color:#766d7e;font-size:12px}'+
     '.vq-msg-story-viewer{position:fixed;inset:0;z-index:99999;background:#08070b;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center}'+
     '.vq-msg-story-viewer img,.vq-msg-story-viewer video{max-width:100%;max-height:82dvh;object-fit:contain}'+
     '.vq-msg-story-viewer-head{position:absolute;top:env(safe-area-inset-top,0);left:0;right:0;display:flex;align-items:center;gap:10px;padding:14px;z-index:2;background:linear-gradient(#0008,transparent)}'+
@@ -79,11 +80,11 @@
 
   const $ = (s, root=document) => root.querySelector(s);
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const initials = p => String((p && (p.display_name || p.username)) || 'V').trim().slice(0,1).toUpperCase();
   const avatar = (p, size=48) => {
     const url = p && p.avatar_url;
-    return '<span class="vq-msg-avatar" style="width:'+size+'px;height:'+size+'px">'+
-      (url ? '<img src="'+esc(url)+'" alt="" loading="lazy">' : '<span>'+esc(initials(p))+'</span>')+'</span>';
+    const fallback = '<span aria-hidden="true" style="width:100%;height:100%;display:grid;place-items:center;border-radius:50%;background:linear-gradient(150deg,#B04BFF,#5B5BFF);color:#fff;border:0"><svg width="'+Math.round(size*.56)+'" height="'+Math.round(size*.56)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg></span>';
+    return '<span class="vq-msg-avatar" style="width:'+size+'px;height:'+size+'px;overflow:hidden;border:0">'+
+      (url ? '<img src="'+esc(url)+'" alt="" loading="lazy">' : fallback)+'</span>';
   };
   const online = id => { const c=ctx(); try{return !!(c && c.isOnline && c.isOnline(id));}catch(_){return false;} };
   const canSeeActivity = id => { const c=ctx(); try{return !!(c && c.canSeeActivity && c.canSeeActivity(id));}catch(_){return false;} };
@@ -268,26 +269,72 @@
   }
   function chooseStoryFile(){
     const c=ctx();if(!c||!c.cloudUser)return;
-    const input=document.createElement('input');input.type='file';input.accept='image/*,video/*';
-    input.onchange=()=>{const file=input.files&&input.files[0];if(file)uploadStory(file);};
-    input.click();
+    const old=document.querySelector('.vq-msg-story-audience-dialog');if(old)old.remove();
+    const dialog=document.createElement('div');dialog.className='vq-msg-story-audience-dialog';
+    dialog.innerHTML='<section role="dialog" aria-modal="true" aria-label="Create a story"><header><b>Share a story</b><button type="button" data-close-story-setup aria-label="Close">×</button></header><label>Who can view this story<select data-story-audience><option value="everyone">Everyone</option><option value="followers" selected>Followers</option><option value="selected">Selected people</option></select></label><label data-story-selected-wrap hidden>Selected usernames<input data-story-selected-users type="text" placeholder="username1, username2"></label><p>Choose a photo or video after selecting your audience.</p><button type="button" class="vq-msg-story-choose-file">Choose photo or video</button></section>';
+    document.body.appendChild(dialog);
+    const audience=dialog.querySelector('[data-story-audience]'),selected=dialog.querySelector('[data-story-selected-wrap]');
+    audience.addEventListener('change',()=>{selected.hidden=audience.value!=='selected';});
+    dialog.querySelector('[data-close-story-setup]').onclick=()=>dialog.remove();
+    dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.remove();});
+    dialog.querySelector('.vq-msg-story-choose-file').onclick=()=>{
+      const input=document.createElement('input');input.type='file';input.accept='image/*,video/*';
+      input.onchange=()=>{const file=input.files&&input.files[0];if(!file)return;const names=(dialog.querySelector('[data-story-selected-users]')?.value||'').split(',').map(x=>x.trim().replace(/^@/,'').toLowerCase()).filter(Boolean);const aud=audience.value;dialog.remove();uploadStory(file,aud,names);};
+      input.click();
+    };
   }
-  async function uploadStory(file){
+  async function uploadStory(file,audience='followers',selectedNames=[]){
+    let path=null;
     try{
       const c=api(),mime=file.type||'';
       const type=mime.startsWith('video/')?'video':mime.startsWith('image/')?'image':'';
       if(!type)throw new Error('Choose a photo or video for your story.');
       if(file.size>50*1024*1024)throw new Error('Choose a story smaller than 50 MB.');
-      const ext=(file.name.split('.').pop()|| (type==='video'?'mp4':'jpg')).replace(/[^a-z0-9]/gi,'').toLowerCase()||'jpg';
-      const path=c.cloudUser.id+'/'+crypto.randomUUID()+'.'+ext;
+      const allowed=['everyone','followers','selected'];if(!allowed.includes(audience))audience='followers';
+      const ext=(file.name.split('.').pop()||(type==='video'?'mp4':'jpg')).replace(/[^a-z0-9]/gi,'').toLowerCase()||'jpg';
+      path=c.cloudUser.id+'/'+crypto.randomUUID()+'.'+ext;
       const uploaded=await c.sb.storage.from('story-media').upload(path,file,{contentType:mime,cacheControl:'3600',upsert:false});
       if(uploaded.error)throw uploaded.error;
-      const saved=await c.sb.from('stories').insert({user_id:c.cloudUser.id,media_path:path,media_type:type,caption:'',audience:'followers'}).select('id').single();
-      if(saved.error){await c.sb.storage.from('story-media').remove([path]);throw saved.error;}
+      let selectedUsers=[];
+      if(audience==='selected'){
+        const names=[...new Set(selectedNames)];
+        if(!names.length)throw new Error('Add at least one username for the selected audience.');
+        const profiles=await c.sb.from('profiles').select('id,username').in('username',names);
+        if(profiles.error)throw profiles.error;
+        selectedUsers=profiles.data||[];
+        if(selectedUsers.length!==names.length)throw new Error('Check the selected usernames and try again.');
+      }
+      const saved=await c.sb.from('stories').insert({user_id:c.cloudUser.id,media_path:path,media_type:type,caption:'',audience}).select('id').single();
+      if(saved.error)throw saved.error;
+      if(audience==='selected'){
+        const allowed=await c.sb.from('story_viewers').insert(selectedUsers.map(x=>({story_id:saved.data.id,viewer_id:x.id,creator_id:c.cloudUser.id})));
+        if(allowed.error){await c.sb.from('stories').delete().eq('id',saved.data.id);throw allowed.error;}
+      }
       storiesLoadedFor=null;await loadStories();paintInbox();
-    }catch(err){console.warn('Vantoqe story upload failed',err&&err.message);showError(err&&err.message&&err.message.includes('50 MB')?'Choose a story smaller than 50 MB.':'Your story could not be uploaded. Please try again.');}
+    }catch(err){
+      if(path)try{await (ctx()?.sb).storage.from('story-media').remove([path]);}catch(_){}
+      console.warn('Vantoqe story upload failed',err&&err.message);
+      showError(err&&err.message&&(/50 MB|username|audience/i.test(err.message))?err.message:'Your story could not be uploaded. Please try again.');
+    }
   }
   function closeStoryViewer(){if(storyViewerNode){storyViewerNode.remove();storyViewerNode=null;}}
+  async function recordMessageStoryView(story){
+    const c=ctx();if(!c||!c.sb||!c.cloudUser||!story||story.user_id===c.cloudUser.id)return;
+    const q=await c.sb.from('story_views').insert({story_id:story.id,viewer_id:c.cloudUser.id,creator_id:story.user_id});
+    if(q.error&&q.error.code!=='23505')console.warn('Story view could not be recorded',q.error.message);
+  }
+  async function showMessageStoryViewers(story){
+    const c=api();if(!story||story.user_id!==c.cloudUser.id)return;
+    const q=await c.sb.from('story_views').select('viewer_id,viewed_at').eq('story_id',story.id).order('viewed_at',{ascending:false});
+    if(q.error){showError('Could not load story viewers.');return;}
+    const ids=[...new Set((q.data||[]).map(x=>x.viewer_id))];
+    const profiles=ids.length?await c.sb.from('profiles').select('id,username,display_name,avatar_path').in('id',ids):{data:[],error:null};
+    if(profiles.error){showError('Could not load story viewers.');return;}
+    const byId=new Map((profiles.data||[]).map(p=>[p.id,mapProfile(p)]));
+    const veil=document.createElement('div');veil.className='vq-msg-story-viewers';
+    veil.innerHTML='<section role="dialog" aria-modal="true" aria-label="Story viewers"><header><b>Story viewers · '+ids.length+'</b><button type="button" data-close-story-viewers aria-label="Close">×</button></header><div class="vq-msg-story-viewers-list">'+(ids.length?ids.map(id=>{const p=byId.get(id)||{username:'creator',display_name:'Creator'};return '<div class="vq-msg-story-viewer-row">'+avatar(p,42)+'<span><b>'+esc(p.display_name||p.username)+'</b><small>@'+esc(p.username||'creator')+'</small></span></div>';}).join(''):'<p class="vq-msg-story-viewers-empty">No views yet.</p>')+'</div></section>';
+    veil.querySelector('[data-close-story-viewers]').onclick=()=>veil.remove();veil.addEventListener('click',e=>{if(e.target===veil)veil.remove();});document.body.appendChild(veil);
+  }
   async function showStoryGroup(userId,index=0){
     const group=storyGroups.find(g=>g.user.id===userId);if(!group||!group.stories.length)return;
     closeStoryViewer();
@@ -295,12 +342,15 @@
     const viewer=document.createElement('div');viewer.className='vq-msg-story-viewer';storyViewerNode=viewer;
     const render=async()=>{
       const story=group.stories[at],url=storyUrls.get(story.media_path),c=ctx();
+      if(c&&c.cloudUser&&story.user_id!==c.cloudUser.id)recordMessageStoryView(story).catch(()=>{});
+      let viewerCount=0;if(c&&c.cloudUser&&story.user_id===c.cloudUser.id){const vc=await c.sb.from('story_views').select('viewer_id',{count:'exact',head:true}).eq('story_id',story.id);if(!vc.error)viewerCount=vc.count||0;}
       let myReaction=null,reactionCount=0,ownerReplies=[];
       if(c&&c.sb&&c.cloudUser&&story.user_id===c.cloudUser.id){const rp=await c.sb.from('story_replies').select('id,user_id,body,created_at').eq('story_id',story.id).order('created_at',{ascending:false}).limit(30);if(!rp.error){const ids=[...new Set((rp.data||[]).map(x=>x.user_id))];const ps=ids.length?await c.sb.from('profiles').select('id,username,display_name').in('id',ids):{data:[]};const by=new Map((ps.data||[]).map(x=>[x.id,x]));ownerReplies=(rp.data||[]).map(x=>({...x,profile:by.get(x.user_id)}));}}
       if(c&&c.sb&&c.cloudUser){const rr=await c.sb.from('story_reactions').select('user_id,reaction').eq('story_id',story.id);if(!rr.error){reactionCount=(rr.data||[]).length;myReaction=(rr.data||[]).find(x=>x.user_id===c.cloudUser.id)?.reaction||null;}}
       viewer.innerHTML='<div class="vq-msg-story-viewer-head">'+avatar(group.user,38)+'<span><b>'+esc(group.user.display_name||group.user.username)+'</b><br><small>'+esc(relative(story.created_at))+'</small></span><button type="button" class="vq-msg-story-viewer-close" data-vqmsg="close-story" aria-label="Close story">×</button></div>'+
         (story.media_type==='video'?'<video src="'+esc(url)+'" controls autoplay playsinline></video>':'<img src="'+esc(url)+'" alt="Story">')+
         (story.caption?'<div class="vq-msg-story-caption">'+esc(story.caption)+'</div>':'')+
+        (c&&c.cloudUser&&story.user_id===c.cloudUser.id?'<button type="button" class="vq-msg-story-viewers-button" data-vqmsg="story-viewers" data-id="'+esc(story.id)+'">Viewers · '+viewerCount+'</button>':'')+
         '<button type="button" class="vq-msg-story-prev" aria-label="Previous story">‹</button><button type="button" class="vq-msg-story-next" aria-label="Next story">›</button>';
       const prev=viewer.querySelector('.vq-msg-story-prev'),next=viewer.querySelector('.vq-msg-story-next');
       prev.onclick=e=>{e.stopPropagation();if(at>0){at--;render().catch(err=>console.warn('Story viewer refresh failed',err&&err.message));}};
@@ -963,6 +1013,7 @@
     if(action==='story'){e.preventDefault();await loadStories();showStoryGroup(b.dataset.peer);return;}
     if(action==='story-react'){e.preventDefault();const c=api(),sid=b.dataset.story;const old=await c.sb.from('story_reactions').select('user_id').eq('story_id',sid).eq('user_id',c.cloudUser.id).maybeSingle();if(old.error){showError('Could not update your story reaction.');return;}const q=old.data?await c.sb.from('story_reactions').delete().eq('story_id',sid).eq('user_id',c.cloudUser.id):await c.sb.from('story_reactions').upsert({story_id:sid,user_id:c.cloudUser.id,reaction:'❤️'},{onConflict:'story_id,user_id'});if(q.error){showError('Could not update your story reaction.');return;}const g=storyGroups.find(x=>x.stories.some(st=>st.id===sid));if(g)showStoryGroup(g.user.id,g.stories.findIndex(st=>st.id===sid));return;}
     if(action==='close-story'){e.preventDefault();closeStoryViewer();return;}
+    if(action==='story-viewers'){e.preventDefault();const story=storyGroups.flatMap(g=>g.stories).find(x=>x.id===id);if(story)await showMessageStoryViewers(story);return;}
     if(action==='filter'){e.preventDefault();inboxFilter=b.dataset.filter||'All';paintInbox();return;}
     if(action==='accept-group-invite'||action==='decline-group-invite'){e.preventDefault();const c=api();const r=await c.sb.rpc('respond_to_group_invite',{p_invite_id:id,p_accept:action==='accept-group-invite'});if(r.error){showError('Could not update this group invitation.');return;}groupInvites=groupInvites.filter(x=>x.id!==id);inboxLoadedFor=null;await loadInbox(true);return;}
     if(action==='accept-request'){e.preventDefault();const c=api();const q=await c.sb.rpc('accept_message_request',{p_request_id:id});if(q.error){showError('Could not accept this request.');return;}inboxLoadedFor=null;await loadInbox(true);await openConversation(b.dataset.peer);return;}
