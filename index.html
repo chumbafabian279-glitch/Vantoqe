@@ -1572,6 +1572,11 @@ function postCard(p){
    ${!S.activeId?'<button class="btn ghost block" data-act="addComment">Sign in to comment</button>':`<div class="inline"><input id="cm-${p.id}" data-enter="addComment" data-id="${p.id}" placeholder="Add a comment" aria-label="Add a comment" maxlength="240"><button class="btn sm" data-act="addComment" data-id="${p.id}">Post</button></div>`}</div>`:''}
   </article>`;
 }
+function sharedFeedPostCard(x){
+ const c=person(x.by),people=shPeople(x).filter(h=>h!==x.by),img=x.media?.img||'';
+ const media=img?'<img src="'+esc(img)+'" alt="Shared photo by '+esc(x.by)+'" loading="lazy">':'';
+ return '<article class="card post shared-feed-post" data-lp="piece" data-k="shared" data-id="'+esc(x.id)+'" data-copy="'+esc(x.caption||x.title)+'"><div class="ph"><button class="who" data-act="creator" data-id="'+esc(c.h)+'">'+avatar(c,46)+'<span class="wt"><b>'+nm(c)+'</b><span class="hd">@'+esc(c.h)+' · Shared post</span></span></button><span class="ph-right"><span class="pill peach">SHARED</span></span></div><div class="media">'+media+'</div><p class="cap"><b>'+esc(x.title||'Shared post')+'</b>'+(x.caption?' · '+esc(x.caption):'')+'</p>'+(people.length?'<p class="tags">Created with '+people.slice(0,5).map(h=>'@'+esc(h)).join(' · ')+'</p>':'')+communityBar('shared',x.id,x.title||'Shared post')+'</article>';
+}
 function homeCommunitySections(){
  const cards=[
   ...S.relays.filter(x=>pVisible('relay',x)&&!x.cancelled).map(x=>relayCard(x)),
@@ -1613,7 +1618,9 @@ function homeLiveRail(){
 }
 function vHome(){
   const list=shuffleCopy(S.posts.filter(p=>(S.filter==='All work'||p.cat===S.filter)&&!S.mutedUsers.has(p.by)&&!S.notInterestedPosts.has(p.id)),'home:'+S.filter);
-  const mixed=list.map(postCard);
+  const shared=S.filter==='All work'?S.shared.filter(x=>x.cloud&&x.media?.type==='image'&&x.media?.img&&pVisible('shared',x)&&!x.cancelled&&!S.mutedUsers.has(x.by)):[];
+  const feedItems=shuffleCopy([...list.map(item=>({kind:'post',item})),...shared.map(item=>({kind:'shared',item}))],'home-mixed:'+S.filter);
+  const mixed=feedItems.map(x=>x.kind==='shared'?sharedFeedPostCard(x.item):postCard(x.item));
   const feedSections=[];
   mixed.forEach((post,i)=>{
     feedSections.push(post);
@@ -1740,7 +1747,7 @@ const SH_COLORS=['#FFFFFF','#2A2142','#E1503A','#F5CB5C','#3E7FD0','#6CC4A1'];
 const SH_EMOJI=['🌅','✨','❤️','🔥','🌿','🥁','🎶','📷','🖌️','👏','🌍','⭐'];
 const SH_FILTERS={Warm:'sepia(.35) saturate(1.3) hue-rotate(-10deg)',Cool:'saturate(1.1) hue-rotate(15deg) brightness(1.03)',Mono:'grayscale(1) contrast(1.1)',Vivid:'saturate(1.6) contrast(1.08)',Fade:'contrast(.85) brightness(1.1) saturate(.8)',Soft:'blur(.6px) brightness(1.05)'};
 const SHD=id=>S.shared.find(x=>x.id===id);
-const shPeople=x=>[...new Set([x.by,...x.layers.map(l=>l.by)])];
+const shPeople=x=>[...new Set([x.by,...(x.collaborators||[]),...x.layers.map(l=>l.by)])];
 const shFilter=x=>x.layers.filter(l=>l.type==='filter').map(l=>SH_FILTERS[l.name]).filter(Boolean).join(' ');
 const shPt=(st,e)=>{const r=st.getBoundingClientRect();return [Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100)),Math.max(0,Math.min(125,(e.clientY-r.top)/r.height*125))]};
 function shMedia(m){
@@ -2769,6 +2776,28 @@ async function loadCloudPosts(){
  S.posts=[...mapped,...local.filter(x=>!mapped.some(y=>String(y.id)===String(x.id)))];
 }
 let pendingCloudShortFile=null;
+let cloudSharedVideoShorts=[];
+async function loadCloudSharedPosts(){
+ if(!sb)return;
+ const q=await sb.from('shared_posts').select('id,creator_id,title,note,caption,media_type,media_path,is_complete,visibility,created_at').eq('visibility','public').order('created_at',{ascending:false}).limit(250);
+ if(q.error){console.warn('Shared posts could not be loaded',q.error.message);return}
+ const rows=q.data||[],ids=[...new Set(rows.map(x=>x.creator_id).filter(Boolean))];
+ const [profilesResult,layersResult,collabsResult]=await Promise.all([
+  ids.length?sb.from('profiles').select('id,username').in('id',ids):Promise.resolve({data:[],error:null}),
+  rows.length?sb.from('shared_post_layers').select('id,shared_post_id,creator_id,layer_type,layer_data,created_at').in('shared_post_id',rows.map(x=>x.id)).order('created_at',{ascending:true}):Promise.resolve({data:[],error:null}),
+  rows.length?sb.from('shared_post_collaborators').select('shared_post_id,user_id,status').in('shared_post_id',rows.map(x=>x.id)).eq('status','accepted'):Promise.resolve({data:[],error:null})
+ ]);
+ if(layersResult.error)console.warn('Shared post additions could not be loaded',layersResult.error.message);
+ if(collabsResult.error)console.warn('Shared post collaborators could not be loaded',collabsResult.error.message);
+ const allIds=[...new Set(ids.concat((layersResult.data||[]).map(x=>x.creator_id),(collabsResult.data||[]).map(x=>x.user_id)))];
+ const allProfiles=allIds.length?await sb.from('profiles').select('id,username').in('id',allIds):{data:[]};
+ const handles=new Map((allProfiles.data||profilesResult.data||[]).map(x=>[x.id,x.username]));
+ const layers=layersResult.data||[],collabs=collabsResult.data||[];
+ const mapped=rows.filter(x=>x.media_type==='image').map(x=>({id:x.id,title:x.title||'Shared post',caption:x.caption||x.note||'',note:x.note||'',by:handles.get(x.creator_id)||x.creator_id,creatorId:x.creator_id,createdAt:x.created_at,date:new Date(x.created_at).toLocaleDateString([],{month:'short',day:'numeric'}),media:{type:'image',img:x.media_path?sb.storage.from('vantoqe-posts').getPublicUrl(x.media_path).data.publicUrl:null},layers:layers.filter(l=>l.shared_post_id===x.id).map(l=>{const d=l.layer_data||{};return {id:l.id,by:handles.get(l.creator_id)||l.creator_id,type:l.layer_type,text:d.text||d.value||'',emoji:d.emoji||d.value||'',x:d.x??50,y:d.y??50,size:d.size??6,color:d.color||'#FFFFFF',strokes:d.strokes||[],name:d.name||''}}),collaborators:[...new Set(collabs.filter(v=>v.shared_post_id===x.id).map(v=>handles.get(v.user_id)).filter(Boolean))],done:!!x.is_complete,cancelled:false,cloud:true}));
+ const local=(S.shared||[]).filter(x=>!x.cloud&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(x.id)));
+ S.shared=[...mapped,...local];
+ cloudSharedVideoShorts=rows.filter(x=>x.media_type==='video'&&x.media_path).map(x=>({id:'shared-video-'+x.id,sharedPostId:x.id,sharedPost:true,by:handles.get(x.creator_id)||x.creator_id,url:sb.storage.from('vantoqe-posts').getPublicUrl(x.media_path).data.publicUrl,type:/\.webm$/i.test(x.media_path)?'video/webm':'video/mp4',dur:0,cap:x.caption||x.note||x.title||'',tags:[],likes:0,cm:[],mediaPath:x.media_path,cloud:true}));
+}
 async function loadCloudShorts(){
  if(!sb)return;
  let q=await sb.from('shorts').select('id,creator_id,caption,media_path,tags,created_at,text_overlay,sticker,filter,glitter,duration_seconds,moderation_hidden').eq('moderation_hidden',false).order('created_at',{ascending:false}).limit(200);
@@ -2778,7 +2807,7 @@ async function loadCloudShorts(){
  if(p.error)console.warn('Short creator profiles could not be loaded',p.error.message);const handles=new Map((p.data||[]).map(x=>[x.id,x.username]));
  const mapped=rows.map(x=>({id:x.id,by:handles.get(x.creator_id)||x.creator_id,url:sb.storage.from('vantoqe-shorts').getPublicUrl(x.media_path).data.publicUrl,type:/\.(webm|mov)$/i.test(x.media_path)?(/\.mov$/i.test(x.media_path)?'video/quicktime':'video/webm'):'video/mp4',dur:Number(x.duration_seconds)||0,cap:x.caption||'',tags:x.tags||[],likes:0,cm:[],mediaPath:x.media_path,cloud:true,textOverlay:x.text_overlay||'',sticker:x.sticker||'',filter:x.filter||'none',glitter:!!x.glitter}));
  const local=(S.shorts||[]).filter(x=>!x.cloud&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(x.id)));
- S.shorts=[...mapped,...local.filter(x=>!mapped.some(y=>String(y.id)===String(x.id)))];
+ S.shorts=[...mapped,...cloudSharedVideoShorts,...local.filter(x=>!mapped.some(y=>String(y.id)===String(x.id))&&!cloudSharedVideoShorts.some(y=>String(y.id)===String(x.id)))];
 }
 async function loadCloudProjects(){
  if(!sb)return;
@@ -2811,10 +2840,11 @@ function queueCloudRealtimeRefresh(table){cloudRealtimePending.add(table);if(clo
 async function runCloudRealtimeRefresh(){
  cloudRealtimeRefreshTimer=null;if(cloudRealtimeBusy||!sb)return;const tables=[...cloudRealtimePending];cloudRealtimePending.clear();cloudRealtimeBusy=true;
  const has=(...names)=>names.some(n=>tables.includes(n)),jobs=[],full=has('reconnect','visibility');
- if(full){jobs.push(loadCloudPosts(),loadCloudShorts(),loadCloudProjects(),loadCloudOpenCalls(),loadCloudRelays(),loadCloudStories(),loadCommunityInteractions());if(cloudUser)jobs.push(loadCloudFollows(),loadCloudRelayNotifications())}
+ if(full){jobs.push(loadCloudPosts(),loadCloudProjects(),loadCloudOpenCalls(),loadCloudRelays(),loadCloudStories(),loadCommunityInteractions(),loadCloudSharedPosts().then(()=>loadCloudShorts()));if(cloudUser)jobs.push(loadCloudFollows(),loadCloudRelayNotifications())}
  else{
   if(has('posts','comments','post_likes','profiles'))jobs.push(loadCloudPosts(),loadCommunityInteractions(),refreshCloudReactions());
   if(has('shorts','profiles'))jobs.push(loadCloudShorts());
+  if(has('shared_posts','shared_post_layers','shared_post_collaborators'))jobs.push(loadCloudSharedPosts().then(()=>loadCloudShorts()));
   if(has('stories','story_viewers','profiles'))jobs.push(loadCloudStories());
   if(has('collab_projects','project_roles','collaboration_requests','profiles'))jobs.push(loadCloudProjects());
   if(has('open_calls','call_responses','profiles'))jobs.push(loadCloudOpenCalls());
@@ -2840,7 +2870,8 @@ window.addEventListener('online',()=>{startCloudRealtime(true);queueCloudRealtim
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){startCloudRealtime();queueCloudRealtimeRefresh('visibility')}});
 async function loadPublicCloudContent(){
  if(!sb)return;
- await Promise.all([loadCloudPosts(),loadCloudShorts(),loadCloudProjects(),loadCloudOpenCalls(),loadCloudRelays(),loadCloudStories(),loadCommunityInteractions()]);
+ await Promise.all([loadCloudPosts(),loadCloudProjects(),loadCloudOpenCalls(),loadCloudRelays(),loadCloudStories(),loadCommunityInteractions(),loadCloudSharedPosts()]);
+ await loadCloudShorts();
  startCloudRealtime();
 }
 async function loadCloudFollows(){
