@@ -1577,9 +1577,10 @@ const ACT={
  },
  openProject(d){go({name:'project',id:d.id},true)},
  startProject(){
-  /* Legacy entry point now opens Pass the Piece instead of the old project form. */
-  S.callsTab='relays';go({name:'calls'});setTimeout(()=>ACT.startRelay(),0);
-
+  /* Every legacy project-entry control now opens the current Pass the Piece creator directly. */
+  closeModal();
+  S.callsTab='relays';
+  ACT.pieceNew();
  },
  addCustomRole(){
   const i=$('#p-custom'),e=$('#err'),name=i.value.trim().replace(/\s+/g,' '),type=$('#p-ctype').value;
@@ -1809,7 +1810,7 @@ const ACT={
     <button class="btn lift block" data-act="pieceCreate">Create Pass the Piece</button>
    </div>`);
  },
- startRelay(){ACT.pieceNew()}, 
+ startRelay(){closeModal();ACT.pieceNew()}, 
   async set(v){
     if(window.storage){try{const r=await window.storage.set(STATE_KEY,v,false);if(r){this.mode='storage';return true}}catch(e){}}
     try{localStorage.setItem(STATE_KEY,v);this.mode='local';return true}catch(e){return false}
