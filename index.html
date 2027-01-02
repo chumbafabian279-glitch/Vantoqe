@@ -1051,6 +1051,17 @@ body.vq-msg-fullscreen #vq-message-root{height:100%;min-height:0;width:100%;}
 .sv-timeline{flex:0 0 76px;background:#111;padding:7px 12px;overflow:hidden}.sv-timeline-head{display:flex;justify-content:space-between;font-size:11px;color:#ddd;margin-bottom:6px}.sv-timeline-track{display:flex;align-items:center;gap:7px;overflow-x:auto}.sv-clip{min-width:105px;height:34px;border:1px solid #e9a15d;border-radius:8px;background:#3a2a1d;color:#fff;font-size:11px}.sv-timeline-add{min-width:54px;height:34px;border:1px dashed #777;border-radius:8px;background:transparent;color:#fff}
 .sv-bottom-actions{flex:0 0 62px;padding:7px 14px calc(7px + env(safe-area-inset-bottom));display:flex;gap:10px;background:#101010;border-top:1px solid #292929}.sv-bottom-actions button{flex:1;border:0;border-radius:13px;font-weight:800;font-size:13px}.sv-save-draft{background:#303030;color:#fff}.sv-post{background:#e9a15d;color:#24170e}
 .sv-more-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.sv-more-grid button{min-height:48px!important}
+.sv-publish-review{display:grid;gap:14px;max-height:calc(100dvh - 34px);overflow:auto;padding-bottom:env(safe-area-inset-bottom)}
+.sv-publish-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sv-publish-video{position:relative;width:min(100%,360px);height:min(48dvh,520px);margin:0 auto;background:#000;border-radius:16px;overflow:hidden}
+.sv-publish-video video{width:100%;height:100%;object-fit:contain;background:#000}
+.sv-publish-caption-overlay{position:absolute;left:12px;right:64px;bottom:12px;color:#fff;font-size:13px;line-height:1.35;text-shadow:0 1px 4px #000,0 0 8px #000;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none}
+.sv-publish-field{display:grid;gap:6px}.sv-publish-field label{font-size:13px;font-weight:700}
+.sv-publish-field textarea,.sv-publish-field select{width:100%;min-height:44px;border:1px solid #444;border-radius:11px;background:#202020;color:#fff;padding:11px}
+.sv-publish-choice{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid #454545;border-radius:13px;background:#171717}
+.sv-publish-choice input{width:18px;height:18px;accent-color:#e9a15d;margin-top:2px}
+.sv-publish-choice span{display:grid;gap:3px}.sv-publish-choice small,.sv-publish-note{color:#aaa;font-size:11px;line-height:1.4}
+.sv-publish-contributors{display:flex;flex-wrap:wrap;gap:7px}.sv-publish-person{padding:6px 10px;border-radius:20px;background:#292929;font-size:12px}
 </style></head>
 <body>
 <div id="app-loader" role="status" aria-label="Loading Vantoqe"><div class="loader-mark"><img id="app-loader-icon" alt="Vantoqe"><span class="loader-orbit" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
@@ -2940,12 +2951,23 @@ async function loadCloudSharedPosts(){
 }
 async function loadCloudShorts(){
  if(!sb)return;
- let q=await sb.from('shorts').select('id,creator_id,caption,media_path,tags,created_at,text_overlay,sticker,filter,glitter,duration_seconds,moderation_hidden').eq('moderation_hidden',false).order('created_at',{ascending:false}).limit(200);
+ const fields='id,creator_id,caption,media_path,media_bucket,visibility,publication_mode,allow_contributions,spoken_captions,contributor_ids,edit_metadata,playback_speed,tags,created_at,text_overlay,sticker,filter,glitter,duration_seconds,moderation_hidden';
+ let q=await sb.from('shorts').select(fields).eq('moderation_hidden',false).order('created_at',{ascending:false}).limit(200);
  if(q.error){console.warn('Shorts metadata load fallback',q.error.message);q=await sb.from('shorts').select('id,creator_id,caption,media_path,tags,created_at,moderation_hidden').eq('moderation_hidden',false).order('created_at',{ascending:false}).limit(200)}
  if(q.error){console.warn('Published Shorts could not be loaded',q.error.message);return}
- const rows=q.data||[],ids=[...new Set(rows.map(x=>x.creator_id))],p=ids.length?await sb.from('profiles').select('id,username').in('id',ids):{data:[],error:null};
+ const rows=q.data||[],ids=[...new Set(rows.flatMap(x=>[x.creator_id,...(x.contributor_ids||[])]).filter(Boolean))],p=ids.length?await sb.from('profiles').select('id,username').in('id',ids):{data:[],error:null};
  if(p.error)console.warn('Short creator profiles could not be loaded',p.error.message);const handles=new Map((p.data||[]).map(x=>[x.id,x.username]));
- const mapped=rows.map(x=>({id:x.id,by:handles.get(x.creator_id)||x.creator_id,url:sb.storage.from('vantoqe-shorts').getPublicUrl(x.media_path).data.publicUrl,type:/\.(webm|mov)$/i.test(x.media_path)?(/\.mov$/i.test(x.media_path)?'video/quicktime':'video/webm'):'video/mp4',dur:Number(x.duration_seconds)||0,cap:x.caption||'',tags:x.tags||[],likes:0,cm:[],mediaPath:x.media_path,cloud:true,textOverlay:x.text_overlay||'',sticker:x.sticker||'',filter:x.filter||'none',glitter:!!x.glitter}));
+ const mapped=[];
+ for(const x of rows){
+  const bucket=x.media_bucket||'vantoqe-shorts';let url=null;
+  if(bucket==='vantoqe-shared-videos'){
+   const signed=await sb.storage.from(bucket).createSignedUrl(x.media_path,3600);
+   if(signed.error||!signed.data?.signedUrl){console.warn('A Short video could not be opened',signed.error?.message);continue}
+   url=signed.data.signedUrl;
+  }else url=sb.storage.from(bucket).getPublicUrl(x.media_path).data.publicUrl;
+  const cids=x.contributor_ids||[x.creator_id];
+  mapped.push({id:x.id,by:handles.get(x.creator_id)||x.creator_id,url,type:/\.(webm|mov)$/i.test(x.media_path)?(/\.mov$/i.test(x.media_path)?'video/quicktime':'video/webm'):'video/mp4',dur:Number(x.duration_seconds)||0,cap:x.caption||'',tags:x.tags||[],likes:0,cm:[],mediaPath:x.media_path,mediaBucket:bucket,cloud:true,textOverlay:x.text_overlay||'',sticker:x.sticker||'',filter:x.filter||'none',glitter:!!x.glitter,videoCaption:x.spoken_captions||'',visibility:x.visibility||'public',publicationMode:x.publication_mode||'own',allowContributions:!!x.allow_contributions,contributorIds:cids,contributors:cids.map(id=>handles.get(id)||id),editMetadata:x.edit_metadata||{},playbackSpeed:Number(x.playback_speed)||1});
+ }
  const local=(S.shorts||[]).filter(x=>!x.cloud&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(x.id)));
  S.shorts=[...mapped,...cloudSharedVideoShorts,...local.filter(x=>!mapped.some(y=>String(y.id)===String(x.id))&&!cloudSharedVideoShorts.some(y=>String(y.id)===String(x.id)))];
 }
@@ -3256,7 +3278,7 @@ function openSharedVideoEditor(){
  openModal(`<div class="sv-editor sv-pro-editor">
   <header class="sv-editor-head"><button class="sv-icon" data-act="closeSharedVideoEditor" aria-label="Close editor">×</button><b>SHARED VIDEO EDITOR</b><div class="sv-history"><button class="sv-icon" data-act="sharedVideoUndo" aria-label="Undo">↶</button><button class="sv-icon" data-act="sharedVideoRedo" aria-label="Redo">↷</button></div></header>
   <main class="sv-workspace">
-   <div class="sv-preview-wrap"><video id="sv-editor-video" src="${d.url}" playsinline controls></video><div id="sv-editor-caption" class="sv-preview-caption">${esc(e.caption||'')}</div><div class="sv-creator-caption"><b>${esc(ME?.h||'Creator')}</b><span id="sv-left-caption">${esc(e.caption||'Add a caption…')}</span></div></div>
+   <div class="sv-preview-wrap"><video id="sv-editor-video" src="${d.url}" playsinline controls></video><div id="sv-editor-caption" class="sv-preview-caption">${esc(e.spokenCaptions||e.caption||'')}</div><div class="sv-creator-caption"><b>${esc(ME?.h||'Creator')}</b><span id="sv-left-caption">${esc(e.postCaption||'Add a caption…')}</span></div></div>
    <nav class="sv-tool-rail" aria-label="Editing tools">
      <button data-act="sharedVideoTool" data-id="filters"><span>◐</span><small>Filters</small></button>
      <button data-act="sharedVideoTool" data-id="trim"><span>✂</span><small>Trim & split</small></button>
@@ -3283,7 +3305,7 @@ function renderSharedVideoTool(tool){
  if(tool==='trim')body='<b>Trim & split</b><label>Start <input id="sv-trim-start" type="range" min="0" max="100" step=".1" value="'+(e.start||0)+'"></label><label>End <input id="sv-trim-end" type="range" min="0" max="100" step=".1" value="'+(e.end??100)+'"></label><button data-act="sharedVideoSplit">Split at playhead</button><button data-act="sharedVideoPreviewTrim">Preview trim</button><p id="sv-trim-label">Adjust clip ends, then split or preview.</p><div class="sv-clip-order"><button data-act="sharedVideoMoveClip" data-id="-1">← Move clip</button><button data-act="sharedVideoMoveClip" data-id="1">Move clip →</button></div>';
  if(tool==='sound')body='<b>Sound</b><label>Music / audio file<input id="sv-music" type="file" accept="audio/*"></label><audio id="sv-editor-music" controls '+(e.musicUrl?'':'hidden')+'></audio><label>Original video volume <input id="sv-volume" type="range" min="0" max="1" step=".05" value="'+(e.volume??1)+'"></label><button data-act="sharedVideoVoiceover">Record voiceover</button><span id="sv-voice-status">Add a track or record narration.</span>';
  if(tool==='text')body='<b>Text</b><input id="sv-title-text" maxlength="120" placeholder="Type a title or on-screen text" value="'+esc(e.titleText||'')+'"><label>Text size <input id="sv-text-size" type="range" min="14" max="48" value="'+(e.textSize||24)+'"></label><label>Show from (seconds)<input id="sv-text-start" type="number" min="0" step=".1" value="'+(e.textStart||0)+'"></label><label>Show until (seconds)<input id="sv-text-end" type="number" min="0" step=".1" value="'+(e.textEnd||'')+'"></label><button data-act="sharedVideoApplyText">Add / update text</button>';
- if(tool==='captions')body='<b>Captions</b><button data-act="sharedVideoAutoCaptions">Generate captions</button><textarea id="sv-caption" maxlength="1000" placeholder="Review and correct the generated captions…">'+esc(e.caption||'')+'</textarea><button data-act="sharedVideoApplyCaption">Apply captions</button><small id="sv-caption-status">Automatic transcription depends on speech recognition support on this device. You can always edit captions here.</small>';
+ if(tool==='captions')body='<b>Spoken captions / transcription</b><button data-act="sharedVideoAutoCaptions">Generate captions</button><textarea id="sv-spoken-captions" maxlength="1000" placeholder="Review and correct what the video says…">'+esc(e.spokenCaptions||e.caption||'')+'</textarea><button data-act="sharedVideoApplyCaption">Apply spoken captions</button><small id="sv-caption-status">These subtitles are separate from the written post caption added when you press Post.</small>';
  if(tool==='filters')body='<b>Filters & adjustments</b><div class="sv-chip-row">'+Object.keys(SHARED_VIDEO_FILTERS).map(k=>'<button class="sv-chip" data-act="sharedVideoFilter" data-id="'+k+'" aria-pressed="'+(e.filter===k)+'">'+k+'</button>').join('')+'</div><label>Brightness <input id="sv-brightness" type="range" min="50" max="150" value="'+(e.brightness||100)+'"></label><label>Contrast <input id="sv-contrast" type="range" min="50" max="150" value="'+(e.contrast||100)+'"></label><label>Warmth <input id="sv-warmth" type="range" min="-50" max="50" value="'+(e.warmth||0)+'"></label>';
  if(tool==='speed')body='<b>Playback speed</b><div class="sv-chip-row">'+[.25,.5,.75,1,1.25,1.5,2,3].map(n=>'<button class="sv-chip" data-act="sharedVideoSpeed" data-id="'+n+'" aria-pressed="'+((e.speed||1)===n)+'">'+n+'×</button>').join('')+'</div>';
  if(tool==='more')body='<b>More tools</b><div class="sv-more-grid"><button data-act="sharedVideoMore" data-id="stickers">Stickers</button><button data-act="sharedVideoMore" data-id="crop">Crop</button><button data-act="sharedVideoMore" data-id="transitions">Transitions</button><button data-act="sharedVideoMore" data-id="draw">Draw</button><button data-act="sharedVideoMore" data-id="cover">Cover frame</button></div><span id="sv-more-status">Choose a tool to edit this clip.</span>';
@@ -3297,7 +3319,50 @@ function renderSharedVideoTool(tool){
  const music=$('#sv-music');if(music)music.addEventListener('change',()=>{const file=music.files?.[0];if(!file)return;e.musicUrl=URL.createObjectURL(file);const a=$('#sv-editor-music');if(a){a.src=e.musicUrl;a.hidden=false}toast('Audio track added to this session')});
 }
 function updateSharedVideoTrimLabel(){const v=$('#sv-editor-video'),a=$('#sv-trim-start'),b=$('#sv-trim-end'),o=$('#sv-trim-label');if(!v||!a||!b)return;const d=v.duration||0;if(o)o.textContent=d?Math.round(d*Number(a.value)/100)+'s – '+Math.round(d*Number(b.value)/100)+'s':'Trim points selected'}
-function applySharedVideoEdit(){const d=S.sharedVideoDraft,v=$('#sv-editor-video');if(!d||!v)return;d.edit=d.edit||{};d.edit.start=Number($('#sv-trim-start')?.value||0);d.edit.end=Number($('#sv-trim-end')?.value||100);d.edit.caption=$('#sv-caption')?.value||'';d.edit.volume=Number($('#sv-volume')?.value||1);d.edit.cover=Number($('#sv-cover')?.value||0);v.volume=d.edit.volume;const c=$('#sv-editor-caption');if(c)c.textContent=d.edit.caption;updateSharedVideoTrimLabel()}
+function applySharedVideoEdit(){const d=S.sharedVideoDraft,v=$('#sv-editor-video');if(!d||!v)return;d.edit=d.edit||{};d.edit.start=Number($('#sv-trim-start')?.value??d.edit.start??0);d.edit.end=Number($('#sv-trim-end')?.value??d.edit.end??100);d.edit.spokenCaptions=$('#sv-spoken-captions')?.value??d.edit.spokenCaptions??d.edit.caption??'';d.edit.volume=Number($('#sv-volume')?.value??d.edit.volume??1);d.edit.cover=Number($('#sv-cover')?.value??d.edit.cover??0);v.volume=d.edit.volume;const c=$('#sv-editor-caption');if(c)c.textContent=d.edit.spokenCaptions;updateSharedVideoTrimLabel()}
+
+async function openSharedVideoPublishReview(){
+ const d=S.sharedVideoDraft;if(!d?.file||!d?.url){toast('Record or choose a video first.');return}
+ if(!cloudUser||!sb){toast('Sign in to publish a Shared Video Short.');return}
+ applySharedVideoEdit();d.edit=d.edit||{};
+ const extra=Array.isArray(d.contributorIds)?d.contributorIds:[];
+ const contributorIds=[...new Set([cloudUser.id,...extra])].filter(x=>/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(x)));
+ const q=contributorIds.length?await sb.from('profiles').select('id,username').in('id',contributorIds):{data:[]};
+ const names=new Map((q.data||[]).map(x=>[x.id,x.username]));d.publishContributorIds=contributorIds.length?contributorIds:[cloudUser.id];
+ $('#modal')?.classList.remove('shared-video-editor-mode');
+ const caption=d.edit.postCaption||'';
+ openModal('<div class="sv-publish-review"><div class="sv-publish-head"><div><p class="eyebrow">PASS THE PIECE · SHARED VIDEO</p><h2>Review before posting</h2></div><button class="ibtn" data-act="closeModal" aria-label="Close">×</button></div><div class="sv-publish-video"><video id="sv-publish-preview" src="'+d.url+'" controls playsinline></video><div class="sv-publish-caption-overlay" id="sv-publish-caption-preview">'+esc(caption)+'</div></div><div class="sv-publish-field"><label for="sv-publish-caption">Post caption</label><textarea id="sv-publish-caption" maxlength="3000" placeholder="Write something about this video…">'+esc(caption)+'</textarea><small class="sv-publish-note">This written caption appears at the bottom-left. It is separate from spoken-word transcription.</small></div><section><b>Contributors</b><div class="sv-publish-contributors mt">'+d.publishContributorIds.map(id=>'<span class="sv-publish-person">@'+esc(names.get(id)||(id===cloudUser.id?ME?.h||'you':'Collaborator'))+'</span>').join('')+'</div><small class="sv-publish-note">These are the contributors currently linked to this recording.</small></section><section class="gap"><b>How would you like to publish?</b><label class="sv-publish-choice"><input type="radio" name="sv-publish-mode" value="own" checked><span><b>Post as my own Short</b><small>Publish it as your own Short.</small></span></label><label class="sv-publish-choice"><input type="radio" name="sv-publish-mode" value="open_contributions"><span><b>Open for contributions</b><small>Mark this Short as open so other creators can review it and request to contribute.</small></span></label></section><div class="sv-publish-field"><label for="sv-publish-audience">Who can watch this Short?</label><select id="sv-publish-audience"><option value="public">Everyone</option><option value="followers">Followers only</option><option value="private">Only me</option></select></div><p class="err" id="sv-publish-error" role="alert"></p><button class="btn block lift" data-act="sharedVideoPublish">Publish Short</button><p class="sv-publish-note">After publishing, it will appear in the Home page Shorts section and the main Shorts feed.</p></div>');
+ const preview=$('#sv-publish-preview');if(preview){preview.playbackRate=d.edit.speed||1;preview.style.filter=SHARED_VIDEO_FILTERS[d.edit.filter]||'none'}
+}
+async function publishSharedVideoShort(){
+ const d=S.sharedVideoDraft,error=$('#sv-publish-error'),button=$('#modal [data-act="sharedVideoPublish"]');if(!d?.file||!cloudUser||!sb){if(error)error.textContent='Sign in and choose a video before publishing.';return}
+ const caption=($('#sv-publish-caption')?.value||'').trim(),mode=$('input[name="sv-publish-mode"]:checked')?.value||'own',visibility=$('#sv-publish-audience')?.value||'public';
+ if(mode==='open_contributions'&&visibility==='private'){if(error)error.textContent='Choose Everyone or Followers only to open this video for contributions.';return}
+ if(d.file.size>250*1024*1024){if(error)error.textContent='This video is larger than the 250 MB upload limit.';return}
+ if(button){button.disabled=true;button.textContent='Preparing video…'}
+ let path=null;const id=crypto.randomUUID();
+ try{
+  const file=d.file,mime=(file.type||d.type||'video/webm').split(';')[0].toLowerCase(),ext=mime==='video/mp4'?'mp4':mime==='video/quicktime'?'mov':'webm';
+  path=cloudUser.id+'/'+id+'.'+ext;if(button)button.textContent='Uploading video…';
+  await shortCreatorUploadFile(file,path,mime,button,'vantoqe-shared-videos');
+  if(button)button.textContent='Publishing Short…';
+  const video=$('#sv-publish-preview'),duration=Number(video?.duration)||0,e=d.edit||{},contributorIds=d.publishContributorIds?.length?d.publishContributorIds:[cloudUser.id];
+  const rowData={id,creator_id:cloudUser.id,caption,media_path:path,media_bucket:'vantoqe-shared-videos',visibility,publication_mode:mode,allow_contributions:mode==='open_contributions',spoken_captions:e.spokenCaptions||e.caption||'',contributor_ids:contributorIds,edit_metadata:{start:Number(e.start||0),end:Number(e.end??100),filter:e.filter||'Original',brightness:Number(e.brightness||100),contrast:Number(e.contrast||100),warmth:Number(e.warmth||0),titleText:e.titleText||'',textSize:Number(e.textSize||24),textStart:Number(e.textStart||0),textEnd:Number(e.textEnd||0),cover:Number(e.cover||0),splits:Array.isArray(e.splits)?e.splits:[]},playback_speed:Number(e.speed)||1,tags:[],text_overlay:JSON.stringify({text:e.titleText||'',position:{x:8,y:38},size:Number(e.textSize||24)}),sticker:'',filter:e.filter||'none',glitter:false,duration_seconds:Math.round(duration)};
+  const saved=await sb.from('shorts').insert(rowData).select('id,creator_id,caption,media_path,media_bucket,visibility,publication_mode,allow_contributions,spoken_captions,contributor_ids,edit_metadata,playback_speed,duration_seconds,created_at').single();
+  if(saved.error)throw saved.error;
+  const signed=await sb.storage.from('vantoqe-shared-videos').createSignedUrl(path,3600);
+  if(signed.error||!signed.data?.signedUrl)throw signed.error||new Error('The published video could not be prepared for preview.');
+  const item={id,by:ME?.h||cloudUser.id,url:signed.data.signedUrl,type:mime,dur:Math.round(duration),cap:caption,tags:[],likes:0,cm:[],mediaPath:path,mediaBucket:'vantoqe-shared-videos',cloud:true,videoCaption:rowData.spoken_captions,visibility,publicationMode:mode,allowContributions:rowData.allow_contributions,contributors:contributorIds.map(x=>x===cloudUser.id?'@'+(ME?.h||'you'):'Collaborator'),contributorIds,editMetadata:rowData.edit_metadata,playbackSpeed:rowData.playback_speed};
+  S.shorts=[item,...(S.shorts||[]).filter(x=>String(x.id)!==String(id))];
+  const oldUrl=d.url,oldMusic=d.edit?.musicUrl,oldVoice=d.edit?.voiceUrl;stopSharedVideoCamera();S.sharedVideoDraft=null;
+  try{if(oldUrl?.startsWith('blob:'))URL.revokeObjectURL(oldUrl);if(oldMusic?.startsWith('blob:'))URL.revokeObjectURL(oldMusic);if(oldVoice?.startsWith('blob:'))URL.revokeObjectURL(oldVoice)}catch(_){}
+  closeModal();render();
+  openModal('<div class="gap" style="text-align:center;padding:20px 4px"><div style="font-size:42px;color:#e9a15d">✓</div><h2>Your video has been successfully published!</h2><p class="sub">It is now listed in the Home page Shorts section and the main Shorts feed.</p><button class="btn block lift" data-act="viewPublishedSharedShort" data-id="'+id+'">View published Short</button><button class="btn ghost block" data-act="closeModal">Done</button></div>');
+ }catch(err){
+  if(path)try{await sb.storage.from('vantoqe-shared-videos').remove([path])}catch(_){}
+  console.error('Shared Video publishing failed',err);if(error)error.textContent=vantoqeExplainError(err,'Could not publish this video. Check your connection and try again.');if(button){button.disabled=false;button.textContent='Publish Short'}
+ }
+}
 
 function sharedVideoRecordToggle(){
   const status=$('#shared-video-camera-status'),button=$('#shared-video-record');
@@ -3803,8 +3868,8 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
  sharedVideoTool(d){renderSharedVideoTool(d.id)},
  sharedVideoToolClose(){const p=$('#sv-tool-panel');if(p)p.hidden=true},
  sharedVideoApplyText(){const d=S.sharedVideoDraft;if(!d)return;d.edit=d.edit||{};d.edit.titleText=$('#sv-title-text')?.value||'';d.edit.textSize=Number($('#sv-text-size')?.value||24);d.edit.textStart=Number($('#sv-text-start')?.value||0);d.edit.textEnd=Number($('#sv-text-end')?.value||0);let o=$('#sv-title-overlay');if(!o){o=document.createElement('div');o.id='sv-title-overlay';o.className='sv-title-overlay';$('.sv-preview-wrap')?.appendChild(o)}o.textContent=d.edit.titleText;o.style.fontSize=d.edit.textSize+'px';o.hidden=!d.edit.titleText;let drag=false,sy=0,st=0;o.onpointerdown=e=>{drag=true;sy=e.clientY;st=parseFloat(o.style.top)||42;o.setPointerCapture(e.pointerId)};o.onpointermove=e=>{if(drag){o.style.top=Math.max(5,Math.min(80,st+(e.clientY-sy)/Math.max(1,$('.sv-preview-wrap').clientHeight)*100))+'%';o.style.bottom='auto'}};o.onpointerup=()=>drag=false;toast('Text added. Drag it to position it.')},
- sharedVideoApplyCaption(){const d=S.sharedVideoDraft;if(!d)return;d.edit=d.edit||{};d.edit.caption=$('#sv-caption')?.value||'';const c=$('#sv-editor-caption'),l=$('#sv-left-caption');if(c)c.textContent=d.edit.caption;if(l)l.textContent=d.edit.caption||'Add a caption…';toast('Captions updated in preview')},
- async sharedVideoAutoCaptions(){const status=$('#sv-caption-status'),d=S.sharedVideoDraft;if(!d)return;const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){if(status)status.textContent='Automatic speech recognition is not supported in this browser. Type or paste captions below.';return}try{const rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang=navigator.language||'en-US';if(status)status.textContent='Listening for speech…';rec.onresult=e=>{let out='';for(let i=0;i<e.results.length;i++)out+=e.results[i][0].transcript+(e.results[i].isFinal?' ':'');const box=$('#sv-caption');if(box)box.value=out};rec.onerror=()=>{if(status)status.textContent='Could not generate captions. You can correct them manually.'};rec.onend=()=>{if(status)status.textContent='Transcript ready to review and correct.'};rec.start();setTimeout(()=>{try{rec.stop()}catch(e){}},30000)}catch(e){if(status)status.textContent='Automatic captions are unavailable here. You can type them manually.'}},
+ sharedVideoApplyCaption(){const d=S.sharedVideoDraft;if(!d)return;d.edit=d.edit||{};d.edit.spokenCaptions=$('#sv-spoken-captions')?.value||'';const c=$('#sv-editor-caption');if(c)c.textContent=d.edit.spokenCaptions;toast('Spoken captions updated in preview')},
+ async sharedVideoAutoCaptions(){const status=$('#sv-caption-status'),d=S.sharedVideoDraft;if(!d)return;const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){if(status)status.textContent='Automatic speech recognition is not supported in this browser. Type or paste captions below.';return}try{const rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang=navigator.language||'en-US';if(status)status.textContent='Listening for speech…';rec.onresult=e=>{let out='';for(let i=0;i<e.results.length;i++)out+=e.results[i][0].transcript+(e.results[i].isFinal?' ':'');const box=$('#sv-spoken-captions');if(box)box.value=out};rec.onerror=()=>{if(status)status.textContent='Could not generate captions. You can correct them manually.'};rec.onend=()=>{if(status)status.textContent='Transcript ready to review and correct.'};rec.start();setTimeout(()=>{try{rec.stop()}catch(e){}},30000)}catch(e){if(status)status.textContent='Automatic captions are unavailable here. You can type them manually.'}},
  sharedVideoSplit(){const d=S.sharedVideoDraft,v=$('#sv-editor-video');if(!d||!v)return;d.edit=d.edit||{};d.edit.splits=d.edit.splits||[];d.edit.splits.push(Number(v.currentTime.toFixed(2)));d.edit.splits.sort((a,b)=>a-b);const t=$('#sv-time-label');if(t)t.textContent='Split points: '+d.edit.splits.length;toast('Split point added to the edit timeline')},
  sharedVideoMoveClip(d){const el=$('#sv-time-label');if(el)el.textContent=Number(d.id)<0?'Clip moved earlier':'Clip moved later';toast('Clip order control selected')},
  sharedVideoSelectClip(d){const el=$('#sv-time-label');if(el)el.textContent='Clip '+(Number(d.id)+1)+' selected'},
@@ -3813,7 +3878,9 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
  sharedVideoUndo(){toast('Undo history is not yet available for this edit session')},
  sharedVideoRedo(){toast('Redo history is not yet available for this edit session')},
  sharedVideoDraftSave(){applySharedVideoEdit();const d=S.sharedVideoDraft;if(d){d.edit=d.edit||{};d.edit.savedAt=new Date().toISOString();toast('Draft settings saved for this session')} },
- sharedVideoPost(){toast('Posting is not connected to the shared-video publishing service yet. Your draft has not been posted.')},
+ sharedVideoPost(){openSharedVideoPublishReview()},
+  sharedVideoPublish(){publishSharedVideoShort()},
+  viewPublishedSharedShort(d){closeModal();openShorts(d.id)},
 
 
  startSharedVideo(){S.passPieceChoice='video';startSharedVideoCamera()},
@@ -4690,7 +4757,7 @@ document.addEventListener('pointerdown',e=>{const el=e.target.closest?.('[data-s
 document.addEventListener('pointermove',e=>{if(!sharedPostLayerDrag||!S.sharedDraft)return;const layer=S.sharedDraft.layers?.find(x=>x.id===sharedPostLayerDrag.id),r=sharedPostLayerDrag.rect;if(!layer)return;layer.x=Math.max(5,Math.min(95,(e.clientX-r.left)/r.width*100));layer.y=Math.max(8,Math.min(88,(e.clientY-r.top)/r.height*100));const el=document.querySelector('[data-sp-layer="'+layer.id+'"]');if(el){el.style.left=layer.x+'%';el.style.top=layer.y+'%'}});
 document.addEventListener('pointerup',()=>{sharedPostLayerDrag=null});
 document.addEventListener('input',e=>{if(e.target.id==='sh-text'&&S.sh){S.sh.text=e.target.value;shPending()}});
-document.addEventListener('input',e=>{if(['sv-trim-start','sv-trim-end','sv-volume','sv-cover','sv-caption'].includes(e.target.id))applySharedVideoEdit()});
+document.addEventListener('input',e=>{if(['sv-trim-start','sv-trim-end','sv-volume','sv-cover','sv-spoken-captions'].includes(e.target.id))applySharedVideoEdit();if(e.target.id==='sv-publish-caption'){const d=S.sharedVideoDraft;if(d){d.edit=d.edit||{};d.edit.postCaption=e.target.value}const p=$('#sv-publish-caption-preview');if(p)p.textContent=e.target.value}});
 document.addEventListener('change',e=>{
   if(e.target.id==='shared-video-gallery-input'){
     const f=e.target.files?.[0];if(!f)return;
@@ -5031,9 +5098,9 @@ document.addEventListener('pointerdown',e=>{
  const move=ev=>{if(resize){const z=Math.max(16,Math.min(100,base+(ev.clientX-sx)*.35));item.style.fontSize=z+'px';if(k==='text')d.textSize=z;else d.stickerSize=z}else{pos.x=Math.max(0,Math.min(88,pos.x+(ev.clientX-sx)/stage.width*100));pos.y=Math.max(0,Math.min(92,pos.y+(ev.clientY-sy)/stage.height*100));item.style.left=pos.x+'%';item.style.top=pos.y+'%'}};
  const up=()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up)};document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
 });
-async function shortCreatorUploadFile(blob,path,mime,button){
+async function shortCreatorUploadFile(blob,path,mime,button,bucketName='vantoqe-shorts'){
  if(blob.size<=6*1024*1024){
-  const result=await sb.storage.from('vantoqe-shorts').upload(path,blob,{contentType:mime,upsert:false});
+  const result=await sb.storage.from(bucketName).upload(path,blob,{contentType:mime,upsert:false});
   if(result.error)throw result.error;
   if(button)button.textContent='Uploading…';
   return;
@@ -5047,7 +5114,7 @@ async function shortCreatorUploadFile(blob,path,mime,button){
    endpoint,retryDelays:[0,1000,3000,5000,10000,20000],
    headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+data.session.access_token,'x-upsert':'false'},
    uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
-   metadata:{bucketName:'vantoqe-shorts',objectName:path,contentType:mime,cacheControl:'3600'},
+   metadata:{bucketName,objectName:path,contentType:mime,cacheControl:'3600'},
    onError:reject,
    onProgress:(sent,total)=>{if(button)button.textContent='Uploading '+Math.min(100,Math.round(sent/Math.max(1,total)*100))+'%'},
    onSuccess:resolve
