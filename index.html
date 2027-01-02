@@ -1534,19 +1534,26 @@ function vSettings(){
 function vRecovery(){
  const email=S.recoveryEmail||'';
  const verified=!!S.recoveryEmailVerified;
+ const adding=!!S.recoveryAddingAnother;
  return `<button class="back" data-act="back">${ic('back',20)}Settings</button>
  <h1 class="h1" style="margin-top:12px">Recovery options.</h1>
- <p class="sub">Add a private email address to receive a one-time verification code. Your recovery email is not shown on your public profile.</p>
+ <p class="sub">Your recovery email is private and is only used to help you regain access to your account.</p>
  <section class="card mt" style="padding:16px">
-  <div class="row between" style="align-items:center"><b>Recovery email</b><span class="pill ${verified?'mint':'soft'}">${verified?'Verified':'Not verified'}</span></div>
-  ${verified?`<p class="sub mt">Current verified email: <b>${esc(email)}</b></p>`: `<p class="sub mt">No verified recovery email is connected to this account.</p>`}
-  <label class="field-label mt" for="recovery-email">Email address</label>
-  <input id="recovery-email" class="input mt" type="email" autocomplete="email" value="${esc(email)}" placeholder="Enter an email address" />
-  <button class="btn primary block mt" data-act="sendRecoveryEmail">Send verification code</button>
-  <label class="field-label mt" for="recovery-email-code">Six-digit verification code</label>
-  <input id="recovery-email-code" class="input mt" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="Enter the code sent to your email" />
-  <button class="btn block mt" data-act="verifyRecoveryEmail">Verify email</button>
-  ${verified?`<button class="btn ghost block mt" data-act="removeRecoveryEmail" style="color:var(--err)">Remove verified email</button>`:''}
+  ${verified&&!adding?`
+   <div class="row between" style="align-items:center"><b>Verified recovery email</b><span class="pill mint">Verified</span></div>
+   <p class="sub mt">${esc(email)}</p>
+   <button class="btn primary block mt" data-act="addRecoveryEmail">Add another</button>
+   <button class="btn ghost block mt" data-act="removeRecoveryEmail" style="color:var(--err)">Remove verified email</button>
+  `:`
+   ${verified?`<p class="sub mt">Current verified email: <b>${esc(email)}</b>. Verifying another email will replace it.</p>`: `<p class="sub mt">No verified recovery email is connected to this account.</p>`}
+   <label class="field-label mt" for="recovery-email">Email address</label>
+   <input id="recovery-email" class="input mt" type="email" autocomplete="email" placeholder="Enter an email address" />
+   <button class="btn primary block mt" data-act="sendRecoveryEmail">Send verification code</button>
+   <label class="field-label mt" for="recovery-email-code">Six-digit verification code</label>
+   <input id="recovery-email-code" class="input mt" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="Enter the code sent to your email" />
+   <button class="btn block mt" data-act="verifyRecoveryEmail">Verify email</button>
+   ${verified?`<button class="btn ghost block mt" data-act="cancelAddRecoveryEmail">Cancel</button>`:''}
+  `}
  </section>`;
 }
 function vPrivacy(){
@@ -4329,12 +4336,18 @@ editTurn(d){
   if(data.already_verified){S.recoveryEmail=email;S.recoveryEmailVerified=true;render();toast('This recovery email is already verified.');return}
   toast('A six-digit code has been sent from no-reply@vantoqe.com. It expires in 10 minutes.');
  },
+ addRecoveryEmail(){
+  S.recoveryAddingAnother=true;render();
+ },
+ cancelAddRecoveryEmail(){
+  S.recoveryAddingAnother=false;render();
+ },
  async verifyRecoveryEmail(){
   const email=$('#recovery-email')?.value.trim().toLowerCase(),code=$('#recovery-email-code')?.value.trim();
   if(!email||!code){toast('Enter the email and six-digit verification code.');return}
   const {data,error}=await sb.functions.invoke('vantoqe-recovery',{body:{action:'verify_code',email,code}});
   if(error||!data?.success){toast(data?.error||'Email verification failed. Please try again.');return}
-  S.recoveryEmail=email;S.recoveryEmailVerified=true;render();toast('Recovery email verified.');
+  S.recoveryEmail=email;S.recoveryEmailVerified=true;S.recoveryAddingAnother=false;render();toast('Recovery email verified.');
  },
  async removeRecoveryEmail(){
   if(!sb||!cloudUser){toast('Sign in to manage recovery options.');return}
@@ -4342,7 +4355,7 @@ editTurn(d){
   if(!confirm('Remove this verified recovery email from your Vantoqe account?'))return;
   const {data,error}=await sb.functions.invoke('vantoqe-recovery',{body:{action:'remove'}});
   if(error||!data?.success){toast(data?.error||'Could not remove the recovery email.');return}
-  S.recoveryEmail='';S.recoveryEmailVerified=false;render();toast('Recovery email removed.');
+  S.recoveryEmail='';S.recoveryEmailVerified=false;S.recoveryAddingAnother=false;render();toast('Recovery email removed.');
  },
  deleteAccount(){
   if(!cloudUser||!sb){toast('Sign in to delete your account.');return}
