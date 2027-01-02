@@ -4926,6 +4926,8 @@ document.addEventListener('change',e=>{
     if(/^image\//.test(f.type)){
       if(!['image/jpeg','image/png','image/webp'].includes(f.type)){if(er)er.textContent='That file type isn’t supported. Please choose another.';e.target.value='';return}
       imgToDataUrl(f).then(u=>{S.fileUrl=u;const pv=$('#prev');if(isAv){if(pv)pv.innerHTML='<img class="avimg" src="'+u+'" alt="Preview of your new profile photo">'}else{S.postOriginalUrl=u;S.postEffect='original';renderPostPhotoEditor()}}).catch(()=>{const e2=$('#err');if(e2)e2.textContent='That image can’t be read. Please choose another.'});
+    }
+  }
 });
 
 document.addEventListener('change',async e=>{if(e.target.id!=='story-file')return;const f=e.target.files?.[0];if(!f)return;storyFile=f;const p=$('#story-preview');if(p){const u=URL.createObjectURL(f);p.innerHTML=f.type.startsWith('video/')?'<video src="'+u+'" muted controls playsinline style="width:100%;max-height:220px"></video>':'<img src="'+u+'" alt="Story preview" style="width:100%;max-height:220px;object-fit:contain">'}});
