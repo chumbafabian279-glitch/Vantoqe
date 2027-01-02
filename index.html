@@ -1010,6 +1010,13 @@ body.vq-msg-fullscreen #vq-message-root{height:100%;min-height:0;width:100%;}
 #modal.shared-video-mode .shared-video-camera-close,#modal.shared-video-mode .shared-video-camera-status{z-index:4!important}
 #modal.shared-video-mode .shared-video-camera-controls{z-index:4!important}
 #modal.shared-video-mode .shared-video-camera-controls button{visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+</style><style>
+/* Shared Video is mounted at document.body level to bypass modal/WebView stacking contexts. */
+#shared-video-root{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;z-index:2147483647!important;display:block!important;visibility:visible!important;opacity:1!important;background:#000!important;overflow:hidden!important;isolation:isolate!important}
+#shared-video-root .shared-video-camera{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block!important;visibility:visible!important;opacity:1!important;background:#000!important;color:#fff!important;overflow:hidden!important}
+#shared-video-root .shared-video-camera-shade{z-index:2!important;pointer-events:none!important}
+#shared-video-root .shared-video-camera-close,#shared-video-root .shared-video-camera-status,#shared-video-root .shared-video-camera-controls{z-index:4!important}
+#shared-video-root .shared-video-camera-controls button{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
 </style></head>
 <body>
 <div id="app-loader" role="status" aria-label="Loading Vantoqe"><div class="loader-mark"><img id="app-loader-icon" alt="Vantoqe"><span class="loader-orbit" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
@@ -2647,7 +2654,7 @@ function openModal(html){
   m.classList.add('on');document.body.style.overflow='hidden';
   const f=$('#modal input:not([type=file]),#modal textarea,#modal select');if(f)f.focus({preventScroll:true});
 }
-function closeModal(){if(sharedVideoStream)stopSharedVideoCamera();$('#modal').classList.remove('on','story-mode','live-fullscreen','shared-video-mode','shared-camera-mode','comments-mode','shared-video-editor-mode');$('#modal').innerHTML='';document.body.style.overflow='';S.file=null;S.fileUrl=null}
+function closeModal(){if(sharedVideoStream)stopSharedVideoCamera();document.getElementById('shared-video-root')?.remove();$('#modal').classList.remove('on','story-mode','live-fullscreen','shared-video-mode','shared-camera-mode','comments-mode','shared-video-editor-mode');$('#modal').innerHTML='';document.body.style.overflow='';S.file=null;S.fileUrl=null}
 
 function vantoqeExplainError(error,fallback='Something went wrong. Please try again.'){
  const raw=typeof error==='string'?error:String(error?.message||error?.error_description||error?.error||'');
@@ -3155,9 +3162,10 @@ async function saveSharedPostCollaboratorEdit(){const d=S.sharedDraft;if(!d?.edi
 let sharedVideoStream=null,sharedVideoRecorder=null,sharedVideoChunks=[],sharedVideoFacing='user',sharedVideoPreviewUrl=null;
 async function startSharedVideoCamera(){
   stopSharedVideoCamera();
-  const modal=$('#modal');
-  modal.classList.remove('story-mode','live-fullscreen','shared-camera-mode','comments-mode','shared-video-editor-mode');
-  modal.innerHTML=`<div class="shared-video-camera">
+  document.getElementById('shared-video-root')?.remove();
+  const root=document.createElement('div');
+  root.id='shared-video-root';
+  root.innerHTML=`<div class="shared-video-camera">
    <video id="shared-video-live" autoplay muted playsinline></video><div class="shared-video-camera-shade"></div>
    <button class="shared-video-camera-close" data-act="closeSharedVideoCamera" aria-label="Close camera">${ic('x',24)}</button>
    <div class="shared-video-camera-status" id="shared-video-camera-status">Opening camera…</div>
@@ -3168,12 +3176,13 @@ async function startSharedVideoCamera(){
    </div>
    <input id="shared-video-gallery-input" type="file" accept="video/*" hidden><div id="shared-video-selected" class="shared-video-selected" hidden></div>
   </div>`;
-  modal.classList.add('on','shared-video-mode');
+  root.style.cssText='position:fixed;inset:0;width:100vw;height:100dvh;z-index:2147483647;display:block;visibility:visible;opacity:1;background:#000;overflow:hidden;isolation:isolate';
+  document.body.appendChild(root);
   document.body.style.overflow='hidden';
   try{
     if(window.vantoqeRequestAppPermissions)await window.vantoqeRequestAppPermissions(['camera','microphone']);
     sharedVideoStream=await navigator.mediaDevices.getUserMedia({audio:true,video:{facingMode:sharedVideoFacing,width:{ideal:1080},height:{ideal:1920}}});
-    const v=$('#shared-video-live');if(!v)throw new Error('Camera preview element is missing.');const videoTrack=sharedVideoStream.getVideoTracks()[0];if(!videoTrack||videoTrack.readyState!=='live')throw new Error('The camera did not provide a live video track.');v.muted=true;v.autoplay=true;v.playsInline=true;v.setAttribute('muted','');v.setAttribute('autoplay','');v.setAttribute('playsinline','');v.style.cssText='position:absolute;display:block;visibility:visible;opacity:1;z-index:1;inset:0;width:100%;height:100%;object-fit:cover;background:#000';v.srcObject=sharedVideoStream;await new Promise((resolve,reject)=>{let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);resolve()};const timer=setTimeout(()=>{if(v.videoWidth&&v.videoHeight)finish();else{done=true;reject(new Error('Camera is connected, but the preview is not producing video frames.'))}},7000);v.addEventListener('loadeddata',finish,{once:true});v.addEventListener('playing',finish,{once:true});});await v.play();if(!v.videoWidth||!v.videoHeight)throw new Error('Camera is connected, but the preview is not producing video frames.');
+    const v=$('#shared-video-live');if(!v)throw new Error('Camera preview element is missing.');const videoTrack=sharedVideoStream.getVideoTracks()[0];if(!videoTrack||videoTrack.readyState!=='live')throw new Error('The camera did not provide a live video track.');v.muted=true;v.autoplay=true;v.playsInline=true;v.setAttribute('muted','');v.setAttribute('autoplay','');v.setAttribute('playsinline','');v.style.cssText='position:absolute;display:block;visibility:visible;opacity:1;z-index:1;inset:0;width:100%;height:100%;object-fit:cover;background:#000;transform:translateZ(0);-webkit-transform:translateZ(0);will-change:transform';v.srcObject=sharedVideoStream;await new Promise((resolve,reject)=>{let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);resolve()};const timer=setTimeout(()=>{if(v.videoWidth&&v.videoHeight)finish();else{done=true;reject(new Error('Camera is connected, but the preview is not producing video frames.'))}},7000);v.addEventListener('loadeddata',finish,{once:true});v.addEventListener('playing',finish,{once:true});});await v.play();if(!v.videoWidth||!v.videoHeight)throw new Error('Camera is connected, but the preview is not producing video frames.');
     const status=$('#shared-video-camera-status');if(status)status.textContent='Ready to record';
   }catch(err){const status=$('#shared-video-camera-status');if(status)status.textContent='Camera unavailable. Check permissions or use Gallery.';console.warn('Shared video camera unavailable',err)}
 }
@@ -3183,7 +3192,7 @@ function stopSharedVideoCamera(){
 }
 
 const SHARED_VIDEO_FILTERS={Original:'none',Warm:'sepia(.28) saturate(1.25)',Cool:'saturate(1.08) hue-rotate(12deg)',Mono:'grayscale(1)',Vintage:'sepia(.48) contrast(.92) saturate(.8)',Vivid:'saturate(1.45) contrast(1.08)',Fade:'contrast(.88) brightness(1.08) saturate(.82)'};
-function openSharedVideoEditor(){const d=S.sharedVideoDraft;if(!d?.url){toast('Record or upload a video first.');return}stopSharedVideoCamera();d.edit=d.edit||{start:0,end:100,filter:'Original',speed:1,volume:1,caption:'',cover:0};const e=d.edit;
+function openSharedVideoEditor(){const d=S.sharedVideoDraft;if(!d?.url){toast('Record or upload a video first.');return}stopSharedVideoCamera();document.getElementById('shared-video-root')?.remove();d.edit=d.edit||{start:0,end:100,filter:'Original',speed:1,volume:1,caption:'',cover:0};const e=d.edit;
 openModal(`<div class="sv-editor"><header class="sv-editor-head"><button class="sv-icon" data-act="closeSharedVideoEditor" aria-label="Back">‹</button><b>SHORTS EDITOR</b><button class="sv-done" data-act="sharedVideoEditorSave">Save draft</button></header><div class="sv-preview-wrap"><video id="sv-editor-video" src="${d.url}" playsinline controls></video><div id="sv-editor-caption" class="sv-preview-caption">${esc(e.caption||'')}</div><div class="sv-cover-marker" id="sv-cover-marker" hidden>Cover selected</div></div><div class="sv-editor-body">
 <section class="sv-editor-section"><b>Trim video</b><div class="sv-range-row"><label for="sv-trim-start">Start</label><input id="sv-trim-start" type="range" min="0" max="100" step=".1" value="${e.start||0}"></div><div class="sv-range-row"><label for="sv-trim-end">End</label><input id="sv-trim-end" type="range" min="0" max="100" step=".1" value="${e.end??100}"></div><small id="sv-trim-label">Adjust the start and end points</small><button class="sv-chip" data-act="sharedVideoPreviewTrim">Preview trimmed section</button></section>
 <section class="sv-editor-section"><b>Filters and effects</b><div class="sv-chip-row">${Object.keys(SHARED_VIDEO_FILTERS).map(k=>'<button class="sv-chip" data-act="sharedVideoFilter" data-id="'+k+'" aria-pressed="'+(e.filter===k)+'">'+k+'</button>').join('')}</div></section>
