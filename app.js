@@ -239,7 +239,7 @@ function render(){
 }
 function renderInner(){
   if(S.auth){$('#top').style.display='none';$('#nav').style.display='none';$('#view').innerHTML=vAuth();return}
-  if(VANTOQE_SESSION?.user?.id&&!VANTOQE_STUDIO_CHECKED){VANTOQE_STUDIO_CHECKED=true;syncVantoqeStudioAccess().then(()=>{if(['studio','studioSection'].includes(S.route.name))render()}).catch(()=>{VANTOQE_STUDIO_ACCESS=false})}
+  if(VANTOQE_SESSION?.user?.id&&!VANTOQE_STUDIO_CHECKED){VANTOQE_STUDIO_CHECKED=true;syncVantoqeStudioAccess().then(()=>{if(['profile','creator','studio','studioSection'].includes(S.route.name))render()}).catch(()=>{VANTOQE_STUDIO_ACCESS=false;VANTOQE_AUTH_PROFILE=null})}
   $('#top').style.display='';$('#nav').style.display='';
   const r=S.route;const isMessaging=r.name==='messages'||r.name==='thread';$('#app').classList.toggle('messaging-fullscreen',isMessaging);$('#top').style.display=isMessaging?'none':'';$('#nav').style.display=isMessaging?'none':'';document.body.classList.toggle('messaging-active',isMessaging);let h='';
   if(r.name==='home')h=vHome();
@@ -249,8 +249,8 @@ function renderInner(){
   else if(r.name==='activity')h=vActivity();
   else if(r.name==='messages')h=vMessages();
   else if(r.name==='thread')h=vThread(r.id);
-  else if(r.name==='creator')h=vProfile(person(r.id));
-  else if(r.name==='profile')h=vProfile(ME);
+  else if(r.name==='creator')h=vProfile(VANTOQE_AUTH_PROFILE&&r.id===VANTOQE_AUTH_PROFILE.h?vantoqeOwnProfile():person(r.id));
+  else if(r.name==='profile')h=vProfile(vantoqeOwnProfile());
   else if(r.name==='studio')h=vStudio();
   else if(r.name==='studioSection')h=vStudioSection(r.id);
   else if(r.name==='settings')h=vSettings();
@@ -1114,7 +1114,7 @@ const VANTOQE_LIVE_URL=VANTOQE_SUPABASE_URL+'/functions/v1/vantoqe-live';
 const VANTOQE_SESSION_KEY='vantoqe-auth-session-v1';
 let VANTOQE_SESSION=null,VANTOQE_FOLLOW_SYNC=null,liveRoom=null,liveStreamId=null,liveRole=null,liveClientPromise=null,liveVideoTrack=null,liveFacingMode='user',liveInteractionTimer=null,liveHomeStreams=[],liveHomeBusy=false;const liveSeenReactionIds=new Set();
 try{VANTOQE_SESSION=JSON.parse(localStorage.getItem(VANTOQE_SESSION_KEY)||'null')}catch(_){VANTOQE_SESSION=null}
-let VANTOQE_STUDIO_ACCESS=false,VANTOQE_STUDIO_CHECKED=false;
+let VANTOQE_STUDIO_ACCESS=false,VANTOQE_STUDIO_CHECKED=false,VANTOQE_AUTH_PROFILE=null;
 function storeVantoqeSession(r){VANTOQE_SESSION={access_token:r.session.access_token,refresh_token:r.session.refresh_token,expires_at:r.session.expires_at||Math.floor(Date.now()/1000)+3600,user:r.user};VANTOQE_STUDIO_ACCESS=false;VANTOQE_STUDIO_CHECKED=false;try{localStorage.setItem(VANTOQE_SESSION_KEY,JSON.stringify(VANTOQE_SESSION))}catch(_){}}
 function clearVantoqeSession(){VANTOQE_SESSION=null;try{localStorage.removeItem(VANTOQE_SESSION_KEY)}catch(_){}}
 async function vantoqeAuth(body){const r=await fetch(VANTOQE_AUTH_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Authentication failed.');return d}
@@ -1133,9 +1133,15 @@ async function vantoqeMessageRequest(path,method='GET',body=null){
 }
 async function syncVantoqeStudioAccess(){
  if(!VANTOQE_SESSION?.user?.id)return false;
- const rows=await vantoqeMessageRequest('profiles?id=eq.'+encodeURIComponent(VANTOQE_SESSION.user.id)+'&select=studio_access&limit=1');
- VANTOQE_STUDIO_ACCESS=!!rows?.[0]?.studio_access;VANTOQE_STUDIO_CHECKED=true;return VANTOQE_STUDIO_ACCESS;
+ const rows=await vantoqeMessageRequest('profiles?id=eq.'+encodeURIComponent(VANTOQE_SESSION.user.id)+'&select=id,username,display_name,bio,website,creative_categories,avatar_path,studio_access&limit=1');
+ const profile=rows?.[0]||null;
+ if(profile?.username){
+  VANTOQE_AUTH_PROFILE={id:profile.id,h:profile.username,n:profile.display_name||profile.username,bio:profile.bio||'',sp:Array.isArray(profile.creative_categories)&&profile.creative_categories.length?profile.creative_categories:['Creator'],link:profile.website||'',img:null,f:0,acct:1};
+  cacheMessageProfile(profile);
+ }else VANTOQE_AUTH_PROFILE=null;
+ VANTOQE_STUDIO_ACCESS=!!profile?.studio_access;VANTOQE_STUDIO_CHECKED=true;return VANTOQE_STUDIO_ACCESS;
 }
+function vantoqeOwnProfile(){return VANTOQE_AUTH_PROFILE?Object.assign({},VANTOQE_AUTH_PROFILE,{me:true}):ME;}
 
 async function syncVantoqeFollowStats(username){
  if(!VANTOQE_SESSION?.user?.id||!username)return null;
