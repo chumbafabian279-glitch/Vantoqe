@@ -3350,9 +3350,9 @@ async function publishSharedVideoShort(){
  const d=S.sharedVideoDraft,error=$('#sv-publish-error'),button=$('#modal [data-act="sharedVideoPublish"]');if(!d?.file||!cloudUser||!sb){if(error)error.textContent='Sign in and choose a video before publishing.';return}
  const caption=($('#sv-publish-caption')?.value||'').trim(),mode=$('input[name="sv-publish-mode"]:checked')?.value||'own',visibility=$('#sv-publish-audience')?.value||'public';
  if(mode==='open_contributions'&&visibility==='private'){if(error)error.textContent='Choose Everyone or Followers only to open this video for contributions.';return}
- if(d.file.size>250*1024*1024){if(error)error.textContent='This video is larger than the 250 MB upload limit.';return}
+ if((d.publishFile||d.file).size>250*1024*1024){if(error)error.textContent='The final edited video is larger than the 250 MB upload limit.';return}
  if(button){button.disabled=true;button.textContent='Preparing video…'}
- let path=null;const id=crypto.randomUUID();
+ let path=null,rowCreated=false;const id=crypto.randomUUID();
  try{
   const file=d.publishFile||d.file,mime=(file.type||d.type||'video/webm').split(';')[0].toLowerCase(),ext=mime==='video/mp4'?'mp4':mime==='video/quicktime'?'mov':'webm';
   path=cloudUser.id+'/'+id+'.'+ext;if(button)button.textContent='Uploading video…';
@@ -3361,7 +3361,7 @@ async function publishSharedVideoShort(){
   const duration=Number(d.publishDuration)||0,e=d.edit||{},contributorIds=d.publishContributorIds?.length?d.publishContributorIds:[cloudUser.id];
   const rowData={id,creator_id:cloudUser.id,caption,media_path:path,media_bucket:'vantoqe-shared-videos',visibility,publication_mode:mode,allow_contributions:mode==='open_contributions',spoken_captions:e.spokenCaptions||e.caption||'',contributor_ids:contributorIds,edit_metadata:{start:Number(e.start||0),end:Number(e.end??100),filter:e.filter||'Original',brightness:Number(e.brightness||100),contrast:Number(e.contrast||100),warmth:Number(e.warmth||0),titleText:e.titleText||'',textSize:Number(e.textSize||24),textStart:Number(e.textStart||0),textEnd:Number(e.textEnd||0),cover:Number(e.cover||0),splits:Array.isArray(e.splits)?e.splits:[]},playback_speed:Number(e.speed)||1,tags:[],text_overlay:JSON.stringify({text:e.titleText||'',position:{x:8,y:38},size:Number(e.textSize||24)}),sticker:'',filter:e.filter||'none',glitter:false,duration_seconds:Math.round(duration)};
   const saved=await sb.from('shorts').insert(rowData).select('id,creator_id,caption,media_path,media_bucket,visibility,publication_mode,allow_contributions,spoken_captions,contributor_ids,edit_metadata,playback_speed,duration_seconds,created_at').single();
-  if(saved.error)throw saved.error;
+  if(saved.error)throw saved.error;rowCreated=true;
   const signed=await sb.storage.from('vantoqe-shared-videos').createSignedUrl(path,3600);
   if(signed.error||!signed.data?.signedUrl)throw signed.error||new Error('The published video could not be prepared for preview.');
   const item={id,by:ME?.h||cloudUser.id,url:signed.data.signedUrl,type:mime,dur:Math.round(duration),cap:caption,tags:[],likes:0,cm:[],mediaPath:path,mediaBucket:'vantoqe-shared-videos',cloud:true,videoCaption:rowData.spoken_captions,visibility,publicationMode:mode,allowContributions:rowData.allow_contributions,contributors:contributorIds.map(x=>x===cloudUser.id?'@'+(ME?.h||'you'):'Collaborator'),contributorIds,editMetadata:rowData.edit_metadata,playbackSpeed:rowData.playback_speed};
@@ -3371,6 +3371,7 @@ async function publishSharedVideoShort(){
   closeModal();render();
   openModal('<div class="gap" style="text-align:center;padding:20px 4px"><div style="font-size:42px;color:#e9a15d">✓</div><h2>Your video has been successfully published!</h2><p class="sub">It is now listed in the Home page Shorts section and the main Shorts feed.</p><button class="btn block lift" data-act="viewPublishedSharedShort" data-id="'+id+'">View published Short</button><button class="btn ghost block" data-act="closeModal">Done</button></div>');
  }catch(err){
+  if(rowCreated)try{await sb.from('shorts').delete().eq('id',id).eq('creator_id',cloudUser.id)}catch(_){}
   if(path)try{await sb.storage.from('vantoqe-shared-videos').remove([path])}catch(_){}
   console.error('Shared Video publishing failed',err);if(error)error.textContent=vantoqeExplainError(err,'Could not publish this video. Check your connection and try again.');if(button){button.disabled=false;button.textContent='Publish Short'}
  }
