@@ -4425,7 +4425,18 @@ editTurn(d){
    S.posts=S.posts.filter(x=>x.id!==id);S.saved.delete(id);S.liked.delete(id);S.openC.delete(id)
   }
   else if(k==='comment'){const q=S.posts.find(x=>x.id===pid);if(q)q.cm=q.cm.filter(m=>m.id!==id)}
-  else if(k==='call'){S.opps=S.opps.filter(o=>o.id!==id);S.deletedCalls.add(id)}
+  else if(k==='call'){
+   const call=S.opps.find(o=>String(o.id)===String(id));
+   if(cloudUser&&sb&&(call?.cloud||/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(id)))){
+    const button=$('#modal [data-act="doDel"]');if(button){button.disabled=true;button.textContent='Deleting…'}
+    const deleted=await sb.from('open_calls').delete().eq('id',String(id)).eq('creator_id',cloudUser.id).select('id').maybeSingle();
+    if(deleted.error){if(button){button.disabled=false;button.textContent='Delete'}toast('Could not delete open call. Please try again.');return}
+    if(!deleted.data){if(button){button.disabled=false;button.textContent='Delete'}toast('This open call was not found or you do not own it.');return}
+    S.opps=S.opps.filter(o=>String(o.id)!==String(id));S.deletedCalls.delete(id);
+   }else{
+    S.opps=S.opps.filter(o=>String(o.id)!==String(id));S.deletedCalls.add(id);
+   }
+  }
   else if(k==='request'){S.responded.delete(id)}
   else if(k==='entry'){const e=ENT(id);if(e){S.ents=S.ents.filter(x=>x.id!==id);S.myVotes.delete(id);if(!entries(e.ch).some(x=>x.by===ME.h))S.badges=S.badges.filter(b=>!(b.ch===e.ch&&b.t==='Participant'))}}
   else if(k==='collab'){S.collabs=S.collabs.filter(c=>c.id!==id)}
