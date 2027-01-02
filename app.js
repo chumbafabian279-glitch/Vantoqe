@@ -56,7 +56,10 @@ heart:'<path d="M12 20.500C5 16 3.500 12 3.500 9.200A4.200 4.200 0 0 1 12 7.200a
 bookmark:'<path d="M6 3h12v18l-6-4-6 4z"/>',
 comment:'<path d="M21 12a8 8 0 0 1-11.500 7.200L4 20.500l1.400-4.600A8 8 0 1 1 21 12z"/>',
 trophy:'<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 14v4M8 21h8M10 18h4"/>',
-check:'<path d="m5 12.500 4.500 4.500L19 7.500"/>',
+crown:'<path d="m2 8 5 4 5-8 5 8 5-4-2 12H4L2 8z"/><path d="M4 17h16"/>',
+eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+check:'<path d="m5 12.500 4.500 4.500L19 7.500"/>,
 x:'<path d="M6 6l12 12M18 6 6 18"/>',
 upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
 users:'<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-3.500 3-5.500 6.500-5.500s6.500 2 6.500 5.500M16 4.500a3.500 3.500 0 0 1 0 7M18 15c2.200.700 3.500 2.500 3.500 5"/>',
@@ -217,7 +220,7 @@ function chrome(){
   $('#nav').style.gridTemplateColumns='';
   $('#top').innerHTML=`<button class="brand" data-act="tab" data-id="home" aria-label="Vantoqe home"><img class="logo-img" src="${ICON}" alt="" width="40" height="40"><span class="wm1">vantoqe</span></button>
    ${callsBtn}`;
-  const cur=({creator:'explore',challenge:'calls',relay:'calls',project:'calls',shared:'calls',thread:'messages',settings:'profile',saved:'profile'})[r]||r;
+  const cur=({creator:'explore',challenge:'calls',relay:'calls',project:'calls',shared:'calls',thread:'messages',settings:'profile',saved:'profile',studio:'profile',studioSection:'profile'})[r]||r;
   const T=[['home','Home','home'],['explore','Explore','compass'],['shorts'],['fab'],['activity','Activity','bell'],['messages','Messages','mail'],['profile','Profile','user']];
   $('#nav').innerHTML=T.map(t=>navItem(t,cur,u)).join('');
 }
@@ -236,6 +239,7 @@ function render(){
 }
 function renderInner(){
   if(S.auth){$('#top').style.display='none';$('#nav').style.display='none';$('#view').innerHTML=vAuth();return}
+  if(VANTOQE_SESSION?.user?.id&&!VANTOQE_STUDIO_CHECKED){VANTOQE_STUDIO_CHECKED=true;syncVantoqeStudioAccess().then(()=>{if(['studio','studioSection'].includes(S.route.name))render()}).catch(()=>{VANTOQE_STUDIO_ACCESS=false})}
   $('#top').style.display='';$('#nav').style.display='';
   const r=S.route;const isMessaging=r.name==='messages'||r.name==='thread';$('#app').classList.toggle('messaging-fullscreen',isMessaging);$('#top').style.display=isMessaging?'none':'';$('#nav').style.display=isMessaging?'none':'';document.body.classList.toggle('messaging-active',isMessaging);let h='';
   if(r.name==='home')h=vHome();
@@ -247,6 +251,8 @@ function renderInner(){
   else if(r.name==='thread')h=vThread(r.id);
   else if(r.name==='creator')h=vProfile(person(r.id));
   else if(r.name==='profile')h=vProfile(ME);
+  else if(r.name==='studio')h=vStudio();
+  else if(r.name==='studioSection')h=vStudioSection(r.id);
   else if(r.name==='settings')h=vSettings();
   else if(r.name==='saved')h=vSaved();
   else if(r.name==='relay')h=vRelay(r.id);
@@ -257,7 +263,7 @@ function renderInner(){
   $('#view').innerHTML=h;chrome();if(r.name==='shared')shPending();
 }
 function go(route,push){
-  if(!S.activeId&&['activity','messages','thread','profile','settings','saved','pieceStudio'].includes(route.name)){promptJoin(route.name==='pieceStudio'?'create and collaborate in Pass the Piece':'see your activity, messages and profile');return}
+  if(!S.activeId&&['activity','messages','thread','profile','settings','saved','pieceStudio','studio','studioSection'].includes(route.name)){promptJoin(route.name==='pieceStudio'?'create and collaborate in Pass the Piece':'see your activity, messages and profile');return}
   if(S.route.name==='activity')S.notes.forEach(n=>n.unread=0);
   if(push)S.stack.push(S.route);else S.stack=[];
   S.route=route;S.pfCat='All';S.chTab='entries';
@@ -977,7 +983,7 @@ function vProfile(p){
   const works=S.posts.filter(x=>x.by===p.h&&!postHiddenByBlock(x)),cats=[...new Set(works.map(w=>w.cat))];
   const shown=works.filter(w=>S.pfCat==='All'||w.cat===S.pfCat).sort((a,b)=>(b.feat?1:0)-(a.feat?1:0));
   const f=S.following.has(p.h),pending=S.followPending.has(p.h),stats=S.followStats[p.h];
-  return `${p.me?`<div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="ibtn" data-act="settings" aria-label="Settings" style="width:46px;height:46px;background:var(--card);border:1px solid var(--line);color:var(--ink)">${ic('settings',24)}</button></div>`:`<button class="back" data-act="back">${ic('back',20)}Explore</button>`}
+  return `${p.me?`<div class="profile-top-actions"><button class="studio-crown" data-act="studio" aria-label="Open Vantoqe Studio" title="Vantoqe Studio">${ic('crown',24)}</button><button class="ibtn" data-act="settings" aria-label="Settings" style="width:46px;height:46px;background:var(--card);border:1px solid var(--line);color:var(--ink)">${ic('settings',24)}</button></div>`:`<button class="back" data-act="back">${ic('back',20)}Explore</button>`}
   <div class="card pf mt">${p.me?`<button class="avbtn" data-act="editProfile" aria-label="Change profile photo">${avatar(p,96)}<span class="pen">${ic('pencil',14)}</span></button>`:avatar(p,96)}
    <h2>${nm(p)}</h2><p class="hd mono" style="margin-top:6px;white-space:normal">@${p.h} · ${p.me?'Creator':esc(p.sp.join(', '))}${p.loc?' · '+esc(p.loc):''}</p>
    <p class="mt" style="color:var(--mut);font-size:18px">${esc(p.bio)}</p>
@@ -995,6 +1001,43 @@ function vProfile(p){
   ${p.me?`<h2 class="sec mt2">Saved</h2><div class="mt">${savedGrid()}</div>
    <h2 class="sec mt2">Collaborations</h2><div class="profile-hcarousel mt" style="display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;padding:2px 2px 10px;scrollbar-width:none;touch-action:pan-x;">${S.collabs.length?S.collabs.map(c=>{const o=person(c.h);return `<div class="card th" style="cursor:default;flex:0 0 78%;width:78%;min-width:0;scroll-snap-align:start;" data-lp="collab" data-id="${c.id||''}" data-lp-del="1"><button class="who" data-act="creator" data-id="${o.h}">${avatar(o,44)}<span class="wt"><b>${esc(o.n)}</b><span class="hd">${esc(c.t)}</span></span></button></div>`}).join(''):'<p class="sub">Accepted collaborations will show here.</p>'}</div>
    `:''}`;
+}
+
+
+function vStudio(){
+ const benefits=[
+  ['analytics','trophy','Analytics','Views, engagement, audience growth and performance across posts, Shorts and Stories.'],
+  ['visibility','eye','Visibility','Creator discovery and profile visibility tools.'],
+  ['portfolio','briefcase','Professional Portfolio','A more complete way to present your creative work and projects.'],
+  ['privileges','star','Exclusive Privileges','The Studio badge and additional member-only creator benefits.']
+ ];
+ return `<button class="back" data-act="back">${ic('back',20)}Profile</button>
+ <section class="studio-hero card">
+  <div class="studio-brandline">${ic('crown',26)}<span>VANTOQE STUDIO</span><span class="studio-pill">${VANTOQE_STUDIO_ACCESS?'TEST ACCESS':'PREMIUM'}</span></div>
+  <h1 class="h1">Make more room for your work.</h1>
+  <p class="sub">${VANTOQE_STUDIO_ACCESS?'Studio access is active on this testing account. Explore the premium areas below.':'One membership for creators who want more from Vantoqe.'}</p>
+  <div class="studio-price">KSh 999 <span>/ month</span></div>
+ </section>
+ <h2 class="sec mt2">Your Studio benefits</h2><p class="sub mt">Explore everything included in Vantoqe Studio.</p>
+ <div class="studio-benefits mt">
+ ${benefits.map(([id,icon,title,desc])=>`<button class="studio-benefit card" data-act="studioSection" data-id="${id}">
+  <span class="studio-benefit-icon">${ic(icon,23)}</span><span class="studio-benefit-copy"><b>${title}</b><small>${desc}</small><em>${VANTOQE_STUDIO_ACCESS?'Included with Studio':'Studio members only'}</em></span><span class="studio-benefit-arrow">${VANTOQE_STUDIO_ACCESS?ic('chev',19):ic('lock',18)}</span>
+ </button>`).join('')}
+ </div>
+ ${VANTOQE_STUDIO_ACCESS?'<p class="studio-test-note mt2">Testing access is currently enabled for @vantoqe.</p>':'<p class="studio-test-note mt2">Studio membership unlocks all four premium areas.</p>'}`;
+}
+function vStudioSection(id){
+ const items={
+  analytics:['trophy','Analytics','Track views, engagement, profile visits, audience growth and the performance of individual posts, Shorts and Stories.','Analytics data views are being prepared.'],
+  visibility:['eye','Visibility','Explore tools designed to help creators become easier to discover across Vantoqe.','Visibility tools are being prepared.'],
+  portfolio:['briefcase','Professional Portfolio','Build a polished presentation of your selected work, projects and creative collaborations.','Portfolio enhancements are being prepared.'],
+  privileges:['star','Exclusive Privileges','Access the Studio identity badge and additional creator-only benefits.','More Studio privileges are being prepared.']
+ };
+ const item=items[id];if(!item)return vStudio();
+ return `<button class="back" data-act="studio">${ic('back',20)}Vantoqe Studio</button><section class="studio-detail card">
+  <span class="studio-benefit-icon">${ic(item[0],26)}</span><p class="eyebrow mt">VANTOQE STUDIO</p><h1 class="h1">${item[1]}</h1><p class="sub">${item[2]}</p>
+  <div class="studio-detail-state">${VANTOQE_STUDIO_ACCESS?'<span class="studio-state-on">Included in your Studio testing access</span>':'<span class="studio-state-off">Studio membership required · KSh 999/month</span>'}</div>
+  <p class="sub mt">${item[3]}</p></section>`;
 }
 
 /* modals */
@@ -1071,7 +1114,8 @@ const VANTOQE_LIVE_URL=VANTOQE_SUPABASE_URL+'/functions/v1/vantoqe-live';
 const VANTOQE_SESSION_KEY='vantoqe-auth-session-v1';
 let VANTOQE_SESSION=null,VANTOQE_FOLLOW_SYNC=null,liveRoom=null,liveStreamId=null,liveRole=null,liveClientPromise=null,liveVideoTrack=null,liveFacingMode='user',liveInteractionTimer=null,liveHomeStreams=[],liveHomeBusy=false;const liveSeenReactionIds=new Set();
 try{VANTOQE_SESSION=JSON.parse(localStorage.getItem(VANTOQE_SESSION_KEY)||'null')}catch(_){VANTOQE_SESSION=null}
-function storeVantoqeSession(r){VANTOQE_SESSION={access_token:r.session.access_token,refresh_token:r.session.refresh_token,expires_at:r.session.expires_at||Math.floor(Date.now()/1000)+3600,user:r.user};try{localStorage.setItem(VANTOQE_SESSION_KEY,JSON.stringify(VANTOQE_SESSION))}catch(_){}}
+let VANTOQE_STUDIO_ACCESS=false,VANTOQE_STUDIO_CHECKED=false;
+function storeVantoqeSession(r){VANTOQE_SESSION={access_token:r.session.access_token,refresh_token:r.session.refresh_token,expires_at:r.session.expires_at||Math.floor(Date.now()/1000)+3600,user:r.user};VANTOQE_STUDIO_ACCESS=false;VANTOQE_STUDIO_CHECKED=false;try{localStorage.setItem(VANTOQE_SESSION_KEY,JSON.stringify(VANTOQE_SESSION))}catch(_){}}
 function clearVantoqeSession(){VANTOQE_SESSION=null;try{localStorage.removeItem(VANTOQE_SESSION_KEY)}catch(_){}}
 async function vantoqeAuth(body){const r=await fetch(VANTOQE_AUTH_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Authentication failed.');return d}
 async function ensureVantoqeSession(){if(!VANTOQE_SESSION?.access_token||!VANTOQE_SESSION?.refresh_token)throw new Error('Sign in with your Vantoqe username and password before using Go Live.');if(Number(VANTOQE_SESSION.expires_at||0)>Date.now()/1000+90)return VANTOQE_SESSION.access_token;const r=await vantoqeAuth({action:'refresh',refresh_token:VANTOQE_SESSION.refresh_token});storeVantoqeSession(r);return VANTOQE_SESSION.access_token}
@@ -1087,6 +1131,12 @@ async function vantoqeMessageRequest(path,method='GET',body=null){
  if(!response.ok)throw new Error(data?.message||data?.hint||'Message service could not complete the request.');
  return data;
 }
+async function syncVantoqeStudioAccess(){
+ if(!VANTOQE_SESSION?.user?.id)return false;
+ const rows=await vantoqeMessageRequest('profiles?id=eq.'+encodeURIComponent(VANTOQE_SESSION.user.id)+'&select=studio_access&limit=1');
+ VANTOQE_STUDIO_ACCESS=!!rows?.[0]?.studio_access;VANTOQE_STUDIO_CHECKED=true;return VANTOQE_STUDIO_ACCESS;
+}
+
 async function syncVantoqeFollowStats(username){
  if(!VANTOQE_SESSION?.user?.id||!username)return null;
  const myId=VANTOQE_SESSION.user.id;
@@ -1512,6 +1562,8 @@ const ACT={
  tab(d){if(d.sub)S.callsTab=d.sub;go({name:d.id})},
  back(){if(S.stack.length){const r=S.stack.pop();S.route=r;render();window.scrollTo(0,0)}else go({name:'home'})},
  creator(d){if(!person(d.id)){toast('This account is no longer available.');return}go(d.id===ME.h?{name:'profile'}:{name:'creator',id:d.id},true)},
+ studio(){go({name:'studio'},true)},
+ studioSection(d){go({name:'studioSection',id:d.id},true)},
  async follow(d){try{const result=await toggleVantoqeFollow(d.id);toast(result==='followed'?'Following '+(person(d.id)?.n||d.id):result==='unfollowed'?'Unfollowed':result==='requested'?'Follow request sent':'Follow request cancelled');if(result==='followed')notifyAcct(d.id,`${ME.n} started following you.`);await syncVantoqeFollowStats(d.id);await syncVantoqeFollowStats(ME.h);render()}catch(error){toast(error.message||'Follow could not be updated.')}},
  like(d){const on=!S.liked.has(d.id);on?S.liked.add(d.id):S.liked.delete(d.id);if(on){const q=S.posts.find(x=>x.id===d.id);if(q&&q.by!==ME.h)notifyAcct(q.by,`${ME.n} liked “${q.title||'your post'}”.`)}render()},
  save(d){S.saved.has(d.id)?(S.saved.delete(d.id),toast('Removed from saved')):(S.saved.add(d.id),toast('Saved'));render()},

@@ -618,3 +618,27 @@ body.messaging-active{overflow:hidden!important;background:#090811}
 .sh-join-btn{position:absolute;z-index:12;top:12px;left:12px;width:46px;height:46px;min-width:46px;min-height:46px;border:0;border-radius:50%;background:#E9A15D;color:#24170E;display:grid;place-items:center;box-shadow:0 3px 14px rgba(0,0,0,.28);cursor:pointer}
 .sh-join-btn span{font:700 30px/1 system-ui,sans-serif;color:#24170E;transform:translateY(-1px)}
 .sh-join-btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+
+/* Vantoqe Studio premium hub */
+.profile-top-actions{display:flex;align-items:center;justify-content:space-between;margin-top:12px;min-height:46px}
+.studio-crown{width:46px;height:46px;display:grid;place-items:center;border-radius:50%;color:#D68A24;background:var(--gold-soft);border:1px solid rgba(214,138,36,.35)}
+.studio-crown svg{filter:drop-shadow(0 1px 1px rgba(0,0,0,.12))}
+.studio-hero{padding:24px;background:radial-gradient(circle at 92% 0,rgba(220,153,50,.22),transparent 55%),var(--card)}
+.studio-brandline{display:flex;align-items:center;gap:9px;color:#C78322;font:700 12px var(--mono);letter-spacing:.12em}
+.studio-pill{margin-left:auto;border-radius:999px;background:var(--gold-soft);padding:5px 9px;font-size:10px;letter-spacing:.06em}
+.studio-hero .h1{margin-top:28px}
+.studio-price{margin-top:22px;font-size:25px;font-weight:800}
+.studio-price span{font-size:13px;color:var(--mut);font-weight:500}
+.studio-benefits{display:grid;gap:10px}
+.studio-benefit{width:100%;display:flex;align-items:center;gap:13px;padding:17px;text-align:left;border-radius:22px}
+.studio-benefit-icon{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;flex:none;color:#C78322;background:var(--gold-soft)}
+.studio-benefit-copy{display:grid;gap:4px;flex:1;min-width:0}
+.studio-benefit-copy b{font-size:16px}
+.studio-benefit-copy small{font-size:13px;color:var(--mut);line-height:1.4}
+.studio-benefit-copy em{font-size:11px;color:#C78322;font-style:normal;font-weight:700}
+.studio-benefit-arrow{color:var(--mut)}
+.studio-test-note{font-size:12px;color:var(--mut);text-align:center}
+.studio-detail{padding:24px;margin-top:12px}
+.studio-detail .h1{margin:10px 0 14px}
+.studio-detail-state{margin-top:24px;padding:14px;border-radius:15px;background:var(--gold-soft);font-size:13px;font-weight:700;color:#A66C1A}
+.studio-state-off{color:var(--mut)}
