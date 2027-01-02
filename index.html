@@ -3325,14 +3325,26 @@ async function openSharedVideoPublishReview(){
  const d=S.sharedVideoDraft;if(!d?.file||!d?.url){toast('Record or choose a video first.');return}
  if(!cloudUser||!sb){toast('Sign in to publish a Shared Video Short.');return}
  applySharedVideoEdit();d.edit=d.edit||{};
+ const editorVideo=$('#sv-editor-video');
+ try{
+  if(editorVideo&&!editorVideo.duration)await new Promise((resolve,reject)=>{editorVideo.addEventListener('loadedmetadata',resolve,{once:true});editorVideo.addEventListener('error',()=>reject(new Error('Video preview could not be loaded.')),{once:true})});
+  const duration=Number(editorVideo?.duration)||0,e=d.edit,filterMap={Original:'none',Warm:'warm',Cool:'vivid',Mono:'mono',Vintage:'warm',Vivid:'vivid',Fade:'dream'};
+  const filterCss=(SHARED_VIDEO_FILTERS[e.filter]||'none')+' brightness('+(Number(e.brightness)||100)+'%) contrast('+(Number(e.contrast)||100)+'%) sepia('+Math.max(0,Number(e.warmth)||0)/100+')';
+  const exportDraft={blob:d.file,url:d.url,duration,trimStart:duration*(Number(e.start)||0)/100,trimEnd:duration*(Number(e.end??100))/100,filter:filterMap[e.filter]||'none',filterCss,playbackRate:Number(e.speed)||1,text:e.titleText||'',textPosition:{x:8,y:42},textSize:Number(e.textSize)||24,sticker:e.stickerText||'',stickerPosition:{x:8,y:50},stickerSize:42,videoCaption:e.spokenCaptions||e.caption||'',musicUrl:e.musicUrl||e.voiceUrl||'',originalVolume:Math.round((Number(e.volume??1))*100),musicVolume:75,glitter:false};
+  toast('Preparing final video preview…');
+  d.publishFile=await shortCreatorExportTrim(exportDraft);
+  d.publishDuration=Math.max(0,(exportDraft.trimEnd-exportDraft.trimStart)/(exportDraft.playbackRate||1));
+  if(d.publishUrl?.startsWith('blob:'))URL.revokeObjectURL(d.publishUrl);
+  d.publishUrl=URL.createObjectURL(d.publishFile);
+ }catch(err){console.warn('Shared Video export failed',err);toast(vantoqeExplainError(err,'Could not prepare the final video preview on this device.'));return}
  const extra=Array.isArray(d.contributorIds)?d.contributorIds:[];
  const contributorIds=[...new Set([cloudUser.id,...extra])].filter(x=>/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(x)));
  const q=contributorIds.length?await sb.from('profiles').select('id,username').in('id',contributorIds):{data:[]};
  const names=new Map((q.data||[]).map(x=>[x.id,x.username]));d.publishContributorIds=contributorIds.length?contributorIds:[cloudUser.id];
  $('#modal')?.classList.remove('shared-video-editor-mode');
  const caption=d.edit.postCaption||'';
- openModal('<div class="sv-publish-review"><div class="sv-publish-head"><div><p class="eyebrow">PASS THE PIECE · SHARED VIDEO</p><h2>Review before posting</h2></div><button class="ibtn" data-act="closeModal" aria-label="Close">×</button></div><div class="sv-publish-video"><video id="sv-publish-preview" src="'+d.url+'" controls playsinline></video><div class="sv-publish-caption-overlay" id="sv-publish-caption-preview">'+esc(caption)+'</div></div><div class="sv-publish-field"><label for="sv-publish-caption">Post caption</label><textarea id="sv-publish-caption" maxlength="3000" placeholder="Write something about this video…">'+esc(caption)+'</textarea><small class="sv-publish-note">This written caption appears at the bottom-left. It is separate from spoken-word transcription.</small></div><section><b>Contributors</b><div class="sv-publish-contributors mt">'+d.publishContributorIds.map(id=>'<span class="sv-publish-person">@'+esc(names.get(id)||(id===cloudUser.id?ME?.h||'you':'Collaborator'))+'</span>').join('')+'</div><small class="sv-publish-note">These are the contributors currently linked to this recording.</small></section><section class="gap"><b>How would you like to publish?</b><label class="sv-publish-choice"><input type="radio" name="sv-publish-mode" value="own" checked><span><b>Post as my own Short</b><small>Publish it as your own Short.</small></span></label><label class="sv-publish-choice"><input type="radio" name="sv-publish-mode" value="open_contributions"><span><b>Open for contributions</b><small>Mark this Short as open so other creators can review it and request to contribute.</small></span></label></section><div class="sv-publish-field"><label for="sv-publish-audience">Who can watch this Short?</label><select id="sv-publish-audience"><option value="public">Everyone</option><option value="followers">Followers only</option><option value="private">Only me</option></select></div><p class="err" id="sv-publish-error" role="alert"></p><button class="btn block lift" data-act="sharedVideoPublish">Publish Short</button><p class="sv-publish-note">After publishing, it will appear in the Home page Shorts section and the main Shorts feed.</p></div>');
- const preview=$('#sv-publish-preview');if(preview){preview.playbackRate=d.edit.speed||1;preview.style.filter=SHARED_VIDEO_FILTERS[d.edit.filter]||'none'}
+ openModal('<div class="sv-publish-review"><div class="sv-publish-head"><div><p class="eyebrow">PASS THE PIECE · SHARED VIDEO</p><h2>Review before posting</h2></div><button class="ibtn" data-act="closeModal" aria-label="Close">×</button></div><div class="sv-publish-video"><video id="sv-publish-preview" src="'+d.publishUrl+'" controls playsinline></video><div class="sv-publish-caption-overlay" id="sv-publish-caption-preview">'+esc(caption)+'</div></div><div class="sv-publish-field"><label for="sv-publish-caption">Post caption</label><textarea id="sv-publish-caption" maxlength="3000" placeholder="Write something about this video…">'+esc(caption)+'</textarea><small class="sv-publish-note">This written caption appears at the bottom-left. It is separate from spoken-word transcription.</small></div><section><b>Contributors</b><div class="sv-publish-contributors mt">'+d.publishContributorIds.map(id=>'<span class="sv-publish-person">@'+esc(names.get(id)||(id===cloudUser.id?ME?.h||'you':'Collaborator'))+'</span>').join('')+'</div><small class="sv-publish-note">These are the contributors currently linked to this recording.</small></section><section class="gap"><b>How would you like to publish?</b><label class="sv-publish-choice"><input type="radio" name="sv-publish-mode" value="own" checked><span><b>Post as my own Short</b><small>Publish it as your own Short.</small></span></label><label class="sv-publish-choice"><input type="radio" name="sv-publish-mode" value="open_contributions"><span><b>Open for contributions</b><small>Mark this Short as open so other creators can review it and request to contribute.</small></span></label></section><div class="sv-publish-field"><label for="sv-publish-audience">Who can watch this Short?</label><select id="sv-publish-audience"><option value="public">Everyone</option><option value="followers">Followers only</option><option value="private">Only me</option></select></div><p class="err" id="sv-publish-error" role="alert"></p><button class="btn block lift" data-act="sharedVideoPublish">Publish Short</button><p class="sv-publish-note">After publishing, it will appear in the Home page Shorts section and the main Shorts feed.</p></div>');
+ const preview=$('#sv-publish-preview');if(preview)preview.playbackRate=1;
 }
 async function publishSharedVideoShort(){
  const d=S.sharedVideoDraft,error=$('#sv-publish-error'),button=$('#modal [data-act="sharedVideoPublish"]');if(!d?.file||!cloudUser||!sb){if(error)error.textContent='Sign in and choose a video before publishing.';return}
@@ -3342,11 +3354,11 @@ async function publishSharedVideoShort(){
  if(button){button.disabled=true;button.textContent='Preparing video…'}
  let path=null;const id=crypto.randomUUID();
  try{
-  const file=d.file,mime=(file.type||d.type||'video/webm').split(';')[0].toLowerCase(),ext=mime==='video/mp4'?'mp4':mime==='video/quicktime'?'mov':'webm';
+  const file=d.publishFile||d.file,mime=(file.type||d.type||'video/webm').split(';')[0].toLowerCase(),ext=mime==='video/mp4'?'mp4':mime==='video/quicktime'?'mov':'webm';
   path=cloudUser.id+'/'+id+'.'+ext;if(button)button.textContent='Uploading video…';
   await shortCreatorUploadFile(file,path,mime,button,'vantoqe-shared-videos');
   if(button)button.textContent='Publishing Short…';
-  const video=$('#sv-publish-preview'),duration=Number(video?.duration)||0,e=d.edit||{},contributorIds=d.publishContributorIds?.length?d.publishContributorIds:[cloudUser.id];
+  const duration=Number(d.publishDuration)||0,e=d.edit||{},contributorIds=d.publishContributorIds?.length?d.publishContributorIds:[cloudUser.id];
   const rowData={id,creator_id:cloudUser.id,caption,media_path:path,media_bucket:'vantoqe-shared-videos',visibility,publication_mode:mode,allow_contributions:mode==='open_contributions',spoken_captions:e.spokenCaptions||e.caption||'',contributor_ids:contributorIds,edit_metadata:{start:Number(e.start||0),end:Number(e.end??100),filter:e.filter||'Original',brightness:Number(e.brightness||100),contrast:Number(e.contrast||100),warmth:Number(e.warmth||0),titleText:e.titleText||'',textSize:Number(e.textSize||24),textStart:Number(e.textStart||0),textEnd:Number(e.textEnd||0),cover:Number(e.cover||0),splits:Array.isArray(e.splits)?e.splits:[]},playback_speed:Number(e.speed)||1,tags:[],text_overlay:JSON.stringify({text:e.titleText||'',position:{x:8,y:38},size:Number(e.textSize||24)}),sticker:'',filter:e.filter||'none',glitter:false,duration_seconds:Math.round(duration)};
   const saved=await sb.from('shorts').insert(rowData).select('id,creator_id,caption,media_path,media_bucket,visibility,publication_mode,allow_contributions,spoken_captions,contributor_ids,edit_metadata,playback_speed,duration_seconds,created_at').single();
   if(saved.error)throw saved.error;
@@ -3354,8 +3366,8 @@ async function publishSharedVideoShort(){
   if(signed.error||!signed.data?.signedUrl)throw signed.error||new Error('The published video could not be prepared for preview.');
   const item={id,by:ME?.h||cloudUser.id,url:signed.data.signedUrl,type:mime,dur:Math.round(duration),cap:caption,tags:[],likes:0,cm:[],mediaPath:path,mediaBucket:'vantoqe-shared-videos',cloud:true,videoCaption:rowData.spoken_captions,visibility,publicationMode:mode,allowContributions:rowData.allow_contributions,contributors:contributorIds.map(x=>x===cloudUser.id?'@'+(ME?.h||'you'):'Collaborator'),contributorIds,editMetadata:rowData.edit_metadata,playbackSpeed:rowData.playback_speed};
   S.shorts=[item,...(S.shorts||[]).filter(x=>String(x.id)!==String(id))];
-  const oldUrl=d.url,oldMusic=d.edit?.musicUrl,oldVoice=d.edit?.voiceUrl;stopSharedVideoCamera();S.sharedVideoDraft=null;
-  try{if(oldUrl?.startsWith('blob:'))URL.revokeObjectURL(oldUrl);if(oldMusic?.startsWith('blob:'))URL.revokeObjectURL(oldMusic);if(oldVoice?.startsWith('blob:'))URL.revokeObjectURL(oldVoice)}catch(_){}
+  const oldUrl=d.url,oldPublish=d.publishUrl,oldMusic=d.edit?.musicUrl,oldVoice=d.edit?.voiceUrl;stopSharedVideoCamera();S.sharedVideoDraft=null;
+  try{if(oldUrl?.startsWith('blob:'))URL.revokeObjectURL(oldUrl);if(oldPublish?.startsWith('blob:'))URL.revokeObjectURL(oldPublish);if(oldMusic?.startsWith('blob:'))URL.revokeObjectURL(oldMusic);if(oldVoice?.startsWith('blob:'))URL.revokeObjectURL(oldVoice)}catch(_){}
   closeModal();render();
   openModal('<div class="gap" style="text-align:center;padding:20px 4px"><div style="font-size:42px;color:#e9a15d">✓</div><h2>Your video has been successfully published!</h2><p class="sub">It is now listed in the Home page Shorts section and the main Shorts feed.</p><button class="btn block lift" data-act="viewPublishedSharedShort" data-id="'+id+'">View published Short</button><button class="btn ghost block" data-act="closeModal">Done</button></div>');
  }catch(err){
@@ -5053,7 +5065,7 @@ function shortCreatorRenderEditor(){
  const v=$('#short-creator-preview');if(v)v.volume=d.originalVolume/100;
 }
 async function shortCreatorExportTrim(d){
- const needsEdit=d.trimStart>.05||d.trimEnd<d.duration-.15||!!d.musicUrl||!!d.text||!!d.sticker||!!d.videoCaption||d.filter!=='none'||!!d.glitter;
+ const needsEdit=d.trimStart>.05||d.trimEnd<d.duration-.15||!!d.musicUrl||!!d.text||!!d.sticker||!!d.videoCaption||d.filter!=='none'||!!d.filterCss||Number(d.playbackRate||1)!==1||!!d.glitter;
  if(!needsEdit)return d.blob;
  const video=document.createElement('video');video.src=d.url;video.playsInline=true;video.preload='auto';
  await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Video could not be prepared for export.'))});
@@ -5067,8 +5079,8 @@ async function shortCreatorExportTrim(d){
  const mime=['video/webm;codecs=vp8,opus','video/webm;codecs=vp8','video/webm','video/mp4'].find(x=>MediaRecorder.isTypeSupported(x))||'';
  recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:1000000,audioBitsPerSecond:128000}:{videoBitsPerSecond:1000000,audioBitsPerSecond:128000});
  recorder.ondataavailable=e=>{if(e.data?.size)parts.push(e.data)};const stopped=new Promise(resolve=>recorder.onstop=()=>resolve(new Blob(parts,{type:recorder.mimeType||mime||'video/webm'})));
- const filter=({none:'none',warm:'sepia(.25) saturate(1.3)',mono:'grayscale(1)',dream:'brightness(1.12) saturate(.75)',vivid:'saturate(1.6) contrast(1.08)'})[d.filter]||'none';
- try{if(audioCtx)await audioCtx.resume();video.currentTime=d.trimStart;await new Promise(resolve=>{if(Math.abs(video.currentTime-d.trimStart)<.02)return resolve();video.onseeked=resolve});
+ const filter=d.filterCss||({none:'none',warm:'sepia(.25) saturate(1.3)',mono:'grayscale(1)',dream:'brightness(1.12) saturate(.75)',vivid:'saturate(1.6) contrast(1.08)'})[d.filter]||'none';
+ try{video.playbackRate=Number(d.playbackRate)||1;if(audioCtx)await audioCtx.resume();video.currentTime=d.trimStart;await new Promise(resolve=>{if(Math.abs(video.currentTime-d.trimStart)<.02)return resolve();video.onseeked=resolve});
  const draw=()=>{if(video.readyState>=2&&video.videoWidth&&video.videoHeight){const scale=Math.max(canvas.width/video.videoWidth,canvas.height/video.videoHeight),w=canvas.width/scale,h=canvas.height/scale;
  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.filter=filter;ctx.drawImage(video,(video.videoWidth-w)/2,(video.videoHeight-h)/2,w,h,0,0,canvas.width,canvas.height);ctx.restore();
  if(d.text){const p=d.textPosition||{x:8,y:38},x=p.x/100*canvas.width,y=p.y/100*canvas.height;ctx.save();ctx.textAlign='left';ctx.textBaseline='middle';ctx.font='800 '+(d.textSize||24)*2+'px system-ui';ctx.lineWidth=7;ctx.strokeStyle='#000b';ctx.strokeText(d.text,x,y);ctx.fillStyle='#fff';ctx.fillText(d.text,x,y);ctx.restore()}
