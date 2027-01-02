@@ -3329,7 +3329,8 @@ async function openSharedVideoPublishReview(){
  try{
   if(editorVideo&&!editorVideo.duration)await new Promise((resolve,reject)=>{editorVideo.addEventListener('loadedmetadata',resolve,{once:true});editorVideo.addEventListener('error',()=>reject(new Error('Video preview could not be loaded.')),{once:true})});
   const duration=Number(editorVideo?.duration)||0,e=d.edit,filterMap={Original:'none',Warm:'warm',Cool:'vivid',Mono:'mono',Vintage:'warm',Vivid:'vivid',Fade:'dream'};
-  const filterCss=(SHARED_VIDEO_FILTERS[e.filter]||'none')+' brightness('+(Number(e.brightness)||100)+'%) contrast('+(Number(e.contrast)||100)+'%) sepia('+Math.max(0,Number(e.warmth)||0)/100+')';
+  const filterChanged=!!(e.filter&&e.filter!=='Original'&&e.filter!=='none')||Number(e.brightness??100)!==100||Number(e.contrast??100)!==100||Number(e.warmth??0)!==0;
+  const filterCss=filterChanged?((SHARED_VIDEO_FILTERS[e.filter]||'none')+' brightness('+(Number(e.brightness??100))+'%) contrast('+(Number(e.contrast??100))+'%) sepia('+Math.max(0,Number(e.warmth)||0)/100+')'):'';
   const exportDraft={blob:d.file,url:d.url,duration,trimStart:duration*(Number(e.start)||0)/100,trimEnd:duration*(Number(e.end??100))/100,filter:filterMap[e.filter]||'none',filterCss,playbackRate:Number(e.speed)||1,text:e.titleText||'',textPosition:{x:8,y:42},textSize:Number(e.textSize)||24,sticker:e.stickerText||'',stickerPosition:{x:8,y:50},stickerSize:42,videoCaption:e.spokenCaptions||e.caption||'',musicUrl:e.musicUrl||e.voiceUrl||'',originalVolume:Math.round((Number(e.volume??1))*100),musicVolume:75,glitter:false};
   toast('Preparing final video preview…');
   d.publishFile=await shortCreatorExportTrim(exportDraft);
