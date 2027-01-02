@@ -2580,7 +2580,20 @@ async function stopCloudPresence(){
 
 /* profile / portfolio */
 function savedGrid(){const l=S.posts.filter(x=>S.saved.has(x.id));return l.length?`<div class="profile-swipe-rail">${l.map(w=>`<div class="profile-swipe-card"><button class="work" data-act="viewWork" data-id="${w.id}" data-lp="work" data-copy="${esc((w.title||'')+(w.cap?'. '+w.cap:''))}"${S.activeId&&w.by===ME.h?' data-lp-own="1"':''}><span class="wmd">${media(w)}</span><span>${esc(w.title||'Untitled')}</span></button></div>`).join('')}</div>`:'<p class="sub">Tap the bookmark on any post to keep it here.</p>'}
+async function refreshCloudFollowStats(profile){
+ if(!sb||!cloudUser||!profile)return;
+ try{const ownerId=profile.me?cloudUser.id:await relayUserId(profile.h);if(!ownerId)return;
+  const [followers,following]=await Promise.all([
+   sb.from('follows').select('follower_id',{count:'exact',head:true}).eq('following_id',ownerId),
+   sb.from('follows').select('following_id',{count:'exact',head:true}).eq('follower_id',ownerId)
+  ]);
+  if(followers.error||following.error)return;
+  document.querySelectorAll('[data-followers-count="'+CSS.escape(profile.h)+'"]').forEach(el=>el.textContent=String(followers.count||0));
+  document.querySelectorAll('[data-following-count="'+CSS.escape(profile.h)+'"]').forEach(el=>el.textContent=String(following.count||0));
+ }catch(e){console.warn('Could not refresh follow counts',e)}
+}
 function vProfile(p){
+  refreshCloudFollowStats(p);
   const works=S.posts.filter(x=>x.by===p.h),cats=[...new Set(works.map(w=>w.cat))];
   const specialtyLabel=(p.sp||[]).filter(Boolean).join(', ');
   const shown=works.filter(w=>S.pfCat==='All'||w.cat===S.pfCat).sort((a,b)=>(b.feat?1:0)-(a.feat?1:0));
@@ -2591,7 +2604,7 @@ function vProfile(p){
    <h2>${nm(p)}</h2><p class="hd mono" style="margin-top:6px;white-space:normal">@${p.h}${specialtyLabel?' · '+esc(specialtyLabel):''}${p.loc?' · '+esc(p.loc):''}</p>
    <p class="mt" style="color:var(--mut);font-size:18px">${esc(p.bio)}</p>
    ${p.link?`<p class="mt"><b>${esc(p.link)}</b></p>`:''}
-   <div class="stats"><button data-act="people" data-id="${p.h}" data-kind="followers" aria-label="See followers"><b>${fol(p.f+(f?1:0))}</b> followers</button><button data-act="people" data-id="${p.h}" data-kind="following" aria-label="See who they follow"><b>${followingOf(p.h).length}</b> following</button></div>
+   <div class="stats"><button data-act="people" data-id="${p.h}" data-kind="followers" aria-label="See followers"><b data-followers-count="${esc(p.h)}">${fol(p.f+(f?1:0))}</b> followers</button><button data-act="people" data-id="${p.h}" data-kind="following" aria-label="See who they follow"><b data-following-count="${esc(p.h)}">${followingOf(p.h).length}</b> following</button></div>
    <div class="row wrap" style="gap:8px">${p.me?`<button class="btn ghost" data-act="editProfile">Edit profile</button><button class="btn ghost" data-act="share" data-id="${p.h}">${ic('share',18)}Share portfolio</button>`
     :`<button class="btn ${f?'following':''}" data-act="follow" data-id="${p.h}">${f?'Following':(S.followRequestsOut?.has(p.h)?'Requested':'Follow')}</button>${S.invites.some(i=>i.to===p.h)?'<button class="btn ghost" disabled>Request sent</button>':`<button class="btn ghost" data-act="invite" data-id="${p.h}">Collaborate</button>`}<button class="btn ghost" data-act="share" data-id="${p.h}" aria-label="Share portfolio">${ic('share',18)}</button><button class="ibtn profile-more" data-act="profileMenu" data-id="${p.h}" aria-label="More account options" title="More options">${ic('more-vertical',22)}</button>`}</div></div>
   <p class="mono mt2" style="color:var(--coral)">Selected work</p><h2 class="h1" style="margin:4px 0 8px;font-size:40px">Portfolio</h2>
@@ -2765,13 +2778,29 @@ let tt;function toast(m){const t=$('#toast');t.textContent=vantoqeCleanErrorText
 const drop=(prev)=>`<label class="drop" for="file"><div id="prev" style="width:100%;display:grid;justify-items:center;gap:6px">${prev?`<img src="${prev}" alt="Preview of your upload">`:`<div class="ico">${ic('image',30)}</div><b>Choose an image</b>`}</div><input id="file" type="file" accept="image/jpeg,image/png,image/webp"></label>`;
 const catOpts=(sel)=>CATS.map(c=>`<option ${c===sel?'selected':''}>${esc(c)}</option>`).join('');
 
-function peopleModal(h,kind){
-  const owner=person(h),isF=kind==='followers',list=isF?followersOf(h):followingOf(h);
-  const more=isF&&!owner.me?Math.max(0,owner.f+(S.following.has(h)?1:0)-list.length):0;
-  const m=$('#modal .sheet');
+async function peopleModal(h,kind){
+ const owner=person(h),isF=kind==='followers';
+ if(sb&&cloudUser){
+  const ownerId=h===ME.h?cloudUser.id:await relayUserId(h);
+  if(!ownerId){toast('This account is no longer available.');return}
+  const q=isF
+   ?await sb.from('follows').select('follower_id,created_at').eq('following_id',ownerId).order('created_at',{ascending:false})
+   :await sb.from('follows').select('following_id,created_at').eq('follower_id',ownerId).order('created_at',{ascending:false});
+  if(q.error){toast('Could not load this list. Please try again.');return}
+  const ids=(q.data||[]).map(x=>isF?x.follower_id:x.following_id).filter(id=>id&&id!==ownerId);
+  const profiles=ids.length?await sb.from('profiles').select('id,username,display_name,avatar_path,bio,creative_categories,website,location').in('id',ids):{data:[],error:null};
+  if(profiles.error){toast('Could not load creator profiles. Please try again.');return}
+  const byId=new Map((profiles.data||[]).map(x=>[x.id,x]));
+  const list=ids.map(id=>{const x=byId.get(id);if(!x)return null;const avatarUrl=x.avatar_path?sb.storage.from('vantoqe-avatars').getPublicUrl(x.avatar_path).data.publicUrl:null;return {h:x.username,n:x.display_name||x.username,img:avatarUrl,sp:x.creative_categories||[],bio:x.bio||'',link:x.website||'',loc:x.location||'',me:id===cloudUser.id};}).filter(Boolean);
   const html=`<h2>${isF?'Followers':'Following'}</h2><p class="sub" style="margin-bottom:14px">${isF?'People who follow':'People followed by'} ${esc(owner.n)}</p>
-  ${list.length?`<div class="gap" style="gap:8px">${list.map(p=>`<div class="row" style="gap:10px"><button class="who" style="flex:1" data-act="openPerson" data-id="${p.h}">${avatar(p,46)}<span class="wt"><b>${nm(p)}</b><span class="hd"><span class="hl">@${p.h}</span></span></span></button>${p.me?'<span class="sub">You</span>':`<button class="btn sm ${S.following.has(p.h)?'following':''}" data-act="pfollow" data-id="${p.h}" data-h="${h}" data-kind="${kind}">${S.following.has(p.h)?'Following':'Follow'}</button>`}</div>`).join('')}</div>${more?`<p class="sub mt">and ${fol(more)} more</p>`:''}`:`<div class="empty"><h3 style="font-size:24px">${isF?'No followers yet.':'Not following anyone yet.'}</h3><p>${isF?'Share your portfolio and post your work to be found.':'Find creators in Explore.'}</p></div>`}`;
-  if(m&&$('#modal').classList.contains('on'))m.innerHTML=`<button class="ibtn x" data-act="closeModal" aria-label="Close">${ic('x',22)}</button>`+html;else openModal(html);
+   ${list.length?`<div class="gap" style="gap:8px">${list.map(p=>`<div class="row" style="gap:10px"><button class="who" style="flex:1" data-act="openPerson" data-id="${esc(p.h)}">${avatar(p,46)}<span class="wt"><b>${nm(p)}</b><span class="hd"><span class="hl">@${esc(p.h)}</span></span></span></button>${p.me?'<span class="sub">You</span>':`<button class="btn sm ${S.following.has(p.h)?'following':''}" data-act="pfollow" data-id="${esc(p.h)}" data-h="${esc(h)}" data-kind="${kind}">${S.following.has(p.h)?'Following':'Follow'}</button>`}</div>`).join('')}</div>`:`<div class="empty"><h3 style="font-size:24px">${isF?'No followers yet.':'Not following anyone yet.'}</h3><p>${isF?'Share your portfolio and post your work to be found.':'Find creators in Explore.'}</p></div>`}`;
+  const m=$('#modal .sheet');if(m&&$('#modal').classList.contains('on'))m.innerHTML=`<button class="ibtn x" data-act="closeModal" aria-label="Close">${ic('x',22)}</button>`+html;else openModal(html);
+  return;
+ }
+ const list=isF?followersOf(h):followingOf(h);const m=$('#modal .sheet');
+ const html=`<h2>${isF?'Followers':'Following'}</h2><p class="sub" style="margin-bottom:14px">${isF?'People who follow':'People followed by'} ${esc(owner.n)}</p>
+ ${list.length?`<div class="gap" style="gap:8px">${list.map(p=>`<div class="row" style="gap:10px"><button class="who" style="flex:1" data-act="openPerson" data-id="${p.h}">${avatar(p,46)}<span class="wt"><b>${nm(p)}</b><span class="hd"><span class="hl">@${p.h}</span></span></span></button>${p.me?'<span class="sub">You</span>':`<button class="btn sm ${S.following.has(p.h)?'following':''}" data-act="pfollow" data-id="${p.h}" data-h="${h}" data-kind="${kind}">${S.following.has(p.h)?'Following':'Follow'}</button>`}</div>`).join('')}</div>`:`<div class="empty"><h3 style="font-size:24px">${isF?'No followers yet.':'Not following anyone yet.'}</h3><p>${isF?'Share your portfolio and post your work to be found.':'Find creators in Explore.'}</p></div>`}`;
+ if(m&&$('#modal').classList.contains('on'))m.innerHTML=`<button class="ibtn x" data-act="closeModal" aria-label="Close">${ic('x',22)}</button>`+html;else openModal(html);
 }
 function creationMenu(){
   openModal(`<div class="creation-menu">
