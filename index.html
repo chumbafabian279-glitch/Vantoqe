@@ -1032,7 +1032,26 @@ body.vq-msg-fullscreen #vq-message-root{height:100%;min-height:0;width:100%;}
 #modal.shared-video-editor-mode .sv-editor{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;z-index:1!important}
 #modal.shared-video-editor-mode .sv-preview-wrap{flex:0 0 min(75dvh,700px)!important;min-height:45dvh!important}
 </style>
-</head>
+<style id="sv-pro-editor-styles">
+#modal.shared-video-editor-mode{display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;z-index:2147483000!important;background:#090909!important;color:#fff!important}
+#modal.shared-video-editor-mode .scrim{display:none!important}
+#modal.shared-video-editor-mode .sheet{display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:hidden!important;background:#090909!important;transform:none!important}
+#modal.shared-video-editor-mode .sv-editor{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:flex!important;flex-direction:column!important;background:#090909!important;color:#fff!important;overflow:hidden!important}
+.sv-pro-editor .sv-editor-head{height:58px;flex:0 0 58px;padding:calc(5px + env(safe-area-inset-top)) 12px 5px;box-sizing:content-box}
+.sv-history{display:flex;gap:5px}.sv-history .sv-icon{min-width:40px;min-height:40px}
+.sv-workspace{position:relative;flex:1;min-height:0;overflow:hidden}
+.sv-pro-editor .sv-preview-wrap{position:absolute;inset:0 0 0 0;display:block;min-height:0!important;height:100%!important;background:#000}
+.sv-pro-editor .sv-preview-wrap video{width:100%;height:100%;object-fit:contain}
+.sv-tool-rail{position:absolute;right:7px;top:10px;bottom:92px;width:68px;display:flex;flex-direction:column;justify-content:space-around;align-items:center;gap:3px;padding:7px 4px;border:1px solid #ffffff25;border-radius:22px;background:#171717a8;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);z-index:8}
+.sv-tool-rail button{width:60px;min-height:48px;border:0;background:transparent;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:12px}
+.sv-tool-rail button:active,.sv-tool-rail button:focus{background:#ffffff20}.sv-tool-rail button span{font-size:20px;font-weight:700}.sv-tool-rail button small{font-size:9px;line-height:1.1;text-align:center}
+.sv-creator-caption{position:absolute;left:15px;right:88px;bottom:13px;display:grid;gap:5px;text-shadow:0 1px 4px #000;z-index:3;font-size:13px;pointer-events:none}.sv-creator-caption span{font-size:12px;white-space:pre-wrap}
+.sv-tool-panel{position:absolute;z-index:12;right:82px;top:72px;bottom:145px;width:min(280px,calc(100vw - 100px));overflow:auto;padding:14px;border:1px solid #ffffff30;border-radius:18px;background:#171717ed;backdrop-filter:blur(18px);display:block}
+.sv-tool-panel[hidden]{display:none!important}.sv-panel-close{float:right;width:40px;height:40px;border:0;border-radius:50%;background:#333;color:#fff;font-size:23px}.sv-panel-content{clear:both;display:grid;gap:11px;padding-top:7px}.sv-panel-content>b{font-size:14px}.sv-panel-content label{display:grid;gap:5px;font-size:12px;color:#ddd}.sv-panel-content input:not([type=range]),.sv-panel-content textarea{width:100%;min-height:42px;padding:9px;border-radius:9px;border:1px solid #444;background:#252525;color:#fff}.sv-panel-content input[type=range]{width:100%;accent-color:#e9a15d}.sv-panel-content button:not(.sv-chip):not(.sv-panel-close){min-height:42px;border:1px solid #555;border-radius:11px;background:#292929;color:#fff;padding:8px 10px}.sv-panel-content small,.sv-panel-content span,.sv-panel-content p{font-size:11px;color:#bbb}
+.sv-timeline{flex:0 0 76px;background:#111;padding:7px 12px;overflow:hidden}.sv-timeline-head{display:flex;justify-content:space-between;font-size:11px;color:#ddd;margin-bottom:6px}.sv-timeline-track{display:flex;align-items:center;gap:7px;overflow-x:auto}.sv-clip{min-width:105px;height:34px;border:1px solid #e9a15d;border-radius:8px;background:#3a2a1d;color:#fff;font-size:11px}.sv-timeline-add{min-width:54px;height:34px;border:1px dashed #777;border-radius:8px;background:transparent;color:#fff}
+.sv-bottom-actions{flex:0 0 62px;padding:7px 14px calc(7px + env(safe-area-inset-bottom));display:flex;gap:10px;background:#101010;border-top:1px solid #292929}.sv-bottom-actions button{flex:1;border:0;border-radius:13px;font-weight:800;font-size:13px}.sv-save-draft{background:#303030;color:#fff}.sv-post{background:#e9a15d;color:#24170e}
+.sv-more-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.sv-more-grid button{min-height:48px!important}
+</style></head>
 <body>
 <div id="app-loader" role="status" aria-label="Loading Vantoqe"><div class="loader-mark"><img id="app-loader-icon" alt="Vantoqe"><span class="loader-orbit" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
 <script>
@@ -3229,15 +3248,47 @@ function stopSharedVideoCamera(){
 }
 
 const SHARED_VIDEO_FILTERS={Original:'none',Warm:'sepia(.28) saturate(1.25)',Cool:'saturate(1.08) hue-rotate(12deg)',Mono:'grayscale(1)',Vintage:'sepia(.48) contrast(.92) saturate(.8)',Vivid:'saturate(1.45) contrast(1.08)',Fade:'contrast(.88) brightness(1.08) saturate(.82)'};
-function openSharedVideoEditor(){const d=S.sharedVideoDraft;if(!d?.url){toast('Record or upload a video first.');return}stopSharedVideoCamera();document.getElementById('shared-video-root')?.remove();d.edit=d.edit||{start:0,end:100,filter:'Original',speed:1,volume:1,caption:'',cover:0};const e=d.edit;
-openModal(`<div class="sv-editor"><header class="sv-editor-head"><button class="sv-icon" data-act="closeSharedVideoEditor" aria-label="Back">‹</button><b>SHORTS EDITOR</b><button class="sv-done" data-act="sharedVideoEditorSave">Save draft</button></header><div class="sv-preview-wrap"><video id="sv-editor-video" src="${d.url}" playsinline controls></video><div id="sv-editor-caption" class="sv-preview-caption">${esc(e.caption||'')}</div><div class="sv-cover-marker" id="sv-cover-marker" hidden>Cover selected</div></div><div class="sv-editor-body">
-<section class="sv-editor-section"><b>Trim video</b><div class="sv-range-row"><label for="sv-trim-start">Start</label><input id="sv-trim-start" type="range" min="0" max="100" step=".1" value="${e.start||0}"></div><div class="sv-range-row"><label for="sv-trim-end">End</label><input id="sv-trim-end" type="range" min="0" max="100" step=".1" value="${e.end??100}"></div><small id="sv-trim-label">Adjust the start and end points</small><button class="sv-chip" data-act="sharedVideoPreviewTrim">Preview trimmed section</button></section>
-<section class="sv-editor-section"><b>Filters and effects</b><div class="sv-chip-row">${Object.keys(SHARED_VIDEO_FILTERS).map(k=>'<button class="sv-chip" data-act="sharedVideoFilter" data-id="'+k+'" aria-pressed="'+(e.filter===k)+'">'+k+'</button>').join('')}</div></section>
-<section class="sv-editor-section"><b>Text and captions</b><label class="sv-sr-label" for="sv-caption">Caption text</label><textarea id="sv-caption" maxlength="180" placeholder="Add a title or caption…">${esc(e.caption||'')}</textarea></section>
-<section class="sv-editor-section"><b>Playback speed</b><div class="sv-chip-row">${[.5,.75,1,1.25,1.5,2].map(v=>'<button class="sv-chip" data-act="sharedVideoSpeed" data-id="'+v+'" aria-pressed="'+(e.speed===v)+'">'+v+'×</button>').join('')}</div></section>
-<section class="sv-editor-section"><b>Audio</b><div class="sv-range-row"><label for="sv-volume">Video volume</label><input id="sv-volume" type="range" min="0" max="1" step=".05" value="${e.volume??1}"></div><label class="sv-upload-audio" for="sv-music">Add music or voiceover audio</label><input id="sv-music" type="file" accept="audio/*"><audio id="sv-editor-music" controls hidden></audio></section>
-<section class="sv-editor-section"><b>Choose cover</b><div class="sv-range-row"><label for="sv-cover">Frame</label><input id="sv-cover" type="range" min="0" max="100" step=".1" value="${e.cover||0}"></div><button class="sv-chip" data-act="sharedVideoSetCover">Use this frame as cover</button></section></div><footer class="sv-editor-foot"><button class="sv-chip" data-act="sharedVideoEditorSave">Save editing settings</button><span>Preview controls apply to this draft.</span></footer></div>`);
-$('#modal').classList.add('shared-video-editor-mode');const v=$('#sv-editor-video');if(v){v.style.filter=SHARED_VIDEO_FILTERS[e.filter]||'none';v.playbackRate=e.speed||1;v.volume=e.volume??1;v.addEventListener('loadedmetadata',updateSharedVideoTrimLabel,{once:true})}updateSharedVideoTrimLabel()}
+function openSharedVideoEditor(){
+ const d=S.sharedVideoDraft;if(!d?.url){toast('Record or upload a video first.');return}
+ stopSharedVideoCamera();document.getElementById('shared-video-root')?.remove();
+ d.edit=d.edit||{start:0,end:100,filter:'Original',speed:1,volume:1,caption:'',cover:0};
+ const e=d.edit;
+ openModal(`<div class="sv-editor sv-pro-editor">
+  <header class="sv-editor-head"><button class="sv-icon" data-act="closeSharedVideoEditor" aria-label="Close editor">×</button><b>SHARED VIDEO EDITOR</b><div class="sv-history"><button class="sv-icon" data-act="sharedVideoUndo" aria-label="Undo">↶</button><button class="sv-icon" data-act="sharedVideoRedo" aria-label="Redo">↷</button></div></header>
+  <main class="sv-workspace">
+   <div class="sv-preview-wrap"><video id="sv-editor-video" src="${d.url}" playsinline controls></video><div id="sv-editor-caption" class="sv-preview-caption">${esc(e.caption||'')}</div><div class="sv-creator-caption"><b>${esc(ME?.h||'Creator')}</b><span id="sv-left-caption">${esc(e.caption||'Add a caption…')}</span></div></div>
+   <nav class="sv-tool-rail" aria-label="Editing tools">
+    <button data-act="sharedVideoTool" data-id="trim"><span>✂</span><small>Trim & split</small></button>
+    <button data-act="sharedVideoTool" data-id="sound"><span>♫</span><small>Sound</small></button>
+    <button data-act="sharedVideoTool" data-id="text"><span>T</span><small>Text</small></button>
+    <button data-act="sharedVideoTool" data-id="captions"><span>CC</span><small>Captions</small></button>
+    <button data-act="sharedVideoTool" data-id="filters"><span>◐</span><small>Filters</small></button>
+    <button data-act="sharedVideoTool" data-id="speed"><span>1×</span><small>Speed</small></button>
+    <button data-act="sharedVideoTool" data-id="more"><span>⌄</span><small>More</small></button>
+   </nav>
+  </main>
+  <section class="sv-tool-panel" id="sv-tool-panel" hidden></section>
+  <section class="sv-timeline" id="sv-timeline"><div class="sv-timeline-head"><b>Timeline</b><span id="sv-time-label">Clip 1</span></div><div class="sv-timeline-track"><button class="sv-clip" data-act="sharedVideoSelectClip" data-id="0">Video clip 1</button><button class="sv-timeline-add" data-act="sharedVideoSplit">＋ Split</button></div></section>
+  <footer class="sv-bottom-actions"><button class="sv-save-draft" data-act="sharedVideoDraftSave">Save draft</button><button class="sv-post" data-act="sharedVideoPost">Post</button></footer>
+ </div>`);
+ $('#modal').classList.add('shared-video-editor-mode');
+ const v=$('#sv-editor-video');if(v){v.style.filter=SHARED_VIDEO_FILTERS[e.filter]||'none';v.playbackRate=e.speed||1;v.volume=e.volume??1;v.addEventListener('loadedmetadata',updateSharedVideoTrimLabel,{once:true})}
+ renderSharedVideoTool('trim');updateSharedVideoTrimLabel();
+}
+function renderSharedVideoTool(tool){
+ const p=$('#sv-tool-panel'),d=S.sharedVideoDraft;if(!p||!d)return;
+ p.hidden=false;d.edit=d.edit||{};const e=d.edit;
+ const close='<button class="sv-panel-close" data-act="sharedVideoToolClose" aria-label="Close tool">×</button>';
+ let body='';
+ if(tool==='trim')body='<b>Trim & split</b><label>Start <input id="sv-trim-start" type="range" min="0" max="100" step=".1" value="'+(e.start||0)+'"></label><label>End <input id="sv-trim-end" type="range" min="0" max="100" step=".1" value="'+(e.end??100)+'"></label><button data-act="sharedVideoSplit">Split at playhead</button><button data-act="sharedVideoPreviewTrim">Preview trim</button><p id="sv-trim-label">Adjust clip ends, then split or preview.</p><div class="sv-clip-order"><button data-act="sharedVideoMoveClip" data-id="-1">← Move clip</button><button data-act="sharedVideoMoveClip" data-id="1">Move clip →</button></div>';
+ if(tool==='sound')body='<b>Sound</b><label>Music / audio file<input id="sv-music" type="file" accept="audio/*"></label><audio id="sv-editor-music" controls '+(e.musicUrl?'':'hidden')+'></audio><label>Original video volume <input id="sv-volume" type="range" min="0" max="1" step=".05" value="'+(e.volume??1)+'"></label><button data-act="sharedVideoVoiceover">Record voiceover</button><span id="sv-voice-status">Add a track or record narration.</span>';
+ if(tool==='text')body='<b>Text</b><input id="sv-title-text" maxlength="120" placeholder="Type a title or on-screen text" value="'+esc(e.titleText||'')+'"><label>Text size <input id="sv-text-size" type="range" min="14" max="48" value="'+(e.textSize||24)+'"></label><label>Show from (seconds)<input id="sv-text-start" type="number" min="0" step=".1" value="'+(e.textStart||0)+'"></label><label>Show until (seconds)<input id="sv-text-end" type="number" min="0" step=".1" value="'+(e.textEnd||'')+'"></label><button data-act="sharedVideoApplyText">Add / update text</button>';
+ if(tool==='captions')body='<b>Captions</b><button data-act="sharedVideoAutoCaptions">Generate captions</button><textarea id="sv-caption" maxlength="1000" placeholder="Review and correct the generated captions…">'+esc(e.caption||'')+'</textarea><button data-act="sharedVideoApplyCaption">Apply captions</button><small id="sv-caption-status">Automatic transcription depends on speech recognition support on this device. You can always edit captions here.</small>';
+ if(tool==='filters')body='<b>Filters & adjustments</b><div class="sv-chip-row">'+Object.keys(SHARED_VIDEO_FILTERS).map(k=>'<button class="sv-chip" data-act="sharedVideoFilter" data-id="'+k+'" aria-pressed="'+(e.filter===k)+'">'+k+'</button>').join('')+'</div><label>Brightness <input id="sv-brightness" type="range" min="50" max="150" value="'+(e.brightness||100)+'"></label><label>Contrast <input id="sv-contrast" type="range" min="50" max="150" value="'+(e.contrast||100)+'"></label><label>Warmth <input id="sv-warmth" type="range" min="-50" max="50" value="'+(e.warmth||0)+'"></label>';
+ if(tool==='speed')body='<b>Playback speed</b><div class="sv-chip-row">'+[.25,.5,.75,1,1.25,1.5,2,3].map(n=>'<button class="sv-chip" data-act="sharedVideoSpeed" data-id="'+n+'" aria-pressed="'+((e.speed||1)===n)+'">'+n+'×</button>').join('')+'</div>';
+ if(tool==='more')body='<b>More tools</b><div class="sv-more-grid"><button data-act="sharedVideoMore" data-id="stickers">Stickers</button><button data-act="sharedVideoMore" data-id="crop">Crop</button><button data-act="sharedVideoMore" data-id="transitions">Transitions</button><button data-act="sharedVideoMore" data-id="draw">Draw</button><button data-act="sharedVideoMore" data-id="cover">Cover frame</button></div><span id="sv-more-status">Choose a tool to edit this clip.</span>';
+ p.innerHTML=close+'<div class="sv-panel-content">'+body+'</div>';
+}
 function updateSharedVideoTrimLabel(){const v=$('#sv-editor-video'),a=$('#sv-trim-start'),b=$('#sv-trim-end'),o=$('#sv-trim-label');if(!v||!a||!b)return;const d=v.duration||0;if(o)o.textContent=d?Math.round(d*Number(a.value)/100)+'s – '+Math.round(d*Number(b.value)/100)+'s':'Trim points selected'}
 function applySharedVideoEdit(){const d=S.sharedVideoDraft,v=$('#sv-editor-video');if(!d||!v)return;d.edit=d.edit||{};d.edit.start=Number($('#sv-trim-start')?.value||0);d.edit.end=Number($('#sv-trim-end')?.value||100);d.edit.caption=$('#sv-caption')?.value||'';d.edit.volume=Number($('#sv-volume')?.value||1);d.edit.cover=Number($('#sv-cover')?.value||0);v.volume=d.edit.volume;const c=$('#sv-editor-caption');if(c)c.textContent=d.edit.caption;updateSharedVideoTrimLabel()}
 
