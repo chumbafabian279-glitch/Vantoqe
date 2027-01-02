@@ -3261,9 +3261,41 @@ async function publishSharedPostAndInvite(){
  try{const media=await uploadDataUrlToBucket('vantoqe-posts',d.photo,'jpg','image/jpeg');const title=caption.slice(0,50)||'Shared photo';const ins=await sb.from('shared_posts').insert({creator_id:cloudUser.id,title,note:'',caption,media_type:'image',media_path:media.path,visibility:'public'}).select('id').single();if(ins.error)throw ins.error;d.postId=ins.data.id;d.caption=caption;await sharedPostInviteScreen()}
  catch(e){if(b){b.disabled=false;b.textContent='Continue to invite creators'}const er=$('#sp-publish-error');if(er)er.textContent=vantoqeExplainError(e,'Could not create the shared post.');else toast(vantoqeExplainError(e,'Could not create the shared post.'))}
 }
-async function sharedPostInviteScreen(){const d=S.sharedDraft;sharedPostSelectedCreators=[];openModal('<div class="sp-screen"><div class="sp-top"><b>INVITE COLLABORATORS</b><button class="sp-action" data-act="sharedPostClose">Close</button></div><p style="color:#ccc">Search for Vantoqe creators and select everyone you want to invite.</p><input id="sp-creator-search" class="sp-field" placeholder="Search usernames or names"><div id="sp-creator-results" style="overflow:auto;max-height:48dvh"></div><p id="sp-invite-error" style="color:#ffb3a8"></p><button class="sp-action sp-primary" style="width:100%" data-act="sharedPostSendInvites">Send invitations</button><button class="sp-action" style="width:100%" data-act="sharedPostFinish">Finish without inviting</button></div>');$('#modal').classList.add('shared-camera-mode');$('#sp-creator-search').addEventListener('input',()=>{clearTimeout(sharedPostSearchTimer);sharedPostSearchTimer=setTimeout(searchSharedPostCreators,220)})}
-async function searchSharedPostCreators(){const q=$('#sp-creator-search')?.value.trim()||'',el=$('#sp-creator-results');if(!el)return;if(q.length<2){el.innerHTML='<p style="color:#aaa;padding:14px">Type at least two characters to search.</p>';return}const r=await sb.from('profiles').select('id,username,display_name').or('username.ilike.%'+q+'%,display_name.ilike.%'+q+'%').limit(20);if(r.error){el.textContent='Could not search creators right now.';return}el.innerHTML=(r.data||[]).filter(p=>p.id!==cloudUser.id).map(p=>'<label class="sp-user"><span><b>@'+esc(p.username)+'</b><br><small>'+esc(p.display_name||'Vantoqe creator')+'</small></span><input type="checkbox" data-sp-user="'+p.id+'" '+(sharedPostSelectedCreators.includes(p.id)?'checked':'')+'></label>').join('')||'<p style="padding:14px;color:#aaa">No creators found.</p>';el.querySelectorAll('[data-sp-user]').forEach(x=>x.addEventListener('change',()=>{toggleSharedPostInvite(x.dataset.spUser);x.checked=sharedPostSelectedCreators.includes(x.dataset.spUser)}))}
-function toggleSharedPostInvite(id){if(sharedPostSelectedCreators.includes(id))sharedPostSelectedCreators=sharedPostSelectedCreators.filter(x=>x!==id);else sharedPostSelectedCreators.push(id)}
+let sharedPostInvitePeople={followers:[],following:[]};
+let sharedPostInviteTab='followers';
+async function sharedPostInviteScreen(){
+ S.sharedDraft=S.sharedDraft||{};sharedPostSelectedCreators=[];sharedPostInviteTab='followers';
+ openModal('<div class="sp-screen"><div class="sp-top"><b>INVITE COLLABORATORS</b><button class="sp-action" data-act="sharedPostClose">Close</button></div><p style="color:#ccc">Choose people from your followers or the creators you follow. Tap a profile to select or deselect it.</p><div class="row" style="gap:8px"><button class="sp-action" id="sp-tab-followers" data-act="sharedPostTab" data-tab="followers">Followers</button><button class="sp-action" id="sp-tab-following" data-act="sharedPostTab" data-tab="following">Following</button></div><div id="sp-creator-results" style="overflow:auto;max-height:48dvh;flex:1"><p style="color:#aaa;padding:14px">Loading people…</p></div><p id="sp-invite-selected" style="color:#ccc"></p><p id="sp-invite-error" style="color:#ffb3a8"></p><button class="sp-action sp-primary" style="width:100%" data-act="sharedPostSendInvites">Send invitations</button><button class="sp-action" style="width:100%" data-act="sharedPostFinish">Finish without inviting</button></div>');
+ $('#modal').classList.add('shared-camera-mode');
+ await loadSharedPostInvitePeople();
+}
+async function loadSharedPostInvitePeople(){
+ const el=$('#sp-creator-results');if(!el||!sb||!cloudUser)return;
+ const [followers,following]=await Promise.all([
+  sb.from('follows').select('follower_id,created_at').eq('following_id',cloudUser.id).order('created_at',{ascending:false}),
+  sb.from('follows').select('following_id,created_at').eq('follower_id',cloudUser.id).order('created_at',{ascending:false})
+ ]);
+ if(followers.error||following.error){el.innerHTML='<p style="color:#ffb3a8;padding:14px">Could not load your followers and following. Please try again.</p>';return}
+ const ids=[...new Set([...(followers.data||[]).map(x=>x.follower_id),...(following.data||[]).map(x=>x.following_id)].filter(id=>id&&id!==cloudUser.id))];
+ const pr=ids.length?await sb.from('profiles').select('id,username,display_name,avatar_path').in('id',ids):{data:[],error:null};
+ if(pr.error){el.innerHTML='<p style="color:#ffb3a8;padding:14px">Could not load creator profiles.</p>';return}
+ const map=new Map((pr.data||[]).map(x=>[x.id,x]));
+ const make=arr=>arr.map(id=>map.get(id)).filter(Boolean).map(p=>({id:p.id,username:p.username,name:p.display_name||p.username,avatar:p.avatar_path?sb.storage.from('vantoqe-avatars').getPublicUrl(p.avatar_path).data.publicUrl:null}));
+ sharedPostInvitePeople={
+  followers:make((followers.data||[]).map(x=>x.follower_id).filter(id=>id!==cloudUser.id)),
+  following:make((following.data||[]).map(x=>x.following_id).filter(id=>id!==cloudUser.id))
+ };
+ renderSharedPostInvitePeople();
+}
+function renderSharedPostInvitePeople(){
+ const el=$('#sp-creator-results');if(!el)return;
+ ['followers','following'].forEach(tab=>{const b=$('#sp-tab-'+tab);if(b){b.style.background=sharedPostInviteTab===tab?'#E9A15D':'#262626';b.style.color=sharedPostInviteTab===tab?'#24170E':'#fff';b.style.borderColor=sharedPostInviteTab===tab?'#E9A15D':'#555'}});
+ const list=sharedPostInvitePeople[sharedPostInviteTab]||[];
+ el.innerHTML=list.length?list.map(p=>{const selected=sharedPostSelectedCreators.includes(p.id);return '<button type="button" class="sp-user" data-act="sharedPostToggleCreator" data-id="'+esc(p.id)+'" aria-pressed="'+selected+'" style="width:100%;display:flex;align-items:center;gap:12px;text-align:left;border:1px solid '+(selected?'#E9A15D':'#444')+';background:'+(selected?'rgba(233,161,93,.14)':'#171717')+';color:#fff;border-radius:14px;padding:12px;margin:5px 0"><img src="'+(p.avatar||'')+'" alt="" style="width:42px;height:42px;border-radius:50%;object-fit:cover;background:#333"><span style="flex:1;min-width:0"><b>'+esc(p.name)+'</b><br><small style="color:#aaa">@'+esc(p.username)+'</small></span><span style="font-size:18px">'+(selected?'✓':'＋')+'</span></button>'}).join(''):'<p style="padding:14px;color:#aaa">'+(sharedPostInviteTab==='followers'?'No followers yet.':'You are not following anyone yet.')+'</p>';
+ const count=$('#sp-invite-selected');if(count)count.textContent=sharedPostSelectedCreators.length?sharedPostSelectedCreators.length+' selected':'No one selected yet';
+}
+function sharedPostTab(d){if(d.tab!=='followers'&&d.tab!=='following')return;sharedPostInviteTab=d.tab;renderSharedPostInvitePeople()}
+function sharedPostToggleCreator(d){const id=String(d.id);if(sharedPostSelectedCreators.includes(id))sharedPostSelectedCreators=sharedPostSelectedCreators.filter(x=>x!==id);else sharedPostSelectedCreators.push(id);renderSharedPostInvitePeople()}
 async function sendSharedPostInvites(){const id=S.sharedDraft?.postId;if(!id)return;const err=$('#sp-invite-error');if(!sharedPostSelectedCreators.length){if(err)err.textContent='Select at least one creator, or finish without inviting.';return}const rows=sharedPostSelectedCreators.map(user_id=>({shared_post_id:id,user_id,invited_by:cloudUser.id}));const r=await sb.from('shared_post_collaborators').insert(rows);if(r.error){if(err)err.textContent=vantoqeExplainError(r.error,'Could not send invitations.');return}toast('Invitations sent');finishSharedPost()}
 async function respondSharedPostInvite(id,status){if(!['accepted','declined'].includes(status))return;const r=await sb.from('shared_post_collaborators').update({status,responded_at:new Date().toISOString()}).eq('id',id).eq('user_id',cloudUser.id);if(r.error)toast(vantoqeExplainError(r.error,'Could not update invitation.'));else toast(status==='accepted'?'Invitation accepted':'Invitation declined')}
 async function finishSharedPost(){const id=S.sharedDraft?.postId;stopSharedPostCamera();closeModal();S.sharedDraft=null;if(id){const r=await sb.from('shared_posts').select('id,title,caption,media_path,creator_id,created_at').eq('id',id).maybeSingle();if(r.data){const url=sb.storage.from('vantoqe-posts').getPublicUrl(r.data.media_path).data.publicUrl;S.shared.unshift({id:r.data.id,title:r.data.title,by:ME.h,note:r.data.caption||'',media:{type:'image',img:url},layers:[],done:false,cloud:true})}}toast('Shared post created');render()}
@@ -3895,6 +3927,8 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
  sharedPostContinue(){if(!S.sharedDraft?.photo)return toast('Choose a photo first.');const d=S.sharedDraft;const canvas=document.createElement('canvas'),im=new Image();im.onload=()=>{canvas.width=im.naturalWidth;canvas.height=im.naturalHeight;const x=canvas.getContext('2d');if(d.flip){x.translate(canvas.width,0);x.scale(-1,1)}x.filter=SH_FILTERS[d.filter]||'none';x.drawImage(im,0,0,canvas.width,canvas.height);x.filter='none';let y=canvas.height*.78;(d.layers||[...(d.text||[]).map(value=>({type:'text',value,x:50,y:48})),...(d.emojis||[]).map(value=>({type:'emoji',value,x:50,y:62}))]).forEach(l=>{const px=canvas.width*l.x/100,py=canvas.height*l.y/100;x.textAlign='center';if(l.type==='emoji'){x.font=Math.max(35,canvas.width*.09)+'px sans-serif';x.fillText(l.value,px,py)}else{x.font='bold '+Math.max(24,canvas.width*.055)+'px sans-serif';x.lineWidth=4;x.strokeStyle='rgba(0,0,0,.55)';x.fillStyle='white';x.strokeText(l.value,px,py);x.fillText(l.value,px,py)}});d.photo=canvas.toDataURL('image/jpeg',.9);sharedPostCaptionScreen()};im.onerror=()=>toast('Could not process this photo.');im.src=d.photo;},
  sharedPostPublish(){publishSharedPostAndInvite()},
  sharedPostSearch(){searchSharedPostCreators()},
+ sharedPostTab(d){sharedPostTab(d)},
+ sharedPostToggleCreator(d){sharedPostToggleCreator(d)},
  sharedPostInvite(d){toggleSharedPostInvite(d.id)},
  sharedPostSendInvites(){sendSharedPostInvites()},
  sharedPostFinish(){finishSharedPost()},
@@ -4033,9 +4067,18 @@ communityShare(d){const url='https://my-vantoqe-project.vercel.app/',text=(d.tit
     const deleted=await sb.from('collab_projects').delete().eq('id',p.id).eq('owner_id',cloudUser.id).select('id').maybeSingle();
     if(deleted.error)throw deleted.error;
     if(!deleted.data)throw new Error('The project could not be found or you no longer own it.');
+   }else if(p.cloud&&cloudUser&&sb&&d.k==='shared'){
+    const row=await sb.from('shared_posts').select('id,creator_id,media_path').eq('id',p.id).eq('creator_id',cloudUser.id).maybeSingle();
+    if(row.error)throw row.error;
+    if(!row.data)throw new Error('The shared post could not be found or you no longer own it.');
+    const deleted=await sb.from('shared_posts').delete().eq('id',p.id).eq('creator_id',cloudUser.id).select('id').maybeSingle();
+    if(deleted.error)throw deleted.error;
+    if(!deleted.data)throw new Error('The shared post was not deleted. Check your account permissions and try again.');
+    cloudSharedVideoShorts=cloudSharedVideoShorts.filter(q=>String(q.sharedPostId)!==String(p.id));
+    if(row.data.media_path){const removed=await sb.storage.from('vantoqe-posts').remove([row.data.media_path]);if(removed.error)console.warn('Shared post media cleanup failed',removed.error.message)}
    }
    pParts(d.k,p).filter(q=>q!==ME.h).forEach(q=>notifyAcct(q,`${ME.n} deleted “${p.title}”.`));
-   if(d.k==='relay')S.relays=S.relays.filter(x=>x.id!==d.id);else if(d.k==='shared')S.shared=S.shared.filter(x=>x.id!==d.id);else S.projects=S.projects.filter(x=>x.id!==d.id);
+   if(d.k==='relay')S.relays=S.relays.filter(x=>String(x.id)!==String(d.id));else if(d.k==='shared')S.shared=S.shared.filter(x=>String(x.id)!==String(d.id));else S.projects=S.projects.filter(x=>String(x.id)!==String(d.id));
    S.saved.delete(d.id);closeModal();
    if(S.route.id===d.id){S.stack=[];S.callsTab='relays';S.route={name:'calls'}}
    await saveCloudNow();toast('Deleted');render();
