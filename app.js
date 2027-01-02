@@ -983,7 +983,7 @@ function vProfile(p){
   const works=S.posts.filter(x=>x.by===p.h&&!postHiddenByBlock(x)),cats=[...new Set(works.map(w=>w.cat))];
   const shown=works.filter(w=>S.pfCat==='All'||w.cat===S.pfCat).sort((a,b)=>(b.feat?1:0)-(a.feat?1:0));
   const f=S.following.has(p.h),pending=S.followPending.has(p.h),stats=S.followStats[p.h];
-  return `${p.me?`<div class="profile-top-actions"><button class="studio-crown" data-act="studio" aria-label="Open Vantoqe Studio" title="Vantoqe Studio">${ic('crown',24)}</button><button class="ibtn" data-act="settings" aria-label="Settings" style="width:46px;height:46px;background:var(--card);border:1px solid var(--line);color:var(--ink)">${ic('settings',24)}</button></div>`:`<button class="back" data-act="back">${ic('back',20)}Explore</button>`}
+  return `${p.me?`<div class="profile-top-actions"><button class="studio-crown" data-act="studio" aria-label="Open Vantoqe Studio" title="Vantoqe Studio"><span class="studio-crown-icon">${ic('crown',24)}</span><span class="studio-crown-label">Vantoqe Studio</span></button><button class="ibtn" data-act="settings" aria-label="Settings" style="width:46px;height:46px;background:var(--card);border:1px solid var(--line);color:var(--ink)">${ic('settings',24)}</button></div>`:`<button class="back" data-act="back">${ic('back',20)}Explore</button>`}
   <div class="card pf mt">${p.me?`<button class="avbtn" data-act="editProfile" aria-label="Change profile photo">${avatar(p,96)}<span class="pen">${ic('pencil',14)}</span></button>`:avatar(p,96)}
    <h2>${nm(p)}</h2><p class="hd mono" style="margin-top:6px;white-space:normal">@${p.h} · ${p.me?'Creator':esc(p.sp.join(', '))}${p.loc?' · '+esc(p.loc):''}</p>
    <p class="mt" style="color:var(--mut);font-size:18px">${esc(p.bio)}</p>
