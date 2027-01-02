@@ -3258,14 +3258,14 @@ function openSharedVideoEditor(){
   <main class="sv-workspace">
    <div class="sv-preview-wrap"><video id="sv-editor-video" src="${d.url}" playsinline controls></video><div id="sv-editor-caption" class="sv-preview-caption">${esc(e.caption||'')}</div><div class="sv-creator-caption"><b>${esc(ME?.h||'Creator')}</b><span id="sv-left-caption">${esc(e.caption||'Add a caption…')}</span></div></div>
    <nav class="sv-tool-rail" aria-label="Editing tools">
-    <button data-act="sharedVideoTool" data-id="trim"><span>✂</span><small>Trim & split</small></button>
-    <button data-act="sharedVideoTool" data-id="sound"><span>♫</span><small>Sound</small></button>
-    <button data-act="sharedVideoTool" data-id="text"><span>T</span><small>Text</small></button>
-    <button data-act="sharedVideoTool" data-id="captions"><span>CC</span><small>Captions</small></button>
-    <button data-act="sharedVideoTool" data-id="filters"><span>◐</span><small>Filters</small></button>
-    <button data-act="sharedVideoTool" data-id="speed"><span>1×</span><small>Speed</small></button>
-    <button data-act="sharedVideoTool" data-id="more"><span>⌄</span><small>More</small></button>
-   </nav>
+     <button data-act="sharedVideoTool" data-id="filters"><span>◐</span><small>Filters</small></button>
+     <button data-act="sharedVideoTool" data-id="trim"><span>✂</span><small>Trim & split</small></button>
+     <button data-act="sharedVideoTool" data-id="sound"><span>♫</span><small>Sound</small></button>
+     <button data-act="sharedVideoTool" data-id="text"><span>T</span><small>Text</small></button>
+     <button data-act="sharedVideoTool" data-id="captions"><span>CC</span><small>Captions</small></button>
+     <button data-act="sharedVideoTool" data-id="speed"><span>1×</span><small>Speed</small></button>
+     <button data-act="sharedVideoTool" data-id="more"><span>⌄</span><small>More</small></button>
+    </nav>
   </main>
   <section class="sv-tool-panel" id="sv-tool-panel" hidden></section>
   <section class="sv-timeline" id="sv-timeline"><div class="sv-timeline-head"><b>Timeline</b><span id="sv-time-label">Clip 1</span></div><div class="sv-timeline-track"><button class="sv-clip" data-act="sharedVideoSelectClip" data-id="0">Video clip 1</button><button class="sv-timeline-add" data-act="sharedVideoSplit">＋ Split</button></div></section>
