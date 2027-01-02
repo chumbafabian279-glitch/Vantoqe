@@ -877,32 +877,6 @@ body.vq-msg-fullscreen #vq-message-root{height:100%;min-height:0;width:100%;}
 }
 
 
-
-/* Full-screen live camera before recording begins. */
-.short-camera-ready .short-ready-bottom{position:absolute;z-index:6;left:0;right:0;bottom:calc(26px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;min-height:88px;pointer-events:none}
-.short-camera-ready .short-ready-record{width:76px;height:76px;border:4px solid #fff;border-radius:50%;background:#ffffff30;display:grid;place-items:center;pointer-events:auto;box-shadow:0 2px 14px #0008}
-.short-camera-ready .short-ready-record span{width:56px;height:56px;border-radius:50%;background:#fff;display:block}
-.short-camera-ready .short-ready-upload{position:absolute;right:18px;bottom:15px;min-height:46px;padding:0 14px;border:1px solid #ffffff80;border-radius:24px;background:#17101dcc;color:#fff;display:flex;align-items:center;gap:8px;pointer-events:auto}
-.short-camera-ready .short-recorder-back{width:46px;height:46px;border:0;border-radius:50%;background:#17101dcc;color:#fff;display:grid;place-items:center;pointer-events:auto}
-.short-camera-ready .short-recorder-top{pointer-events:auto}
-
-/* Shorts capture opens as an edge-to-edge camera with gallery left and flip right. */
-#modal.short-fullscreen{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;margin:0!important;padding:0!important;z-index:99999!important;background:#000!important;display:block!important;transform:none!important}
-#modal.short-fullscreen .scrim{display:none!important}
-#modal.short-fullscreen .sheet{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-sizing:border-box!important;overflow:hidden!important;background:#000!important;transform:none!important;translate:none!important}
-#modal.short-fullscreen .sheet>.ibtn.x{display:none!important}
-#modal.short-fullscreen .short-camera-ready{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:100dvh!important;display:block!important;overflow:hidden!important;background:#000!important}
-#modal.short-fullscreen #short-creator-camera-preview{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;aspect-ratio:auto!important;object-fit:contain!important;border-radius:0!important;background:#000!important}
-#modal.short-fullscreen .short-camera-heading{position:absolute;z-index:8;top:calc(12px + env(safe-area-inset-top));left:14px;right:14px;display:flex;align-items:center;justify-content:center;color:#fff;text-shadow:0 1px 5px #000}
-#modal.short-fullscreen .short-camera-heading strong{font-size:16px;font-weight:800}
-#modal.short-fullscreen .short-recorder-back{position:absolute;left:0;top:0;width:44px;height:44px;border:0;border-radius:50%;background:#0008;color:#fff;display:grid;place-items:center}
-#modal.short-fullscreen .short-camera-side{position:absolute;z-index:8;bottom:calc(42px + env(safe-area-inset-bottom));top:auto;transform:none;width:62px;min-height:68px;border:1px solid #ffffff70;border-radius:18px;background:#08080899;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:11px;font-weight:700;backdrop-filter:blur(8px)}
-#modal.short-fullscreen .short-camera-gallery{left:14px}
-#modal.short-fullscreen .short-camera-flip{right:14px}
-#modal.short-fullscreen .short-ready-bottom{position:absolute;z-index:8;left:0;right:0;bottom:calc(28px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;min-height:88px;pointer-events:none}
-#modal.short-fullscreen .short-ready-record{width:78px;height:78px;border:4px solid #fff;border-radius:50%;background:#ffffff30;display:grid;place-items:center;pointer-events:auto;box-shadow:0 2px 14px #0009}
-#modal.short-fullscreen .short-ready-record span{width:58px;height:58px;border-radius:50%;background:#fff;display:block}
-#modal.short-fullscreen #err{position:absolute;z-index:10;left:12px;right:12px;bottom:125px;color:#fff;text-align:center;text-shadow:0 1px 4px #000}
 </style>
 
 
@@ -2764,7 +2738,7 @@ function openModal(html){
   m.classList.add('on');document.body.style.overflow='hidden';
   const f=$('#modal input:not([type=file]),#modal textarea,#modal select');if(f)f.focus({preventScroll:true});
 }
-function closeModal(){if(sharedVideoStream)stopSharedVideoCamera();document.getElementById('shared-video-root')?.remove();$('#modal').classList.remove('on','story-mode','live-fullscreen','shared-video-mode','shared-camera-mode','comments-mode','shared-video-editor-mode','short-fullscreen');$('#modal').innerHTML='';document.body.style.overflow='';S.file=null;S.fileUrl=null}
+function closeModal(){if(sharedVideoStream)stopSharedVideoCamera();document.getElementById('shared-video-root')?.remove();$('#modal').classList.remove('on','story-mode','live-fullscreen','shared-video-mode','shared-camera-mode','comments-mode','shared-video-editor-mode');$('#modal').innerHTML='';document.body.style.overflow='';S.file=null;S.fileUrl=null}
 
 function vantoqeExplainError(error,fallback='Something went wrong. Please try again.'){
  const raw=typeof error==='string'?error:String(error?.message||error?.error_description||error?.error||'');
@@ -2839,22 +2813,6 @@ function creationMenu(){
     </div>
   </div>`);
 }
-
-function renderPostPhotoEditor(){
- const u=S.postOriginalUrl||S.fileUrl;if(!u)return;
- const effects=[['original','Original'],['warm','Warm'],['mono','Black & white'],['vivid','Vivid'],['dream','Dream'],['glitter','Glitter']];
- const css={original:'none',warm:'sepia(.22) saturate(1.2)',mono:'grayscale(1)',vivid:'saturate(1.55) contrast(1.08)',dream:'brightness(1.1) saturate(.78)'};
- openModal('<div class="post-photo-editor"><div class="creation-screen-head"><button class="creation-back" data-act="createPost">←</button><h2>Edit photo</h2><button class="creation-close" data-act="closeModal">×</button></div><div class="post-photo-stage"><img src="'+u+'" alt="Photo editing preview" style="filter:'+(css[S.postEffect]||'none')+'">'+(S.postEffect==='glitter'?'<span class="post-glitter-preview">✦　✧　✦　✧　✦</span>':'')+'</div><div class="post-photo-effects">'+effects.map(([id,label])=>'<button class="post-photo-effect '+(S.postEffect===id?'active':'')+'" data-act="postEffect" data-id="'+id+'">'+(id==='glitter'?'✨ ':'')+label+'</button>').join('')+'</div><p class="sub">Choose an effect. It will be applied to the photo you publish.</p><button class="btn block lift" data-act="postEditorNext">Next</button></div>');
-}
-function applyPostPhotoEffect(){
- const src=S.postOriginalUrl||S.fileUrl;if(!src)return Promise.reject(new Error('Choose a photo first.'));
- return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>{try{const canvas=document.createElement('canvas');canvas.width=im.naturalWidth;canvas.height=im.naturalHeight;const ctx=canvas.getContext('2d');const filters={original:'none',warm:'sepia(.22) saturate(1.2)',mono:'grayscale(1)',vivid:'saturate(1.55) contrast(1.08)',dream:'brightness(1.1) saturate(.78)'};ctx.filter=filters[S.postEffect]||'none';ctx.drawImage(im,0,0,canvas.width,canvas.height);ctx.filter='none';if(S.postEffect==='glitter'){let seed=17;const rand=()=>{seed=(seed*9301+49297)%233280;return seed/233280};for(let i=0;i<42;i++){const x=rand()*canvas.width,y=rand()*canvas.height,r=Math.max(2,canvas.width*.0025);ctx.save();ctx.translate(x,y);ctx.fillStyle='rgba(255,246,190,'+(.55+rand()*.4)+')';ctx.shadowColor='#fff2a8';ctx.shadowBlur=Math.max(8,canvas.width*.012);ctx.beginPath();ctx.moveTo(0,-r*3);ctx.lineTo(r*.65,-r*.65);ctx.lineTo(r*3,0);ctx.lineTo(r*.65,r*.65);ctx.lineTo(0,r*3);ctx.lineTo(-r*.65,r*.65);ctx.lineTo(-r*3,0);ctx.lineTo(-r*.65,-r*.65);ctx.closePath();ctx.fill();ctx.restore()}}S.fileUrl=canvas.toDataURL('image/jpeg',.92);resolve()}catch(e){reject(e)}};im.onerror=()=>reject(new Error('Could not process this photo.'));im.src=src});
-}
-function renderPostDetails(){
- const u=S.fileUrl||S.postOriginalUrl||'';
- openModal('<div class="creation-screen post-screen"><div class="creation-screen-head"><button class="creation-back" data-act="postEditorBack">←</button><h2>Finish your post</h2><button class="creation-close" data-act="closeModal">×</button></div>'+(u?'<div class="post-media-preview"><img class="post-media-selected" src="'+u+'" alt="Final edited photo preview"></div>':'')+'<div class="creation-field"><label for="p-title">Title</label><input id="p-title" maxlength="100" placeholder="Name this piece"></div><div class="creation-field"><label for="p-cap">Caption</label><textarea id="p-cap" maxlength="2000" placeholder="Write a caption…"></textarea></div><div class="creation-field"><label for="p-cat">Category</label><div class="category-select-wrap"><span>◉</span><select id="p-cat">'+catOpts('Photography')+'</select></div></div><p class="err" id="err" role="alert"></p><button class="btn block lift creation-submit" data-act="publish">Post</button></div>');
-}
-
 function composeModal(){
   S.file=null;S.fileUrl=null;
   openModal(`<div class="creation-screen post-screen">
@@ -3504,9 +3462,6 @@ function sharedVideoRecordToggle(){
   }catch(err){if(status)status.textContent='Could not start recording on this device.';console.warn(err)}
 }
 const ACT={
- postEffect(d){S.postEffect=d.id;renderPostPhotoEditor()},
- async postEditorNext(){const b=$('#modal [data-act="postEditorNext"]');if(b){b.disabled=true;b.textContent='Applying…'}try{await applyPostPhotoEffect();renderPostDetails()}catch(e){toast(e.message||'Could not apply that effect.');if(b){b.disabled=false;b.textContent='Next'}}},
- postEditorBack(){S.fileUrl=S.postOriginalUrl;renderPostPhotoEditor()},
  forgotPassword(){vqForgotStep='username';vqForgotUsername='';vqForgotEmail='';vqForgotResetToken='';vqForgotError='';S.auth=null;go({name:'forgotPassword'},false)},
  async checkForgotUsername(){const username=($('#forgot-username')?.value||'').trim().toLowerCase().replace(/^@/,'');if(!/^[a-z0-9_]{3,30}$/.test(username)){vqForgotError='Enter a valid username.';const e=$('#forgot-error');if(e)e.textContent=vqForgotError;return}const b=$('[data-act="checkForgotUsername"]');if(b){b.disabled=true;b.textContent='Checking…'}try{const {data,error}=await sb.functions.invoke('vantoqe-auth',{body:{action:'check_username',username}});if(error||!data?.success){vqForgotError=data?.error||'We could not verify that username. Try again.';const e=$('#forgot-error');if(e)e.textContent=vqForgotError;if(b){b.disabled=false;b.textContent='Continue'}return}vqForgotUsername=username;vqForgotStep='email';vqForgotError='';render()}catch(err){vqForgotError='We could not verify that username. Try again.';const e=$('#forgot-error');if(e)e.textContent=vqForgotError;if(b){b.disabled=false;b.textContent='Continue'}}},
  forgotBackToLogin(){if(vqForgotTimer)clearInterval(vqForgotTimer);vqForgotTimer=null;vqForgotStep='username';vqForgotUsername='';vqForgotEmail='';vqForgotResetToken='';vqForgotError='';S.auth={mode:'in',prefill:''};render()},
@@ -4925,7 +4880,52 @@ document.addEventListener('change',e=>{
     const f=e.target.files[0],er=$('#err');if(!f)return;
     if(/^image\//.test(f.type)){
       if(!['image/jpeg','image/png','image/webp'].includes(f.type)){if(er)er.textContent='That file type isn’t supported. Please choose another.';e.target.value='';return}
-      imgToDataUrl(f).then(u=>{S.fileUrl=u;const pv=$('#prev');if(isAv){if(pv)pv.innerHTML='<img class="avimg" src="'+u+'" alt="Preview of your new profile photo">'}else{S.postOriginalUrl=u;S.postEffect='original';renderPostPhotoEditor()}}).catch(()=>{const e2=$('#err');if(e2)e2.textContent='That image can’t be read. Please choose another.'});
+      imgToDataUrl(f).then(u=>{S.shUrl=u;S.shType='image';if(er)er.textContent='';$('#shprev').innerHTML=`<img src="${u}" alt="Preview" style="width:100%;max-height:280px;object-fit:cover;border-radius:18px">`}).catch(()=>{if(er)er.textContent='That image can’t be read. Please choose another.'});return;
+    }
+    if(!/^video\//.test(f.type)){if(er)er.textContent='That file isn’t a photo or video. Please choose another.';e.target.value='';return}
+    if(f.size>80*1024*1024){if(er)er.textContent='That video is too large. Please choose a smaller one.';e.target.value='';return}
+    const url=URL.createObjectURL(f),vv=document.createElement('video');vv.preload='metadata';
+    vv.onloadedmetadata=()=>{if(vv.duration>60){if(er)er.textContent='That video is too long. Please keep it under 60 seconds.';URL.revokeObjectURL(url);e.target.value='';return}S.shUrl=url;S.shType='video';S.shVType=f.type;fileToData(f).then(u=>{if(u)S.shUrl=u});if(er)er.textContent='';$('#shprev').innerHTML=`<video class="vprev" src="${url}" muted playsinline controls></video>`};
+    vv.onerror=()=>{if(er)er.textContent='That video can’t be played here. Please choose another.';URL.revokeObjectURL(url);e.target.value=''};
+    vv.src=url;return;
+  }
+  if(e.target.id==='pvfile'){
+    const f=e.target.files[0],er=$('#err');if(!f)return;
+    if(!/^video\//.test(f.type)){if(er)er.textContent='That file isn’t a supported video. Please choose another.';e.target.value='';return}
+    if(f.size>80*1024*1024){if(er)er.textContent='That video is too large. Please choose a smaller one.';e.target.value='';return}
+    const url=URL.createObjectURL(f),vv=document.createElement('video');vv.preload='metadata';
+    vv.onloadedmetadata=()=>{if(vv.duration>120){if(er)er.textContent='That video is too long. Please keep it under 2 minutes.';URL.revokeObjectURL(url);e.target.value='';return}S.pvUrl=url;fileToData(f).then(u=>{if(u)S.pvUrl=u});if(er)er.textContent='';$('#pvprev').innerHTML=`<video class="vprev" src="${url}" muted playsinline controls></video><span class="sub">${esc(f.name)}</span>`};
+    vv.onerror=()=>{if(er)er.textContent='That video can’t be played here. Please choose another.';URL.revokeObjectURL(url);e.target.value=''};
+    vv.src=url;return;
+  }
+  if(e.target.id==='afile'){
+    const f=e.target.files[0],er=$('#err');if(!f)return;
+    if(!/^audio\//.test(f.type)){if(er)er.textContent='That file isn’t a supported audio file. Please choose another.';e.target.value='';return}
+    if(f.size>20*1024*1024){if(er)er.textContent='That audio file is too large. Please choose a smaller one.';e.target.value='';return}
+    if(S.aUrl&&String(S.aUrl).startsWith('blob:'))URL.revokeObjectURL(S.aUrl);S.aUrl=URL.createObjectURL(f);fileToData(f).then(u=>{if(u)S.aUrl=u});if(er)er.textContent='';
+    $('#aprev').innerHTML=`<audio controls src="${S.aUrl}" style="width:100%"></audio><span class="sub">${esc(f.name)}</span>`;return;
+  }
+  if(e.target.id==='vfile'){
+    const f=e.target.files[0],er=$('#err');if(!f)return;stopShortCamera();pendingCloudShortFile=f;
+    if(!['video/mp4','video/webm'].includes(f.type)){pendingCloudShortFile=null;if(er)er.textContent='Choose an MP4 or WebM video.';e.target.value='';return}
+    if(f.size>80*1024*1024){if(er)er.textContent='That video is too large. Please choose a smaller one.';e.target.value='';return}
+    const url=URL.createObjectURL(f),vv=document.createElement('video');vv.preload='metadata';
+    vv.onloadedmetadata=()=>{
+      if(vv.duration>1200){if(er)er.textContent='Video too long.';URL.revokeObjectURL(url);e.target.value='';return}
+      S.vUrl=url;S.vDur=vv.duration||1;S.vType=f.type;const durationLabel=$('#short-duration');if(durationLabel){const mins=Math.floor(vv.duration/60),secs=Math.floor(vv.duration%60);durationLabel.textContent=String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0')}fileToData(f).then(u=>{if(u)S.vUrl=u});if(er)er.textContent='';
+      $('#vprev').innerHTML=`<video class="vprev" src="${url}" muted playsinline controls></video><span class="sub">${esc(f.name)}</span>`;
+    };
+    vv.onerror=()=>{if(er)er.textContent='That video can’t be played here. Please choose another.';URL.revokeObjectURL(url);e.target.value=''};
+    vv.src=url;return;
+  }
+  if(!['file','camera-file'].includes(e.target.id))return;
+  const f=e.target.files[0],er=$('#err');if(!f)return;
+  if(!['image/jpeg','image/png','image/webp'].includes(f.type)){if(er)er.textContent='That file type isn’t supported. Please choose a photo.';e.target.value='';return}
+  if(f.size>10*1024*1024){if(er)er.textContent='That image is too large. Please choose a smaller one.';e.target.value='';return}
+  if(S.fileUrl&&String(S.fileUrl).startsWith('blob:'))URL.revokeObjectURL(S.fileUrl);
+  S.file=f;S.fileUrl=null;if(er)er.textContent='';S.rmPhoto=false;
+  const isAv=!!e.target.closest('.avpick');
+  imgToDataUrl(f).then(u=>{S.fileUrl=u;const pv=$('#prev');if(pv)pv.innerHTML=isAv?`<img class="avimg" src="${u}" alt="Preview of your new profile photo">`:`<img class="post-media-selected" src="${u}" alt="Selected photo">`}).catch(()=>{const e2=$('#err');if(e2)e2.textContent='That image can’t be read. Please choose another.'});
 });
 
 document.addEventListener('change',async e=>{if(e.target.id!=='story-file')return;const f=e.target.files?.[0];if(!f)return;storyFile=f;const p=$('#story-preview');if(p){const u=URL.createObjectURL(f);p.innerHTML=f.type.startsWith('video/')?'<video src="'+u+'" muted controls playsinline style="width:100%;max-height:220px"></video>':'<img src="'+u+'" alt="Story preview" style="width:100%;max-height:220px;object-fit:contain">'}});
@@ -5011,17 +5011,9 @@ function shortCreatorStopCleanup(){
  else shortCreatorReleaseMedia();
  shortCreatorChunks=[];
 }
-async function shortCreatorStartMenu(){
+function shortCreatorStartMenu(){
  shortCreatorStopCleanup();S.shortDraft=null;shortCreatorClips=[];shortCreatorClipDurations=[];if(shortCreatorClipPreviewUrl){URL.revokeObjectURL(shortCreatorClipPreviewUrl);shortCreatorClipPreviewUrl=null}
- if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('Camera recording is not supported on this device.');return}
- try{
-  if(window.vantoqeRequestAppPermissions)await window.vantoqeRequestAppPermissions(['camera','microphone']);
-  shortCreatorCameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:shortCreatorFacingMode},width:{ideal:720},height:{ideal:1280}},audio:false});
-  openModal('<div class="short-creator-recorder short-camera-ready"><video id="short-creator-camera-preview" autoplay muted playsinline></video><div class="short-camera-heading"><button type="button" class="short-recorder-back" data-act="cancelShortRecord" aria-label="Close camera">'+ic('x',22)+'</button><strong>Create Short</strong></div><button type="button" class="short-camera-side short-camera-gallery" data-act="chooseShortUpload" aria-label="Choose video from gallery">'+ic('image',24)+'<span>Gallery</span></button><button type="button" class="short-camera-side short-camera-flip" data-act="flipShortCamera" aria-label="Switch front and back camera">'+ic('repeat',24)+'<span>Flip</span></button><div class="short-ready-bottom"><button type="button" class="short-ready-record" data-act="startShortRecord" aria-label="Start recording"><span></span></button></div><input id="short-creator-file" type="file" accept="video/*" hidden><p class="err" id="err" role="alert"></p></div>');
-  $('#modal').classList.add('short-fullscreen');
-  const preview=$('#short-creator-camera-preview');if(!preview)throw new Error('Camera preview could not be opened.');
-  preview.srcObject=shortCreatorCameraStream;preview.style.transform=shortCreatorFacingMode==='user'?'scaleX(-1)':'none';await preview.play();
- }catch(e){shortCreatorReleaseMedia();closeModal();toast(e?.message||'Camera access is unavailable. Check Vantoqe camera permissions.')}
+ openModal('<div class="creation-form short-creator-create"><p class="eyebrow">VIDEO STORYTELLING</p><h2>Create a Short</h2><p class="creation-intro">Record a new video or choose one from your gallery.</p><button class="short-creator-choice" data-act="startShortRecord"><span class="short-creator-choice-icon">'+ic('camera',26)+'</span><span><b>Record</b><small>Use your phone camera</small></span>'+ic('chev',18)+'</button><button class="short-creator-choice" data-act="chooseShortUpload"><span class="short-creator-choice-icon">'+ic('image',26)+'</span><span><b>Upload</b><small>Choose an existing video</small></span>'+ic('chev',18)+'</button><input id="short-creator-file" type="file" accept="video/mp4,video/webm,video/quicktime" hidden><p class="err" id="err" role="alert"></p></div>');
 }
 function shortCreatorDrawCameraFrame(){
  const v=$('#short-creator-camera-preview'),c=shortCreatorCanvas;
@@ -5035,10 +5027,8 @@ async function shortCreatorStartRecording(){
  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('Camera recording is not supported on this device.');return}
  try{
   if(window.vantoqeRequestAppPermissions)await window.vantoqeRequestAppPermissions(['camera','microphone']);
-  const existingVideo=shortCreatorCameraStream?.getVideoTracks?.()[0];
-  const raw=await navigator.mediaDevices.getUserMedia({video:existingVideo?false:{facingMode:{ideal:shortCreatorFacingMode},width:{ideal:720},height:{ideal:1280}},audio:{echoCancellation:true,noiseSuppression:true}});
-  if(existingVideo&&raw.getVideoTracks().length===0)shortCreatorCameraStream=new MediaStream([existingVideo]);else shortCreatorCameraStream=new MediaStream(raw.getVideoTracks());
-  shortCreatorAudioTrack=raw.getAudioTracks()[0]||null;
+  const raw=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:shortCreatorFacingMode},width:{ideal:720},height:{ideal:1280}},audio:{echoCancellation:true,noiseSuppression:true}});
+  shortCreatorCameraStream=new MediaStream(raw.getVideoTracks());shortCreatorAudioTrack=raw.getAudioTracks()[0]||null;
   shortCreatorCanvas=document.createElement('canvas');shortCreatorCanvas.width=720;shortCreatorCanvas.height=1280;
   if(!shortCreatorCanvas.captureStream)throw new Error('Camera video recording is not supported by this Android WebView. Update Android System WebView and try again.');
   shortCreatorRecordStream=shortCreatorCanvas.captureStream(30);if(shortCreatorAudioTrack)shortCreatorRecordStream.addTrack(shortCreatorAudioTrack);
@@ -6268,14 +6258,5 @@ window.addEventListener('pagehide',()=>{if(shortRecorder&&shortRecorder.state!==
 .vq-msg-story-audience-dialog button:focus-visible{outline:3px solid #7651B5;outline-offset:2px}
 
 </style>
-<style id="vantoqe-post-photo-effects">
-.post-photo-editor{display:flex;flex-direction:column;gap:14px;min-height:60dvh}
-.post-photo-stage{position:relative;min-height:42dvh;max-height:58dvh;background:#080808;border-radius:16px;overflow:hidden;display:grid;place-items:center}
-.post-photo-stage img{width:100%;height:100%;max-height:58dvh;object-fit:contain}
-.post-glitter-preview{position:absolute;inset:12% 3%;display:flex;justify-content:space-around;align-items:center;color:#fff4b5;font-size:clamp(20px,6vw,36px);letter-spacing:4px;text-shadow:0 0 8px #fff,0 0 18px #f5d36b;pointer-events:none;animation:postGlitterPulse 1.4s ease-in-out infinite alternate}
-@keyframes postGlitterPulse{from{opacity:.35}to{opacity:1}}
-.post-photo-effects{position:absolute;right:8px;top:28%;z-index:4;display:flex;flex-direction:column;gap:7px;max-height:42dvh;overflow:auto;padding:7px;background:#0008;border-radius:14px;backdrop-filter:blur(10px)}
-.post-photo-effect{border:1px solid #ffffff66;border-radius:20px;padding:9px 11px;background:#19151fcc;color:#fff;font-size:11px;white-space:nowrap}
-.post-photo-effect.active{background:#e9a15d;color:#24170e;border-color:#e9a15d;font-weight:800}
-</style></body>
+</body>
 </html>
