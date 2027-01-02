@@ -1264,6 +1264,7 @@ const CATS=['Photography','Digital art','Painting & drawing','Creative writing',
 const PAL=[['#F6E4B6','#E1503A','#3F2B63'],['#D9D0EA','#2336B8','#2A2142'],['#CFE6D8','#F5CB5C','#3F2B63'],['#F4C9BA','#7A4B8C','#2A2142']];
 const CATART={'Photography':'sun','Digital art':'waves','Painting & drawing':'arch','Creative writing':'type','Graphic design':'grid','Other':'portrait'};
 
+let vqForgotStep='email',vqForgotEmail='',vqForgotResetToken='',vqForgotError='',vqForgotResendAt=0,vqForgotTimer=null;
 const S={
   route:{name:'home'},stack:[],privacy:{account:'Public',messages:'Everyone',profile:'Everyone',activity:true,activityVisibility:'Everyone'},followRequestsOut:new Set(),
   filter:'All work',filterOpen:false,liked:new Set(),saved:new Set(),openC:new Set(),mutedUsers:new Set(),notInterestedPosts:new Set(),
@@ -1455,6 +1456,7 @@ function renderInner(){
   else if(r.name==='privacy')h=vPrivacy();
   else if(r.name==='privacyPreview')h=vPrivacyPreview();
   else if(r.name==='recovery')h=vRecovery();
+  else if(r.name==='forgotPassword')h=vForgotPassword();
   else if(r.name==='saved')h=vSaved();
   else if(r.name==='relay')h=vRelay(r.id);
   else if(r.name==='project')h=vProject(r.id);
@@ -1493,11 +1495,24 @@ function vAuth(){
    <div class="field"><label for="a-pass">Password</label><div class="password-control"><input id="a-pass" type="password" autocomplete="${up?'new-password':'current-password'}" data-enter="${up?'signUp':'signIn'}"><button class="password-toggle" type="button" data-act="togglePassword" aria-label="Show password" aria-pressed="false">Show</button></div>${up?'<span class="hint">At least 8 characters.</span>':''}</div>
    <p class="err" id="err" role="alert"></p>
    <button class="btn block lift" data-act="${up?'signUp':'signIn'}">${up?'Create account':'Log in'}</button>
-
+   ${!up?'<button class="btn ghost block mt" data-act="forgotPassword">Forgot password?</button>':''}
   </div>
   ${!up&&S.accounts.length? `<h2 class="sec mt2" style="font-size:22px">On this device</h2><div class="device-account-list mt">${S.accounts.map(x=>{const saved=readDeviceAccounts().find(a=>a.id===x.id);const p={h:x.h,n:x.profile?.n||x.h,img:x.profile?.img||saved?.img||person(x.h)?.img||null};return `<button class="card th device-account-row" data-act="pickAcct" data-id="${x.id}">${avatar(p,58)}<span class="wt"><b>${esc(p.n)}</b><span class="hd">@${esc(x.h)}</span></span><span class="pill ${x.loggedIn?'mint':''} device-account-status">${x.loggedIn?'Active':'Log in'}</span></button>`}).join('')}</div>` : ''}
   <p class="mt2" style="text-align:center"><button class="btn ghost" data-act="authCancel">${S.activeId?'Cancel':'Keep browsing'}</button></p>
 `;
+}
+function vForgotPassword(){
+ const back='<button class="back" data-act="forgotBackToLogin">'+ic('back',20)+'Back to login</button>';
+ let content='';
+ if(vqForgotStep==='email') content='<h1 class="h1" style="margin-top:12px">Reset your password.</h1><p class="sub">Enter the verified recovery email connected to your Vantoqe account. We’ll send you a one-time code.</p><label class="field-label mt" for="forgot-email">Recovery email</label><input id="forgot-email" class="input mt" type="email" autocomplete="email" value="'+esc(vqForgotEmail)+'" placeholder="Enter your recovery email"><button class="btn primary block mt" data-act="sendForgotOtp">Send OTP</button>';
+ else if(vqForgotStep==='otp') content='<h1 class="h1" style="margin-top:12px">Check your email.</h1><p class="sub">Enter the six-digit OTP sent to <b>'+esc(vqForgotEmail)+'</b>. The code expires in 10 minutes.</p><label class="field-label mt" for="forgot-code">Six-digit OTP</label><input id="forgot-code" class="input mt" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="Enter OTP"><button class="btn primary block mt" data-act="verifyForgotOtp">Verify OTP</button><button id="forgot-resend" class="btn ghost block mt" data-act="resendForgotOtp" disabled>Resend OTP in 30s</button>';
+ else content='<h1 class="h1" style="margin-top:12px">Create a new password.</h1><p class="sub">Choose a new password for your Vantoqe account.</p><label class="field-label mt" for="forgot-new-password">New password</label><input id="forgot-new-password" class="input mt" type="password" autocomplete="new-password" placeholder="At least 8 characters"><label class="field-label mt" for="forgot-confirm-password">Confirm new password</label><input id="forgot-confirm-password" class="input mt" type="password" autocomplete="new-password" placeholder="Enter the password again"><button class="btn primary block mt" data-act="saveForgotPassword">Save new password</button>';
+ return '<section class="auth-page" style="max-width:480px;margin:0 auto;padding:28px 20px">'+back+'<div class="card mt" style="padding:20px">'+content+'<p id="forgot-error" class="err mt" role="alert">'+esc(vqForgotError)+'</p></div></section>';
+}
+function startForgotCountdown(){
+ if(vqForgotTimer)clearInterval(vqForgotTimer);
+ const tick=()=>{const left=Math.max(0,Math.ceil((vqForgotResendAt-Date.now())/1000));const b=$('#forgot-resend');if(b){b.disabled=left>0;b.textContent=left>0?'Resend OTP in '+left+'s':'Resend OTP'}if(left<=0&&vqForgotTimer){clearInterval(vqForgotTimer);vqForgotTimer=null}};
+ tick();vqForgotTimer=setInterval(tick,250);
 }
 function vSaved(){
   const l=S.posts.filter(x=>S.saved.has(x.id)),pc=[...S.relays.filter(x=>S.saved.has(x.id)&&pVisible('relay',x)).map(relayCard),...S.shared.filter(x=>S.saved.has(x.id)&&pVisible('shared',x)).map(sharedCard),...S.projects.filter(x=>S.saved.has(x.id)&&pVisible('project',x)).map(projectCard)];
@@ -3230,6 +3245,19 @@ function sharedVideoRecordToggle(){
   }catch(err){if(status)status.textContent='Could not start recording on this device.';console.warn(err)}
 }
 const ACT={
+ forgotPassword(){vqForgotStep='email';vqForgotEmail='';vqForgotResetToken='';vqForgotError='';S.auth=null;go({name:'forgotPassword'},false)},
+ forgotBackToLogin(){if(vqForgotTimer)clearInterval(vqForgotTimer);vqForgotTimer=null;vqForgotStep='email';vqForgotResetToken='';vqForgotError='';S.auth={mode:'in',prefill:''};render()},
+ async sendForgotOtp(){
+  const email=(vqForgotStep==='email'?$('#forgot-email')?.value:vqForgotEmail||'').trim().toLowerCase();
+  if(!email||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){vqForgotError='Enter a valid recovery email address.';const e=$('#forgot-error');if(e)e.textContent=vqForgotError;return}
+  const b=$('[data-act="sendForgotOtp"]')||$('#forgot-resend');if(b){b.disabled=true;b.textContent='Sending…'}
+  try{const {data,error}=await sb.functions.invoke('vantoqe-forgot-password',{body:{action:'send_code',email}});if(error||!data?.success){vqForgotError=data?.error||'Could not send an OTP. Please try again.';const e=$('#forgot-error');if(e)e.textContent=vqForgotError;if(b){b.disabled=false;b.textContent=vqForgotStep==='otp'?'Resend OTP':'Send OTP'}return}
+   vqForgotEmail=email;vqForgotStep='otp';vqForgotError='';vqForgotResendAt=Date.now()+30000;render();startForgotCountdown();toast('If this email is verified, an OTP has been sent.');
+  }catch(err){vqForgotError='Could not send an OTP. Please try again.';const e=$('#forgot-error');if(e)e.textContent=vqForgotError;if(b)b.disabled=false}
+ },
+ async resendForgotOtp(){if(Date.now()<vqForgotResendAt)return;return ACT.sendForgotOtp()},
+ async verifyForgotOtp(){const code=$('#forgot-code')?.value.trim()||'';if(!/^[0-9]{6}$/.test(code)){vqForgotError='Enter the six-digit OTP.';const e=$('#forgot-error');if(e)e.textContent=vqForgotError;return}const b=$('[data-act="verifyForgotOtp"]');if(b){b.disabled=true;b.textContent='Verifying…'}try{const {data,error}=await sb.functions.invoke('vantoqe-forgot-password',{body:{action:'verify_code',email:vqForgotEmail,code}});if(error||!data?.success||!data?.reset_token){vqForgotError=data?.error||'OTP verification failed. Please try again.';const e=$('#forgot-error');if(e)e.textContent=vqForgotError;if(b){b.disabled=false;b.textContent='Verify OTP'}return}if(vqForgotTimer)clearInterval(vqForgotTimer);vqForgotTimer=null;vqForgotResetToken=data.reset_token;vqForgotStep='reset';vqForgotError='';render()}catch(err){vqForgotError='OTP verification failed. Please try again.';const e=$('#forgot-error');if(e)e.textContent=vqForgotError;if(b){b.disabled=false;b.textContent='Verify OTP'}}},
+ async saveForgotPassword(){const password=$('#forgot-new-password')?.value||'',confirmPassword=$('#forgot-confirm-password')?.value||'';if(password.length<8){vqForgotError='Choose a password of at least 8 characters.'}else if(password!==confirmPassword){vqForgotError='The passwords do not match.'}else{const b=$('[data-act="saveForgotPassword"]');if(b){b.disabled=true;b.textContent='Saving…'}try{const {data,error}=await sb.functions.invoke('vantoqe-forgot-password',{body:{action:'reset_password',email:vqForgotEmail,reset_token:vqForgotResetToken,password}});if(error||!data?.success){vqForgotError=data?.error||'Could not save the new password. Please try again.';const e=$('#forgot-error');if(e)e.textContent=vqForgotError;if(b){b.disabled=false;b.textContent='Save new password'}return}vqForgotStep='email';vqForgotEmail='';vqForgotResetToken='';vqForgotError='';S.auth={mode:'in',prefill:''};render();toast('Password updated. Log in with your new password.');return}catch(err){vqForgotError='Could not save the new password. Please try again.'}}const e=$('#forgot-error');if(e)e.textContent=vqForgotError},
  messageSettingsOpen(){go({name:'message-settings'},true)},
  profileMenu(d){
   const handle=String(d.id||'');if(!handle||handle===ME.h)return;
