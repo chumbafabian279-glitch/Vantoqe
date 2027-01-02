@@ -877,6 +877,14 @@ body.vq-msg-fullscreen #vq-message-root{height:100%;min-height:0;width:100%;}
 }
 
 
+
+/* Full-screen live camera before recording begins. */
+.short-camera-ready .short-ready-bottom{position:absolute;z-index:6;left:0;right:0;bottom:calc(26px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;min-height:88px;pointer-events:none}
+.short-camera-ready .short-ready-record{width:76px;height:76px;border:4px solid #fff;border-radius:50%;background:#ffffff30;display:grid;place-items:center;pointer-events:auto;box-shadow:0 2px 14px #0008}
+.short-camera-ready .short-ready-record span{width:56px;height:56px;border-radius:50%;background:#fff;display:block}
+.short-camera-ready .short-ready-upload{position:absolute;right:18px;bottom:15px;min-height:46px;padding:0 14px;border:1px solid #ffffff80;border-radius:24px;background:#17101dcc;color:#fff;display:flex;align-items:center;gap:8px;pointer-events:auto}
+.short-camera-ready .short-recorder-back{width:46px;height:46px;border:0;border-radius:50%;background:#17101dcc;color:#fff;display:grid;place-items:center;pointer-events:auto}
+.short-camera-ready .short-recorder-top{pointer-events:auto}
 </style>
 
 
@@ -5011,9 +5019,16 @@ function shortCreatorStopCleanup(){
  else shortCreatorReleaseMedia();
  shortCreatorChunks=[];
 }
-function shortCreatorStartMenu(){
+async function shortCreatorStartMenu(){
  shortCreatorStopCleanup();S.shortDraft=null;shortCreatorClips=[];shortCreatorClipDurations=[];if(shortCreatorClipPreviewUrl){URL.revokeObjectURL(shortCreatorClipPreviewUrl);shortCreatorClipPreviewUrl=null}
- openModal('<div class="creation-form short-creator-create"><p class="eyebrow">VIDEO STORYTELLING</p><h2>Create a Short</h2><p class="creation-intro">Record a new video or choose one from your gallery.</p><button class="short-creator-choice" data-act="startShortRecord"><span class="short-creator-choice-icon">'+ic('camera',26)+'</span><span><b>Record</b><small>Use your phone camera</small></span>'+ic('chev',18)+'</button><button class="short-creator-choice" data-act="chooseShortUpload"><span class="short-creator-choice-icon">'+ic('image',26)+'</span><span><b>Upload</b><small>Choose an existing video</small></span>'+ic('chev',18)+'</button><input id="short-creator-file" type="file" accept="video/mp4,video/webm,video/quicktime" hidden><p class="err" id="err" role="alert"></p></div>');
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('Camera recording is not supported on this device.');return}
+ try{
+  if(window.vantoqeRequestAppPermissions)await window.vantoqeRequestAppPermissions(['camera','microphone']);
+  shortCreatorCameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:shortCreatorFacingMode},width:{ideal:720},height:{ideal:1280}},audio:false});
+  openModal('<div class="short-creator-recorder short-camera-ready"><video id="short-creator-camera-preview" autoplay muted playsinline></video><div class="short-recorder-top"><button type="button" class="short-recorder-back" data-act="cancelShortRecord" aria-label="Close camera">'+ic('x',22)+'</button><strong class="short-creator-record-time">Create Short</strong><button type="button" class="short-recorder-flip" data-act="flipShortCamera" aria-label="Switch front and back camera">'+ic('repeat',23)+'</button></div><div class="short-ready-bottom"><button type="button" class="short-ready-record" data-act="startShortRecord" aria-label="Start recording"><span></span></button><button type="button" class="short-ready-upload" data-act="chooseShortUpload">'+ic('image',21)+' Gallery</button></div><input id="short-creator-file" type="file" accept="video/mp4,video/webm,video/quicktime" hidden><p class="err" id="err" role="alert"></p></div>');
+  const preview=$('#short-creator-camera-preview');if(!preview)throw new Error('Camera preview could not be opened.');
+  preview.srcObject=shortCreatorCameraStream;preview.style.transform=shortCreatorFacingMode==='user'?'scaleX(-1)':'none';await preview.play();
+ }catch(e){shortCreatorReleaseMedia();closeModal();toast(e?.message||'Camera access is unavailable. Check Vantoqe camera permissions.')}
 }
 function shortCreatorDrawCameraFrame(){
  const v=$('#short-creator-camera-preview'),c=shortCreatorCanvas;
@@ -5027,8 +5042,10 @@ async function shortCreatorStartRecording(){
  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('Camera recording is not supported on this device.');return}
  try{
   if(window.vantoqeRequestAppPermissions)await window.vantoqeRequestAppPermissions(['camera','microphone']);
-  const raw=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:shortCreatorFacingMode},width:{ideal:720},height:{ideal:1280}},audio:{echoCancellation:true,noiseSuppression:true}});
-  shortCreatorCameraStream=new MediaStream(raw.getVideoTracks());shortCreatorAudioTrack=raw.getAudioTracks()[0]||null;
+  const existingVideo=shortCreatorCameraStream?.getVideoTracks?.()[0];
+  const raw=await navigator.mediaDevices.getUserMedia({video:existingVideo?false:{facingMode:{ideal:shortCreatorFacingMode},width:{ideal:720},height:{ideal:1280}},audio:{echoCancellation:true,noiseSuppression:true}});
+  if(existingVideo&&raw.getVideoTracks().length===0)shortCreatorCameraStream=new MediaStream([existingVideo]);else shortCreatorCameraStream=new MediaStream(raw.getVideoTracks());
+  shortCreatorAudioTrack=raw.getAudioTracks()[0]||null;
   shortCreatorCanvas=document.createElement('canvas');shortCreatorCanvas.width=720;shortCreatorCanvas.height=1280;
   if(!shortCreatorCanvas.captureStream)throw new Error('Camera video recording is not supported by this Android WebView. Update Android System WebView and try again.');
   shortCreatorRecordStream=shortCreatorCanvas.captureStream(30);if(shortCreatorAudioTrack)shortCreatorRecordStream.addTrack(shortCreatorAudioTrack);
